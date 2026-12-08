@@ -76,7 +76,7 @@ Security permits anonymous `GET` on `/actuator/health/**`, `/actuator/info` and
 Common tags are applied to all meters:
 
 ```text
-application=nitrogen-backend
+application=<identity-service|authoring-service|practice-service|learning-service>
 environment=<local|dev|prod>
 version=<artifact version or git sha>
 ```
@@ -102,7 +102,7 @@ Tracing uses Micrometer Tracing with OpenTelemetry/OTLP. Runtime variables:
 | `NITROGEN_TRACING_SAMPLING_PROBABILITY` | `0.0` | `1.0` | `0.1` |
 | `NITROGEN_OTLP_ENDPOINT` | `http://localhost:4318/v1/traces` | set to the collector | set to the collector |
 
-`application.yml` falls back to `http://localhost:4318/v1/traces` in every
+`nitrogen-defaults.yml` falls back to `http://localhost:4318/v1/traces` in every
 profile, so dev and prod must set `NITROGEN_OTLP_ENDPOINT` explicitly when
 tracing is on. A missing collector does not stop the application.
 
@@ -153,8 +153,8 @@ The application logs the local backend URL after the embedded web server starts.
 ## CI
 
 The `backend-observability-test` job runs `CorrelationIdFilterTest`,
-`MessageEnvelopeTest`, `ObservabilityEndpointIntegrationTest` and
-`NitrogenApplicationTests`.
+`MessageEnvelopeTest`, `ObservabilityEndpointIntegrationTest` (platform library) and
+the four `*ServiceApplicationTests`.
 
 ## Troubleshooting
 

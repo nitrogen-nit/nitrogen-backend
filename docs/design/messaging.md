@@ -150,7 +150,7 @@ void onUserRegistered(MessageEnvelope envelope, Channel channel,
 }
 ```
 
-`@RabbitListener` chỉ đăng ký ở profile `worker`. Cấu hình listener ở `application-worker.yml`:
+`@RabbitListener` chỉ đăng ký ở profile `worker`. Cấu hình listener ở document `worker` của `nitrogen-defaults.yml` (thư viện `nitrogen-platform`):
 
 | Property | Biến môi trường | Mặc định |
 |---|---|---|

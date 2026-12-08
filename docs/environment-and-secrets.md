@@ -15,24 +15,28 @@ SPRING_PROFILES_ACTIVE=worker,dev
 SPRING_PROFILES_ACTIVE=web,prod
 ```
 
-`application.yml` contains shared configuration only. Local defaults live in
-`application-local.yml`. Shared development and production environments must
-provide endpoints and credentials through environment variables or a secret
-store.
+Configuration shared by the four services lives in
+`libs/nitrogen-platform/src/main/resources/nitrogen-defaults.yml`, one
+multi-document file with a document per profile (`web`, `worker`, `local`,
+`dev`, `prod`). Each service's `application.yml` imports it and declares only
+`nitrogen.service.*` (name, local database, default ports). Shared development
+and production environments must provide endpoints and credentials through
+environment variables or a secret store, **per service**: each service gets its
+own `NITROGEN_DB_URL`, user and password ([ADR 0004](adr/0004-microservice-split.md)).
 
 `web` and `worker` both activate the `core` profile group automatically, so
 cross-module facades (`@Profile("core")`) exist in either mode. Tests run with
-the `test` profile (`src/test/resources/application-test.yml`), where
+the `test` profile (`application-test.yml` in `libs/nitrogen-test-support`), where
 Testcontainers supplies PostgreSQL and RabbitMQ.
 
-`application.yml` also imports `optional:file:.env.local[.properties]`, so a
+`nitrogen-defaults.yml` also imports `optional:file:.env.local[.properties]`, so a
 process started from the repository root reads `.env.local` directly.
 
 ## Profile Behavior
 
 | Profile | Flyway | Hibernate DDL | Credential source | Intended use |
 |---|---:|---|---|---|
-| `local` | Enabled | `validate` | `.env.local`, falling back to safe local defaults in `application-local.yml` | Developer laptop |
+| `local` | Enabled | `validate` | `.env.local`, falling back to safe local defaults in the `local` document of `nitrogen-defaults.yml` (database `nitrogen_<service>` on localhost) | Developer laptop |
 | `dev` | Enabled | `validate` | GitHub Environment, AWS SSM Parameter Store, or runtime host env | Shared development |
 | `prod` | Disabled | `validate` | GitHub Environment plus production host secret store | Production runtime |
 
@@ -41,8 +45,8 @@ pipeline must run migration as a separate step before rolling out the app.
 
 | Runtime mode | HTTP port | Scheduler / outbox publisher | RabbitMQ listeners | Rabbit health |
 |---|---|---|---|---|
-| `web` | `NITROGEN_WEB_PORT` (default `8080`) | On | Off | `NITROGEN_RABBIT_HEALTH_ENABLED` (default `false`; `true` under `local`) |
-| `worker` | `NITROGEN_WORKER_PORT` (default `8081`, actuator only) | Off | On, manual ack | Always on |
+| `web` | `NITROGEN_WEB_PORT` (default per service: identity `8081`, authoring `8082`, practice `8083`, learning `8084`) | On | Off | `NITROGEN_RABBIT_HEALTH_ENABLED` (default `false`; `true` under `local`) |
+| `worker` | `NITROGEN_WORKER_PORT` (default web port + 1000, e.g. `9081`; actuator only) | Off | On, manual ack | Always on |
 
 ## Required Variables
 
@@ -74,8 +78,8 @@ enabled outside a laptop: its default is `http://localhost:4318/v1/traces`.
 | `NITROGEN_TRACING_ENABLED` | `false` | `false` | `true` | `true` | Micrometer/OpenTelemetry tracing |
 | `NITROGEN_TRACING_SAMPLING_PROBABILITY` | `0.0` | `0.0` | `1.0` | `0.1` | Trace sampling |
 | `NITROGEN_OTLP_ENDPOINT` | `http://localhost:4318/v1/traces` | same | collector URL | collector URL | OTLP trace export |
-| `NITROGEN_WEB_PORT` | `8080` | `8080` | — | — | `web` server port; Docker Compose host port |
-| `NITROGEN_WORKER_PORT` | `8081` | — | — | — | `worker` server port |
+| `NITROGEN_WEB_PORT` | per service, `8081`–`8084` | per service, `8081`–`8084` | — | — | `web` server port; Docker Compose host port |
+| `NITROGEN_WORKER_PORT` | per service, `9081`–`9084` | — | — | — | `worker` server port |
 | `NITROGEN_RABBIT_PREFETCH` | `10` | | | | Worker listener prefetch |
 | `NITROGEN_RABBIT_CONCURRENCY` | `2` | | | | Worker listener consumers |
 | `NITROGEN_RABBIT_MAX_CONCURRENCY` | `8` | | | | Worker listener max consumers |

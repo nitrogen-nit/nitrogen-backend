@@ -29,6 +29,8 @@
       url: /adr/0002-cross-module-references.html
     - title: 0003 · Transaction & outbox boundaries
       url: /adr/0003-transaction-and-outbox-boundaries.html
+    - title: 0004 · Split into four services
+      url: /adr/0004-microservice-split.html
 - title: Vận hành
   items:
     - title: Environment & secrets

@@ -26,6 +26,11 @@ Cross-module references in Java use IDs, not object associations.
 Database foreign keys across schemas remain allowed when they protect data
 integrity and are reviewed.
 
+Since [ADR 0004](0004-microservice-split.md) this applies only between modules
+of the same service. Schemas of different services live in different databases,
+so a foreign key between them is impossible; the former
+`practice.practice_attempts.user_id → identity.users(id)` key was removed.
+
 ## Consequences
 
 The database can stay consistent without merging module aggregates in Java.

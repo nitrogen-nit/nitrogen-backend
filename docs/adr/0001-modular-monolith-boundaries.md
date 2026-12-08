@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted.
+Accepted. Partly superseded by [ADR 0004](0004-microservice-split.md): the
+system is now four deployable services. The module rules below still apply
+inside each service.
 
 ## Context
 

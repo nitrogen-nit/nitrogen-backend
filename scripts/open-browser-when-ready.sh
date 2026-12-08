@@ -15,7 +15,8 @@ load_env_file
 
 SCHEME="${NITROGEN_WEB_SCHEME:-http}"
 HOST="${NITROGEN_WEB_HOST:-localhost}"
-PORT="${NITROGEN_WEB_PORT:-8080}"
+# Mặc định identity-service (8081); service khác: NITROGEN_WEB_PORT=8083 cho practice.
+PORT="${NITROGEN_WEB_PORT:-8081}"
 CONTEXT_PATH="${NITROGEN_WEB_CONTEXT_PATH:-}"
 OPEN_PATH="${1:-${NITROGEN_WEB_OPEN_PATH:-/swagger-ui.html}}"
 
@@ -26,7 +27,7 @@ STARTUP_TIMEOUT_SECONDS="${NITROGEN_WEB_OPEN_TIMEOUT:-120}"
 BASE_URL="${SCHEME}://${HOST}:${PORT}${CONTEXT_PATH%/}"
 READINESS_URL="${BASE_URL}/actuator/health/readiness"
 TARGET_URL="${BASE_URL}${OPEN_PATH}"
-LOG_FILE="${ROOT_DIR}/target/open-browser.log"
+LOG_FILE="${ROOT_DIR}/target/open-browser.log"  # target/ ở root chỉ để chứa log này
 
 resolve_opener() {
   if command -v open >/dev/null 2>&1; then
