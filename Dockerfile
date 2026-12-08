@@ -23,7 +23,9 @@ FROM eclipse-temurin:21-jre-alpine
 ARG SERVICE
 WORKDIR /app
 
-RUN apk upgrade --no-cache libcrypto3 libssl3 openssl \
+# Nâng toàn bộ package của image gốc lên bản vá mới nhất trong cùng nhánh Alpine,
+# để Trivy không chặn vì CVE đã có bản sửa (busybox, sqlite-libs, openssl...).
+RUN apk upgrade --no-cache \
     && addgroup -S nitrogen \
     && adduser -S -G nitrogen nitrogen
 

@@ -2,7 +2,9 @@ package vn.nitrogen.platform.messaging;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.GetResponse;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -125,7 +127,9 @@ class RabbitTopologyIntegrationTest extends TestcontainersBase {
             rabbitTemplate.convertAndSend("", sourceQueueName, payload);
 
             rabbitTemplate.execute(channel -> {
-                GetResponse response = channel.basicGet(sourceQueueName, false);
+                // Publisher confirm là correlated: convertAndSend trả về trước khi broker
+                // đưa message vào queue, nên basicGet ngay lập tức có thể nhận null.
+                GetResponse response = awaitMessage(channel, sourceQueueName);
                 assertThat(response).isNotNull();
                 channel.basicReject(response.getEnvelope().getDeliveryTag(), false);
                 return null;
@@ -168,6 +172,16 @@ class RabbitTopologyIntegrationTest extends TestcontainersBase {
             rabbitAdmin.deleteQueue(retryQueueName);
             rabbitAdmin.deleteQueue(destinationQueueName);
         }
+    }
+
+    private static GetResponse awaitMessage(Channel channel, String queueName) throws Exception {
+        long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        GetResponse response = channel.basicGet(queueName, false);
+        while (response == null && System.nanoTime() < deadline) {
+            Thread.sleep(50);
+            response = channel.basicGet(queueName, false);
+        }
+        return response;
     }
 
     private void assertExchangeExists(String exchangeName) {
