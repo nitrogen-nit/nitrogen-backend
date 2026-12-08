@@ -1,0 +1,8 @@
+- title: "Administrator"
+  items:
+    - title: "Environment và secrets"
+      url: /admin/environment-and-secrets.html
+    - title: "Observability"
+      url: /admin/observability.html
+    - title: "Xử lý sự cố"
+      url: /admin/troubleshooting.html

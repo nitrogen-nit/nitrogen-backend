@@ -1,0 +1,261 @@
+---
+permalink: /developer/setup.html
+layout: default
+title: "Setup local và IntelliJ"
+last_reviewed: 2026-12-09
+lang: vi
+ref: developer/setup
+---
+
+# Setup local và IntelliJ
+
+Các lệnh chạy từ gốc nitrogen-backend, trừ khi ghi rõ. Hướng dẫn áp dụng cho identity-service, authoring-service, practice-service và learning-service hiện có.
+
+## Yêu cầu môi trường
+
+| Công cụ | Khi nào cần |
+|---|---|
+| Git | Clone repository và làm việc theo nhánh |
+| Docker Engine / Docker Desktop, Compose v2 | Chạy PostgreSQL, RabbitMQ, backend container và Testcontainers |
+| JDK 21 | Chạy Maven, backend hoặc test trên máy; không bắt buộc nếu chỉ chạy toàn bộ bằng Docker |
+| Bash và curl | Chạy các script local và smoke test |
+| IntelliJ IDEA, DataGrip hoặc DBeaver | Tuỳ chọn cho phát triển và xem database |
+
+Maven đã có Wrapper, không cần cài Maven riêng. Các lệnh dưới đây chạy từ thư mục `nitrogen-backend`, trong Bash hoặc zsh trên macOS/Linux; Windows có thể dùng WSL2.
+
+```bash
+git --version
+docker version
+docker compose version
+java -version
+```
+
+Docker daemon phải đang chạy. Lần build đầu cần Internet để tải Maven distribution, dependency và container image.
+
+## Setup local
+
+### Clone và tạo cấu hình
+
+```bash
+git clone https://github.com/nitrogen-nit/nitrogen-backend.git
+cd nitrogen-backend
+cp .env.local.example .env.local
+```
+
+Nếu đã có `.env.local`, giữ file hiện tại và đối chiếu với `.env.local.example`, tránh ghi đè cấu hình. `.env.local` đã được loại khỏi Git.
+
+Các giá trị mặc định dùng cho môi trường local:
+
+```dotenv
+SPRING_PROFILES_ACTIVE=web,local
+NITROGEN_ENVIRONMENT=local
+NITROGEN_DB_NAME=nitrogen
+NITROGEN_DB_USER=nitrogen
+NITROGEN_DB_PASSWORD=nitrogen
+NITROGEN_RABBIT_HOST=localhost
+NITROGEN_RABBIT_PORT=5672
+NITROGEN_RABBIT_USER=nitrogen
+NITROGEN_RABBIT_PASSWORD=nitrogen
+```
+
+`.env.local` không đặt `NITROGEN_DB_URL` hay `NITROGEN_WEB_PORT`: hai giá trị này khác nhau theo service và lấy mặc định từ `application.yml` của service (`nitrogen.service.database`, `nitrogen.service.web-port`).
+
+Đây là một phần của file mẫu, không thay thế toàn bộ file. Credentials mẫu chỉ dành cho local. Nếu file cũ đang trỏ tới RDS, cập nhật URL và credentials về PostgreSQL Docker trước khi chạy backend trên máy.
+
+### Cách A: chạy toàn bộ bằng Docker
+
+```bash
+./scripts/local-up.sh
+```
+
+Script tạo `.env.local` nếu chưa có, khởi động PostgreSQL/RabbitMQ, build và chạy bốn service, rồi kiểm tra health endpoint và lịch sử Flyway trong database của từng service. Chạy lại lệnh này sau khi đổi code để rebuild container.
+
+PostgreSQL tạo bốn database qua `scripts/postgres-init` **chỉ khi volume còn rỗng**. Volume có từ trước bản tách service không tự chạy lại init script. Nếu cần giữ dữ liệu, sao lưu và tạo/migrate từng database. Chỉ dùng `./scripts/local-reset.sh --yes` cho dữ liệu local có thể bỏ.
+
+Các địa chỉ mặc định:
+
+| Service | Cổng | Swagger UI | Database |
+|---|---|---|---|
+| `identity-service` | 8081 | http://localhost:8081/swagger-ui.html | `nitrogen_identity` |
+| `authoring-service` | 8082 | http://localhost:8082/swagger-ui.html | `nitrogen_authoring` |
+| `practice-service` | 8083 | http://localhost:8083/swagger-ui.html | `nitrogen_practice` |
+| `learning-service` | 8084 | http://localhost:8084/swagger-ui.html | `nitrogen_learning` |
+
+OpenAPI JSON và readiness theo cùng cổng: `/v3/api-docs`, `/actuator/health/readiness`. RabbitMQ Management ở http://localhost:15672, tài khoản mẫu `nitrogen` / `nitrogen`. PostgreSQL ở `localhost:5432`.
+
+### Cách B: chạy backend trên máy, hạ tầng bằng Docker
+
+Cách này phù hợp khi cần debug hoặc sửa một service. Các service còn lại có thể chạy trong Compose cùng lúc, miễn là không tranh cổng.
+
+```bash
+# Nếu service đó đang chạy trong container (cách A), dừng container của nó trước.
+docker compose --env-file .env.local -f compose.local.yml stop practice-service
+
+# Khởi động database và broker, chờ health check thành công.
+docker compose --env-file .env.local -f compose.local.yml up -d --wait postgres rabbitmq
+
+# Kiểm tra Java/Maven rồi chạy một service trên máy.
+./mvnw -v
+./scripts/run-web-dev.sh practice-service
+```
+
+Script cài các thư viện trong `libs/` vào `~/.m2` rồi chạy riêng module service với profile lấy từ `SPRING_PROFILES_ACTIVE`, mặc định `web,local`. Dùng `Ctrl+C` để dừng.
+
+Backend chạy trên máy kết nối `localhost`; backend chạy trong Compose kết nối hostname `postgres` và `rabbitmq` do Compose truyền vào. `localhost` bên trong container là chính container đó.
+
+### Kiểm tra và quản lý môi trường
+
+```bash
+# Kiểm tra container và log.
+docker compose --env-file .env.local -f compose.local.yml ps
+docker compose --env-file .env.local -f compose.local.yml logs --tail=100 identity-service
+
+# Chạy lại smoke test, áp dụng cả backend Docker lẫn backend trên máy.
+./scripts/local-smoke.sh
+
+# Dừng container, giữ dữ liệu PostgreSQL và RabbitMQ.
+./scripts/local-down.sh
+```
+
+Nếu backend chạy trong IntelliJ hoặc terminal, dừng tiến trình đó riêng trước khi tắt hạ tầng.
+
+Chỉ khi muốn tạo lại hoàn toàn dữ liệu local:
+
+```bash
+# XÓA volume PostgreSQL và RabbitMQ của môi trường local.
+./scripts/local-reset.sh --yes
+./scripts/local-up.sh
+```
+
+Reset không phải bước setup thông thường và không dùng để sửa lỗi trên database dùng chung.
+
+## Chạy trong IntelliJ IDEA
+
+1. Mở thư mục `nitrogen-backend` hoặc `pom.xml` dưới dạng Maven project.
+2. Đặt **Project SDK** và JRE của Maven Runner thành **JDK 21**; chọn Maven Wrapper.
+3. Làm theo **Cách B** ở trên để khởi động PostgreSQL và RabbitMQ, bỏ qua lệnh chạy backend bằng script nếu chạy bằng IDE.
+4. Tạo Run/Debug Configuration cho main class của service cần chạy, ví dụ `vn.nitrogen.PracticeServiceApplication` (module `practice-service`).
+5. Đặt **Working directory** là thư mục gốc `nitrogen-backend` để `.env.local` được nạp.
+6. Đặt **Active profiles** thành `web,local`. Nếu configuration không có trường này, dùng program argument `--spring.profiles.active=web,local`.
+7. Run hoặc Debug, sau đó mở Swagger UI.
+
+`nitrogen-defaults.yml` (thư viện `nitrogen-platform`) đã có `spring.config.import: optional:file:.env.local[.properties]`; Spring tự nạp file khi working directory đúng. Không bắt buộc cài EnvFile. Kiểm tra các environment variable trong Run Configuration nếu chúng ghi đè cấu hình local.
+
+Nếu Maven panel trống: kiểm tra `pom.xml` không nằm trong **Maven → Ignored Files**, rồi đồng bộ lại Maven project.
+
+## Database và migration
+
+### Kết nối từ DataGrip / DBeaver
+
+Tạo data source PostgreSQL và nhập giá trị tương ứng trong `.env.local`:
+
+| Trường | Mặc định local |
+|---|---|
+| Host | `localhost` |
+| Port | `5432` |
+| Database | `nitrogen_identity`, `nitrogen_authoring`, `nitrogen_practice`, `nitrogen_learning` |
+| User | `nitrogen` |
+| Password | `nitrogen` |
+| JDBC URL | `jdbc:postgresql://localhost:5432/nitrogen_<service>` |
+
+Chọn **Test Connection**, sau đó chọn các schema nghiệp vụ và `flyway_history` để hiển thị bảng. Không cần cài PostgreSQL trực tiếp trên máy.
+
+Có thể vào `psql` trong container với credentials mẫu:
+
+```bash
+docker compose --env-file .env.local -f compose.local.yml exec postgres \
+  psql -U nitrogen -d nitrogen_practice
+```
+
+### Cách Flyway hoạt động
+
+Khi khởi động với `local` hoặc `dev`, Flyway chạy migration còn thiếu trước khi Hibernate kiểm tra mapping. Trong `prod`, Flyway bị tắt trong ứng dụng; quy trình triển khai phải chạy migration riêng trước rollout.
+
+```mermaid
+sequenceDiagram
+    participant Dev as Developer
+    participant App as Spring Boot
+    participant Flyway
+    participant DB as PostgreSQL
+    Dev->>App: Khởi động với web,local
+    App->>Flyway: Kiểm tra migration
+    Flyway->>DB: Đọc lịch sử và kiểm tra checksum
+    Flyway->>DB: Chạy migration còn thiếu
+    Flyway->>DB: Ghi flyway_schema_history
+    App->>DB: Hibernate validate mapping
+    App-->>Dev: Ứng dụng sẵn sàng nếu các bước thành công
+```
+
+Quy ước file mới:
+
+```text
+services/<service>/src/main/resources/db/migration/<module>/V<yyyyMMddHHmm>__<module>_<description>.sql
+libs/nitrogen-platform/src/main/resources/db/migration/integration/...   # chạy trong database của mọi service
+```
+
+- Mỗi service có lịch sử Flyway riêng trong database của nó. Migration không được tham chiếu schema của service khác (`FlywayMigrationOwnershipTest` của từng service kiểm).
+- Version phải duy nhất toàn repository (migration `integration` chạy chung với migration của mọi service); kiểm tra trùng version khi nhiều nhánh cùng thêm migration.
+- Không sửa migration đã chạy trên môi trường chung; bổ sung migration mới.
+- Giữ `spring.flyway.locations=classpath:db/migration` để quét các thư mục module.
+- Không dùng `ddl-auto=update` để thay thế migration.
+- Kiểm thử cả tạo database mới và nâng cấp từ schema cũ khi thay đổi có ảnh hưởng dữ liệu.
+
+Kiểm tra lịch sử sau khi ứng dụng khởi động:
+
+```sql
+SELECT installed_rank, version, description, script, installed_on, success
+FROM flyway_history.flyway_schema_history
+ORDER BY installed_rank;
+```
+
+## Swagger và kiểm tra API
+
+```bash
+curl -fsS http://localhost:8081/actuator/health/liveness
+curl -fsS http://localhost:8081/actuator/health/readiness
+curl -fsS http://localhost:8081/v3/api-docs
+```
+
+Health endpoint trả JSON có `"status":"UP"` khi các thành phần tương ứng sẵn sàng. Readiness hiện kiểm tra trạng thái ứng dụng và database; dùng smoke test để kiểm tra thêm RabbitMQ.
+
+Thay `8081` bằng cổng của service cần kiểm tra. Mở [Swagger UI của identity-service](http://localhost:8081/swagger-ui.html) để xem endpoint, request và response. Contract được lưu tại [`contracts/openapi/nitrogen-api.yaml`](https://github.com/nitrogen-nit/nitrogen-backend/blob/main/contracts/openapi/nitrogen-api.yaml).
+
+**Giới hạn xác thực hiện tại:** `SecurityConfig` (dùng chung) mở các endpoint health/info/prometheus và Swagger/OpenAPI; các request còn lại yêu cầu xác thực. JWT resource server chỉ bật khi service được cấu hình `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI` (hoặc `..._JWK_SET_URI`), và Identity chưa phát access token, HTTP Basic và form login đang tắt. Vì vậy `/` hoặc `/health` có thể trả `401`; dùng `/actuator/health` để kiểm tra ứng dụng. Việc mở được Swagger chưa đảm bảo gọi được API nghiệp vụ bằng “Try it out”.
+
+Các lớp trong package `api` là facade Java nội bộ giữa module; endpoint HTTP thuộc package `web`. Không phải mọi module API đều xuất hiện trên Swagger.
+
+## Cấu hình và profile
+
+Mỗi service là một artifact, kết hợp **profile vai trò** với **profile môi trường**. Cấu hình chung cho cả bốn service nằm ở `libs/nitrogen-platform/src/main/resources/nitrogen-defaults.yml`:
+
+| Profile | Ý nghĩa |
+|---|---|
+| `web` | Chạy HTTP API và scheduler; kéo theo `core` |
+| `worker` | Vai trò consumer; kéo theo `core`, vẫn có servlet/Actuator trên cổng web + 1000 (identity `9081`, …) |
+| `local` | Default kết nối local, Flyway bật, tracing tắt mặc định |
+| `dev` | Endpoint và credentials từ biến môi trường, Flyway bật |
+| `prod` | Secrets từ môi trường triển khai, Flyway tắt, Hibernate `validate` |
+
+Ví dụ: `web,local`, `worker,dev`, `web,prod`. Tên nhánh Git `dev` không tự kích hoạt Spring profile `dev`.
+
+Chạy vai trò worker trên máy, với `.env.local` và hạ tầng đã sẵn sàng:
+
+```bash
+SPRING_PROFILES_ACTIVE=worker,local ./scripts/run-web-dev.sh identity-service
+```
+
+Consumer xử lý nghiệp vụ phụ thuộc feature đã triển khai; bật profile không tự bổ sung các chức năng còn `TODO`.
+
+Các biến thường cần điều chỉnh:
+
+| Nhóm | Biến |
+|---|---|
+| Database | `NITROGEN_DB_URL`, `NITROGEN_DB_USER`, `NITROGEN_DB_PASSWORD`, `NITROGEN_DB_POOL_SIZE` |
+| RabbitMQ | `NITROGEN_RABBIT_HOST`, `NITROGEN_RABBIT_PORT`, `NITROGEN_RABBIT_USER`, `NITROGEN_RABBIT_PASSWORD` |
+| HTTP local | `NITROGEN_WEB_PORT`, `NITROGEN_RABBIT_MANAGEMENT_PORT` |
+| Logs / version | `NITROGEN_LOG_LEVEL`, `NITROGEN_APPLICATION_VERSION`, `NITROGEN_ENVIRONMENT` |
+| Tracing | `NITROGEN_TRACING_ENABLED`, `NITROGEN_TRACING_SAMPLING_PROBABILITY`, `NITROGEN_OTLP_ENDPOINT` |
+
+Compose cố định host port PostgreSQL `5432` và AMQP `5672`; thay biến kết nối ứng dụng không tự đổi các port mapping này. Local không yêu cầu MinIO/S3 hay observability stack để bootstrap; chúng không nằm trong `compose.local.yml`.
+
+Xem đầy đủ tại [Environment and secrets]({{ '/admin/environment-and-secrets.html' | relative_url }}) và [Observability]({{ '/admin/observability.html' | relative_url }}). Không đưa `.env.local`, token, private key hoặc mật khẩu môi trường chung vào Git.

@@ -99,3 +99,11 @@ build/
 .env
 .env.*
 !.env.local.example
+
+# Documentation website build output
+/documentation/_site/
+/documentation/.jekyll-cache/
+/documentation/.jekyll-metadata
+/documentation/.bundle/
+/documentation/vendor/
+/_site/

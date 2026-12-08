@@ -1,0 +1,48 @@
+- title: "Developer · Getting started"
+  items:
+    - title: "Local setup and IntelliJ"
+      url: /en/developer/setup.html
+    - title: "Development process"
+      url: /en/developer/development-process.html
+    - title: "Testing and release"
+      url: /en/developer/testing-and-release.html
+    - title: "Glossary"
+      url: /en/developer/glossary.html
+- title: "Developer · Architecture"
+  items:
+    - title: "Four-service architecture"
+      url: /en/developer/architecture/overview.html
+    - title: "Service / module ownership"
+      url: /en/developer/architecture/module-ownership.html
+    - title: "Messaging and outbox"
+      url: /en/developer/architecture/messaging.html
+    - title: "Audit and security events"
+      url: /en/developer/architecture/audit-and-security-events.html
+- title: "Developer · Services"
+  items:
+    - title: "Identity"
+      url: /en/developer/services/identity.html
+    - title: "Practice"
+      url: /en/developer/services/practice.html
+    - title: "Authentication and authorization"
+      url: /en/developer/security/authentication-and-authorization.html
+- title: "Developer · Conventions"
+  items:
+    - title: "Coding conventions"
+      url: /en/developer/guidelines/coding-conventions.html
+    - title: "REST API conventions"
+      url: /en/developer/guidelines/rest-api-conventions.html
+    - title: "Review checklist"
+      url: /en/developer/guidelines/review-checklist.html
+    - title: "Writing documentation"
+      url: /en/developer/guidelines/documentation.html
+- title: "Developer · Architecture decisions"
+  items:
+    - title: "ADR index"
+      url: /en/developer/decisions/index.html
+    - title: "ADR 0002 · References"
+      url: /en/developer/decisions/0002-cross-module-references.html
+    - title: "ADR 0003 · Transactions and outbox"
+      url: /en/developer/decisions/0003-transaction-and-outbox-boundaries.html
+    - title: "ADR 0004 · Four services"
+      url: /en/developer/decisions/0004-microservice-split.html
