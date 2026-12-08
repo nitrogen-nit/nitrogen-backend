@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -12,12 +11,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
-import vn.nitrogen.identity.api.IdentityQueryApi;
 import vn.nitrogen.identity.domain.OAuthAccount;
 import vn.nitrogen.identity.domain.PasswordResetToken;
 import vn.nitrogen.identity.domain.RefreshToken;
 import vn.nitrogen.identity.domain.User;
-import vn.nitrogen.identity.dto.UserSummary;
 import nitrogen.testing.support.TestcontainersBase;
 
 @SpringBootTest
@@ -37,9 +34,6 @@ class IdentityRepositoryTest extends TestcontainersBase {
     @Autowired
     private PasswordResetTokenRepository passwordResetTokens;
 
-    @Autowired
-    private IdentityQueryApi identity;
-
     @Test
     void findsUserByEmailIgnoringCase() {
         User user = users.saveAndFlush(User.active(uniqueEmail("email"), "Email User"));
@@ -58,34 +52,6 @@ class IdentityRepositoryTest extends TestcontainersBase {
 
         assertThatThrownBy(() -> users.saveAndFlush(User.active(email.toUpperCase(), "Second User")))
                 .isInstanceOf(DataIntegrityViolationException.class);
-    }
-
-    @Test
-    void fetchesRolesAndTimezoneForActiveUserSummaries() {
-        User user = User.active(uniqueEmail("roles"), "Role User");
-        user.setTimezone("Asia/Ho_Chi_Minh");
-        user.addRole("LEARNER");
-        user.addRole("ADMIN");
-        users.saveAndFlush(user);
-
-        UserSummary summary = identity.findById(user.getId()).orElseThrow();
-
-        assertThat(summary.displayName()).isEqualTo("Role User");
-        assertThat(summary.timezone()).isEqualTo("Asia/Ho_Chi_Minh");
-        assertThat(summary.roles()).containsExactlyInAnyOrder("LEARNER", "ADMIN");
-    }
-
-    @Test
-    void filtersInactiveUsersFromIdentityQueryApi() {
-        User active = users.saveAndFlush(User.active(uniqueEmail("active"), "Active User"));
-        User disabled = User.active(uniqueEmail("disabled"), "Disabled User");
-        disabled.disable();
-        users.saveAndFlush(disabled);
-
-        assertThat(identity.findById(disabled.getId())).isEmpty();
-        assertThat(identity.findAllById(List.of(active.getId(), disabled.getId())))
-                .extracting(UserSummary::id)
-                .containsExactly(active.getId());
     }
 
     @Test

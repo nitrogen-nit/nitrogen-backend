@@ -89,7 +89,7 @@ public class PracticeAttemptService {
                         "Attempt was not found."));
     }
 
-    public Optional<PracticeAttemptSummary> findOptionalById(UUID attemptId) {
+    private Optional<PracticeAttemptSummary> findOptionalById(UUID attemptId) {
         return attempts.findById(attemptId)
                 .map(PracticeAttemptService::toSummary);
     }
@@ -100,11 +100,6 @@ public class PracticeAttemptService {
                 .limit(boundedLimit)
                 .map(PracticeAttemptService::toSummary)
                 .toList();
-    }
-
-    public long countByUserAndOrigin(UUID userId, String originType, UUID originId) {
-        OriginType parsedOriginType = parseEnum(OriginType.class, originType, "originType");
-        return attempts.countByUserIdAndOriginTypeAndOriginId(userId, parsedOriginType, originId);
     }
 
     private Optional<PracticeAttempt> findExistingIdempotentAttempt(UUID userId, StartPracticeAttemptRequest request) {

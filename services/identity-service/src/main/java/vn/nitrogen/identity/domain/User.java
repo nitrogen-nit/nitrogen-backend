@@ -81,8 +81,7 @@ public class User extends AbstractIdentifiableEntity {
 
     /**
      * Tài khoản vừa tự đăng ký bằng email/password: {@code PENDING} cho tới khi
-     * email được xác minh, nên chưa hiện ra với module khác qua
-     * {@code IdentityQueryApi}.
+     * email được xác minh.
      */
     public static User registerPending(String email, String displayName, String passwordHash) {
         User user = new User(email, displayName, UserStatus.PENDING);

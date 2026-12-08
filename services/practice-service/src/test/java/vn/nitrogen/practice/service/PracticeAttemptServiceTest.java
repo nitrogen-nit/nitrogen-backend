@@ -143,15 +143,13 @@ class PracticeAttemptServiceTest {
     }
 
     @Test
-    void boundsRecentAttemptLimitAndCountsOrigin() {
+    void boundsRecentAttemptLimit() {
         UUID userId = UUID.randomUUID();
         UUID originId = UUID.randomUUID();
         attempts.recentAttempts =
                 List.of(attempt(userId, originId, 1, null), attempt(userId, UUID.randomUUID(), 1, null));
-        attempts.count = 7L;
 
         assertThat(service.findRecentByUser(userId, 0)).hasSize(1);
-        assertThat(service.countByUserAndOrigin(userId, "CURRICULUM_NODE", originId)).isEqualTo(7L);
     }
 
     private static StartPracticeAttemptRequest request(UUID originId, String idempotencyKey) {

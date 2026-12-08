@@ -15,7 +15,7 @@ Trang này gom tài liệu thiết kế, quyết định kiến trúc và ghi ch
 | Practice | Bắt đầu và tra cứu lượt luyện tập qua REST; user id lấy từ token (ADR 0004) |
 | Administration | Ghi và tra cứu audit log, security event |
 | Integration / messaging | Transactional outbox, outbox publisher, idempotent consumer, RabbitMQ topology |
-| Curriculum, chemistry, content, assessment, examination, progress, flashcard, simulation | Mới có schema và facade khung (`UnsupportedOperationException`) |
+| Curriculum, chemistry, content, assessment, examination, progress, flashcard, simulation | Mới có schema; chưa có code nghiệp vụ |
 | Security | Filter chain dùng chung; JWT resource server bật khi service có cấu hình issuer/JWK, Identity chưa phát token; chưa phân quyền theo role |
 | Bố cục | Bốn service (identity, authoring, practice, learning), mỗi service một database — xem ADR 0004 |
 

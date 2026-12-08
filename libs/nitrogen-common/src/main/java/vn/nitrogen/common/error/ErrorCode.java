@@ -31,7 +31,6 @@ public enum ErrorCode {
     EMAIL_VERIFICATION_TOKEN_INVALID(HttpStatus.BAD_REQUEST),
 
     // ── chung ──
-    USER_NOT_FOUND(HttpStatus.NOT_FOUND),
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED),
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST),
     ACCESS_DENIED(HttpStatus.FORBIDDEN),
