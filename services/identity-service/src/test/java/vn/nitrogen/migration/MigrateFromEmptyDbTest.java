@@ -3,6 +3,7 @@ package vn.nitrogen.migration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import nitrogen.testing.support.AbstractMigrateFromEmptyDbTest;
+import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 
 /**

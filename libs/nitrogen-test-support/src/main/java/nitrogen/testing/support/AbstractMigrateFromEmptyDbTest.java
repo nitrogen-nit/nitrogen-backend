@@ -3,6 +3,7 @@ package nitrogen.testing.support;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.ArrayList;
@@ -107,10 +108,21 @@ public abstract class AbstractMigrateFromEmptyDbTest extends TestcontainersBase 
     }
 
     protected List<String> tableNames(String schema) throws Exception {
-        return query("SELECT table_name FROM information_schema.tables WHERE table_schema = '"
-                + schema + "'");
+        List<String> values = new ArrayList<>();
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(
+                        "SELECT table_name FROM information_schema.tables WHERE table_schema = ?")) {
+            statement.setString(1, schema);
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    values.add(rs.getString(1));
+                }
+            }
+        }
+        return values;
     }
 
+    /** Chỉ dùng với SQL hằng viết trong test; giá trị thay đổi đi qua {@link #tableNames(String)}. */
     protected List<String> query(String sql) throws Exception {
         List<String> values = new ArrayList<>();
         try (Connection connection = dataSource.getConnection();
