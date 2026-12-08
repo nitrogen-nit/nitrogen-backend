@@ -25,6 +25,16 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc</artifactId>
 		</dependency>
+		<!-- JsonbConverter dùng Jackson 2 (com.fasterxml); trước đây có nhờ phụ thuộc bắc cầu của monolith. -->
+		<dependency>
+			<groupId>com.fasterxml.jackson.core</groupId>
+			<artifactId>jackson-databind</artifactId>
+		</dependency>
+		<!-- @ApplicationModule trong package-info.java -->
+		<dependency>
+			<groupId>org.springframework.modulith</groupId>
+			<artifactId>spring-modulith-api</artifactId>
+		</dependency>
 		<!-- ── test ── -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
