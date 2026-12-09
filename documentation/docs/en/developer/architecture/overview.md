@@ -13,20 +13,20 @@ ref: developer/architecture/overview
 
 | Service / Maven module | Local database | HTTP web / worker | Business modules |
 |---|---|---|---|
-| services/core | core_db | 8081 / 9081 | identity, administration, progress, flashcard |
-| services/content | content_db | 8082 / 9082 | curriculum, chemistry, content, assessment, examination, simulation |
-| services/learning-runtime | runtime_db | 8083 / 9083 | practice |
+| services/learner | learner_db | 8081 / 9081 | identity, administration, progress, flashcard |
+| services/authoring | authoring_db | 8082 / 9082 | curriculum, chemistry, content, assessment, examination, simulation |
+| services/delivery | delivery_db | 8083 / 9083 | practice |
 
 Ports and database names come from each service's `application.yml`. Compose currently starts the web role; the worker is a separate role and does not run on its own while web is up.
 
 ```mermaid
 flowchart LR
-  Client[Web / mobile / Swagger] --> ID[core :8081]
-  Client --> AU[content :8082]
-  Client --> PR[learning-runtime :8083]
-  ID --> IDDB[(core_db)]
-  AU --> AUDB[(content_db)]
-  PR --> PRDB[(runtime_db)]
+  Client[Web / mobile / Swagger] --> ID[learner :8081]
+  Client --> AU[authoring :8082]
+  Client --> PR[delivery :8083]
+  ID --> IDDB[(learner_db)]
+  AU --> AUDB[(authoring_db)]
+  PR --> PRDB[(delivery_db)]
   ID --- MQ[(RabbitMQ)]
   AU --- MQ
   PR --- MQ

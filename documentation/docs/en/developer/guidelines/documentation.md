@@ -44,7 +44,7 @@ Inside `developer/`, each kind of content has its place:
 |---|---|---|
 | How to do one task | `developer/` root | Setup, development process |
 | Explaining structure | `architecture/` | Microservice architecture, messaging |
-| Reference for one service or module | `services/` | identity (core), practice (learning-runtime) |
+| Reference for one service or module | `services/` | identity (learner), practice (delivery) |
 | Rules to follow | `guidelines/` | Coding conventions, review checklist |
 | Decisions and their reasons | `decisions/` | ADRs |
 
@@ -100,7 +100,7 @@ Internal links use the permalink through Liquid to keep the GitHub Pages `baseur
 ```
 {% endraw %}
 
-Refer to code by its path in backticks, for example `services/learning-runtime/src/main/resources/db/migration/`, rather than a GitHub link to a branch: branch links break when files move, while a repository path can always be found in the IDE.
+Refer to code by its path in backticks, for example `services/delivery/src/main/resources/db/migration/`, rather than a GitHub link to a branch: branch links break when files move, while a repository path can always be found in the IDE.
 
 ## Moving and renaming pages
 

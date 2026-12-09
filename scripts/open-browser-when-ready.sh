@@ -15,7 +15,7 @@ load_env_file
 
 SCHEME="${NITROGEN_WEB_SCHEME:-http}"
 HOST="${NITROGEN_WEB_HOST:-localhost}"
-# Mặc định core (8081); service khác: NITROGEN_WEB_PORT=8083 cho learning-runtime.
+# Mặc định learner (8081); service khác: NITROGEN_WEB_PORT=8083 cho delivery.
 PORT="${NITROGEN_WEB_PORT:-8081}"
 CONTEXT_PATH="${NITROGEN_WEB_CONTEXT_PATH:-}"
 OPEN_PATH="${1:-${NITROGEN_WEB_OPEN_PATH:-/swagger-ui.html}}"

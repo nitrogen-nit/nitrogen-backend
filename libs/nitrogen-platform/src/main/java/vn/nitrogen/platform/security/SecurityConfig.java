@@ -26,11 +26,11 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
  * <p>Dùng chung cho mọi service. Phần khác nhau giữa các service nằm ở cấu hình:
  * <ul>
  *   <li>{@code nitrogen.security.public-post-endpoints} — endpoint POST mở cho
- *       anonymous; chỉ core khai báo (đăng ký, xác minh email).</li>
+ *       anonymous; chỉ learner khai báo (đăng ký, xác minh email).</li>
  *   <li>JWT resource server bật khi có {@link JwtDecoder}, tức khi service được cấu
  *       hình {@code spring.security.oauth2.resourceserver.jwt.issuer-uri} hoặc
- *       {@code jwk-set-uri}. Service khác core lấy user id từ claim
- *       {@code sub} thay vì gọi core (ADR 0004).</li>
+ *       {@code jwk-set-uri}. Service khác learner lấy user id từ claim
+ *       {@code sub} thay vì gọi learner (ADR 0004).</li>
  * </ul>
  *
  * <p>TODO: Identity chưa phát access token; ma trận quyền theo role và chính sách

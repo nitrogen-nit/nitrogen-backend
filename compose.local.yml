@@ -1,8 +1,8 @@
 name: nitrogen-local
 
-# Local: một PostgreSQL container chứa database riêng cho từng service (core_db,
-# content_db, runtime_db — tạo bởi scripts/postgres-init), một RabbitMQ dùng chung,
-# và các service core, content, learning-runtime (ADR 0004, kế hoạch v3).
+# Local: một PostgreSQL container chứa database riêng cho từng service (learner_db,
+# authoring_db, delivery_db — tạo bởi scripts/postgres-init), một RabbitMQ dùng chung,
+# và các service learner, authoring, delivery (ADR 0004).
 # Mỗi service chỉ được cấu hình URL tới database của chính nó.
 
 x-service-environment: &service-environment
@@ -64,17 +64,17 @@ services:
     networks:
       - nitrogen-local
 
-  core:
-    image: nitrogen-core:local
+  learner:
+    image: nitrogen-learner:local
     build:
       context: .
       dockerfile: Dockerfile
       args:
-        SERVICE: core
+        SERVICE: learner
     restart: unless-stopped
     environment:
       <<: *service-environment
-      NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/core_db
+      NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/learner_db
       NITROGEN_WEB_PORT: "8081"
     ports:
       - "127.0.0.1:8081:8081"
@@ -92,17 +92,17 @@ services:
     networks:
       - nitrogen-local
 
-  content:
-    image: nitrogen-content:local
+  authoring:
+    image: nitrogen-authoring:local
     build:
       context: .
       dockerfile: Dockerfile
       args:
-        SERVICE: content
+        SERVICE: authoring
     restart: unless-stopped
     environment:
       <<: *service-environment
-      NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/content_db
+      NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/authoring_db
       NITROGEN_WEB_PORT: "8082"
     ports:
       - "127.0.0.1:8082:8082"
@@ -120,17 +120,17 @@ services:
     networks:
       - nitrogen-local
 
-  learning-runtime:
-    image: nitrogen-learning-runtime:local
+  delivery:
+    image: nitrogen-delivery:local
     build:
       context: .
       dockerfile: Dockerfile
       args:
-        SERVICE: learning-runtime
+        SERVICE: delivery
     restart: unless-stopped
     environment:
       <<: *service-environment
-      NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/runtime_db
+      NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/delivery_db
       NITROGEN_WEB_PORT: "8083"
     ports:
       - "127.0.0.1:8083:8083"

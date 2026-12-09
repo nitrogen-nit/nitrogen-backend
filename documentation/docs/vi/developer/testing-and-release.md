@@ -53,7 +53,7 @@ Testcontainers tạo container riêng cho kiểm thử, không cần bật stack
 Trên macOS, mở báo cáo bằng:
 
 ```bash
-open services/learning-runtime/target/site/jacoco/index.html
+open services/delivery/target/site/jacoco/index.html
 ```
 
 ### SonarQube Cloud

@@ -2,8 +2,8 @@
 -- Chạy một lần khi volume postgres-data còn rỗng (docker-entrypoint-initdb.d).
 -- Production dùng database (hoặc instance) riêng và user riêng cho mỗi service.
 
--- Tên database theo kế hoạch v3. notification_db và keycloak_db, cùng role
+-- Tên database: <service>_db (ADR 0004). notification_db và keycloak_db, cùng role
 -- owner/app cho từng database, thêm ở NIT-156.
-CREATE DATABASE core_db;
-CREATE DATABASE content_db;
-CREATE DATABASE runtime_db;
+CREATE DATABASE learner_db;
+CREATE DATABASE authoring_db;
+CREATE DATABASE delivery_db;

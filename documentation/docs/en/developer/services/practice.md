@@ -9,7 +9,7 @@ ref: developer/services/practice
 
 # Practice: attempts and grading data
 
-The `practice` module is the only business module of `learning-runtime` (web port 8083, database `runtime_db`). It holds learners' attempts, question snapshots, answers and grading history.
+The `practice` module is the only business module of `delivery` (web port 8083, database `delivery_db`). It holds learners' attempts, question snapshots, answers and grading history.
 
 > **Status:** the APIs to start and read attempts exist. Submitting, autosaving answers, grading and per-topic results have schema only, no code yet.
 
@@ -44,7 +44,7 @@ Body of `StartPracticeAttemptRequest`:
 3. `attemptNo` is the number of the user's existing attempts for that origin plus one.
 4. When two requests arrive at the same time, a unique index in the database rejects the second row; the service reads back by `idempotencyKey` or returns `409`.
 
-`originId` is not validated yet: learning-runtime trusts the value the client sends. Under ADR 0004, a future check must go through content's events or HTTP API, never through content's database.
+`originId` is not validated yet: delivery trusts the value the client sends. Under ADR 0004, a future check must go through authoring's events or HTTP API, never through authoring's database.
 
 ## Attempt state
 
@@ -58,7 +58,7 @@ A new attempt is always `IN_PROGRESS` / `NOT_REQUIRED`. No code moves it to anot
 
 ## Data
 
-Migrations live in `services/learning-runtime/src/main/resources/db/migration/practice/`. Every foreign key stays inside the `practice` schema; references to other services are UUID columns without foreign keys.
+Migrations live in `services/delivery/src/main/resources/db/migration/practice/`. Every foreign key stays inside the `practice` schema; references to other services are UUID columns without foreign keys.
 
 ```mermaid
 erDiagram
@@ -71,11 +71,11 @@ erDiagram
 
 | Table | Role | Logical references to other services |
 |---|---|---|
-| `practice_attempts` | Header and state of one attempt | `user_id` → identity (core), `origin_id` → content (service) |
-| `attempt_items` | Question snapshot taken at start, so the score does not change when content gets a new version | `exercise_version_id`, `stimulus_version_id`, `assessment_item_id`, `scoring_policy_version_id` → content (service) |
+| `practice_attempts` | Header and state of one attempt | `user_id` → identity (learner), `origin_id` → authoring (service) |
+| `attempt_items` | Question snapshot taken at start, so the score does not change when content gets a new version | `exercise_version_id`, `stimulus_version_id`, `assessment_item_id`, `scoring_policy_version_id` → authoring (service) |
 | `exercise_responses` | Current answer per item, with `row_version` for autosave | |
 | `grading_runs` | Grading, regrading and manual override history; `supersedes_run_id` points at the replaced run | |
-| `attempt_topic_results` | Per-topic score of each grading run, the source for progress (core) | `topic_node_id` → content (service) |
+| `attempt_topic_results` | Per-topic score of each grading run, the source for progress (learner) | `topic_node_id` → authoring (service) |
 
 Important indexes:
 
@@ -91,7 +91,7 @@ The migration also records open questions as `TODO(BL-xx)` labels, for example h
 
 ## Talking to other services
 
-Practice is the only module in learning-runtime, so it publishes no `api` facade. Other services get attempt data through HTTP or events, never through direct Java calls ([ADR 0004]({{ '/en/developer/decisions/0004-microservice-split.html' | relative_url }})). The old facades (`PracticeAttemptQueryApi`, `PracticeGradingApi`, `AttemptTopicResultApi`) were removed because no module in the same process calls them anymore; when Progress needs per-topic results, the planned path is an event after each grading run.
+Practice is the only module in delivery, so it publishes no `api` facade. Other services get attempt data through HTTP or events, never through direct Java calls ([ADR 0004]({{ '/en/developer/decisions/0004-microservice-split.html' | relative_url }})). The old facades (`PracticeAttemptQueryApi`, `PracticeGradingApi`, `AttemptTopicResultApi`) were removed because no module in the same process calls them anymore; when Progress needs per-topic results, the planned path is an event after each grading run.
 
 ## Tests
 

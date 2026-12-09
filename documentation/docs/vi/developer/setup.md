@@ -9,7 +9,7 @@ ref: developer/setup
 
 # Setup local và IntelliJ
 
-Các lệnh chạy từ gốc nitrogen-backend, trừ khi ghi rõ. Hướng dẫn áp dụng cho các service core, content và learning-runtime hiện có.
+Các lệnh chạy từ gốc nitrogen-backend, trừ khi ghi rõ. Hướng dẫn áp dụng cho các service learner, authoring và delivery hiện có.
 
 ## Yêu cầu môi trường
 
@@ -76,9 +76,9 @@ Các địa chỉ mặc định:
 
 | Service | Cổng | Swagger UI | Database |
 |---|---|---|---|
-| `core` | 8081 | http://localhost:8081/swagger-ui.html | `core_db` |
-| `content` | 8082 | http://localhost:8082/swagger-ui.html | `content_db` |
-| `learning-runtime` | 8083 | http://localhost:8083/swagger-ui.html | `runtime_db` |
+| `learner` | 8081 | http://localhost:8081/swagger-ui.html | `learner_db` |
+| `authoring` | 8082 | http://localhost:8082/swagger-ui.html | `authoring_db` |
+| `delivery` | 8083 | http://localhost:8083/swagger-ui.html | `delivery_db` |
 
 OpenAPI JSON và readiness theo cùng cổng: `/v3/api-docs`, `/actuator/health/readiness`. RabbitMQ Management ở http://localhost:15672, tài khoản mẫu `nitrogen` / `nitrogen`. PostgreSQL ở `localhost:5432`.
 
@@ -88,14 +88,14 @@ Cách này phù hợp khi cần debug hoặc sửa một service. Các service c
 
 ```bash
 # Nếu service đó đang chạy trong container (cách A), dừng container của nó trước.
-docker compose --env-file .env.local -f compose.local.yml stop learning-runtime
+docker compose --env-file .env.local -f compose.local.yml stop delivery
 
 # Khởi động database và broker, chờ health check thành công.
 docker compose --env-file .env.local -f compose.local.yml up -d --wait postgres rabbitmq
 
 # Kiểm tra Java/Maven rồi chạy một service trên máy.
 ./mvnw -v
-./scripts/run-web-dev.sh learning-runtime
+./scripts/run-web-dev.sh delivery
 ```
 
 Script cài các thư viện trong `libs/` vào `~/.m2` rồi chạy riêng module service với profile lấy từ `SPRING_PROFILES_ACTIVE`, mặc định `web,local`. Dùng `Ctrl+C` để dừng.
@@ -107,7 +107,7 @@ Backend chạy trên máy kết nối `localhost`; backend chạy trong Compose 
 ```bash
 # Kiểm tra container và log.
 docker compose --env-file .env.local -f compose.local.yml ps
-docker compose --env-file .env.local -f compose.local.yml logs --tail=100 core
+docker compose --env-file .env.local -f compose.local.yml logs --tail=100 learner
 
 # Chạy lại smoke test, áp dụng cả backend Docker lẫn backend trên máy.
 ./scripts/local-smoke.sh
@@ -133,7 +133,7 @@ Reset không phải bước setup thông thường và không dùng để sửa 
 1. Mở thư mục `nitrogen-backend` hoặc `pom.xml` dưới dạng Maven project.
 2. Đặt **Project SDK** và JRE của Maven Runner thành **JDK 21**; chọn Maven Wrapper.
 3. Làm theo **Cách B** ở trên để khởi động PostgreSQL và RabbitMQ, bỏ qua lệnh chạy backend bằng script nếu chạy bằng IDE.
-4. Tạo Run/Debug Configuration cho main class của service cần chạy, ví dụ `vn.nitrogen.LearningRuntimeApplication` (module `learning-runtime`).
+4. Tạo Run/Debug Configuration cho main class của service cần chạy, ví dụ `vn.nitrogen.DeliveryApplication` (module `delivery`).
 5. Đặt **Working directory** là thư mục gốc `nitrogen-backend` để `.env.local` được nạp.
 6. Đặt **Active profiles** thành `web,local`. Nếu configuration không có trường này, dùng program argument `--spring.profiles.active=web,local`.
 7. Run hoặc Debug, sau đó mở Swagger UI.
@@ -152,7 +152,7 @@ Tạo data source PostgreSQL và nhập giá trị tương ứng trong `.env.loc
 |---|---|
 | Host | `localhost` |
 | Port | `5432` |
-| Database | `core_db`, `content_db`, `runtime_db` |
+| Database | `learner_db`, `authoring_db`, `delivery_db` |
 | User | `nitrogen` |
 | Password | `nitrogen` |
 | JDBC URL | `jdbc:postgresql://localhost:5432/nitrogen_<service>` |
@@ -163,7 +163,7 @@ Có thể vào `psql` trong container với credentials mẫu:
 
 ```bash
 docker compose --env-file .env.local -f compose.local.yml exec postgres \
-  psql -U nitrogen -d runtime_db
+  psql -U nitrogen -d delivery_db
 ```
 
 ### Cách Flyway hoạt động
@@ -217,7 +217,7 @@ curl -fsS http://localhost:8081/v3/api-docs
 
 Health endpoint trả JSON có `"status":"UP"` khi các thành phần tương ứng sẵn sàng. Readiness hiện kiểm tra trạng thái ứng dụng và database; dùng smoke test để kiểm tra thêm RabbitMQ.
 
-Thay `8081` bằng cổng của service cần kiểm tra. Mở [Swagger UI của core](http://localhost:8081/swagger-ui.html) để xem endpoint, request và response. Contract được lưu tại [`contracts/openapi/nitrogen-api.yaml`](https://github.com/nitrogen-nit/nitrogen-backend/blob/main/contracts/openapi/nitrogen-api.yaml).
+Thay `8081` bằng cổng của service cần kiểm tra. Mở [Swagger UI của learner](http://localhost:8081/swagger-ui.html) để xem endpoint, request và response. Contract được lưu tại [`contracts/openapi/nitrogen-api.yaml`](https://github.com/nitrogen-nit/nitrogen-backend/blob/main/contracts/openapi/nitrogen-api.yaml).
 
 **Giới hạn xác thực hiện tại:** `SecurityConfig` (dùng chung) mở các endpoint health/info/prometheus và Swagger/OpenAPI; các request còn lại yêu cầu xác thực. JWT resource server chỉ bật khi service được cấu hình `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI` (hoặc `..._JWK_SET_URI`), và Identity chưa phát access token, HTTP Basic và form login đang tắt. Vì vậy `/` hoặc `/health` có thể trả `401`; dùng `/actuator/health` để kiểm tra ứng dụng. Việc mở được Swagger chưa đảm bảo gọi được API nghiệp vụ bằng “Try it out”.
 
@@ -230,7 +230,7 @@ Mỗi service là một artifact, kết hợp **profile vai trò** với **profi
 | Profile | Ý nghĩa |
 |---|---|
 | `web` | Chạy HTTP API và scheduler; kéo theo `core` |
-| `worker` | Vai trò consumer; kéo theo `core`, vẫn có servlet/Actuator trên cổng web + 1000 (core `9081`, …) |
+| `worker` | Vai trò consumer; kéo theo `core`, vẫn có servlet/Actuator trên cổng web + 1000 (learner `9081`, …) |
 | `local` | Default kết nối local, Flyway bật, tracing tắt mặc định |
 | `dev` | Endpoint và credentials từ biến môi trường, Flyway bật |
 | `prod` | Secrets từ môi trường triển khai, Flyway tắt, Hibernate `validate` |
@@ -240,7 +240,7 @@ Ví dụ: `web,local`, `worker,dev`, `web,prod`. Tên nhánh Git `dev` không t�
 Chạy vai trò worker trên máy, với `.env.local` và hạ tầng đã sẵn sàng:
 
 ```bash
-SPRING_PROFILES_ACTIVE=worker,local ./scripts/run-web-dev.sh core
+SPRING_PROFILES_ACTIVE=worker,local ./scripts/run-web-dev.sh learner
 ```
 
 Consumer xử lý nghiệp vụ phụ thuộc feature đã triển khai; bật profile không tự bổ sung các chức năng còn `TODO`.

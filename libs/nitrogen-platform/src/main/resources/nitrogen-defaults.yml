@@ -1,4 +1,4 @@
-# Cấu hình mặc định dùng chung cho mọi service (core, content, learning-runtime).
+# Cấu hình mặc định dùng chung cho mọi service (learner, authoring, delivery).
 # Mỗi service nạp file này qua `spring.config.import` trong
 # application.yml của nó và chỉ khai báo các giá trị `nitrogen.service.*`.
 #

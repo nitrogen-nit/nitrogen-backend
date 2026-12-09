@@ -13,7 +13,7 @@ production runtime. The application owns log, metric, trace, and health
 contracts. The local observability stack lives in
 `nitrogen-infrastructure/documentation/docs/admin/observability.md`.
 
-Each service reports its own spring.application.name (core, content or learning-runtime). Query health/metrics on that service port; a healthy core instance does not establish learning-runtime readiness.
+Each service reports its own spring.application.name (learner, authoring or delivery). Query health/metrics on that service port; a healthy learner instance does not establish delivery readiness.
 
 ## Log Field Contract
 
@@ -86,7 +86,7 @@ Security permits anonymous `GET` on `/actuator/health/**`, `/actuator/info` and
 Common tags are applied to all meters:
 
 ```text
-application=<core|content|learning-runtime>
+application=<learner|authoring|delivery>
 environment=<local|dev|prod>
 version=<artifact version or git sha>
 ```

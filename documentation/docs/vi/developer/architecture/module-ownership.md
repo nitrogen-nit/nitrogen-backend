@@ -8,23 +8,23 @@ ref: developer/architecture/module-ownership
 
 # Quyền sở hữu service và module
 
-Nitrogen gồm các service core, content và learning-runtime, đặt tên theo kế hoạch v3 ([ADR 0004]({{ '/developer/decisions/0004-microservice-split.html' | relative_url }})). Mỗi service có database PostgreSQL riêng và chứa một hoặc nhiều module nghiệp vụ. Bên trong một service, mỗi module nghiệp vụ sở hữu một schema cùng các bảng, repository, service và REST endpoint của nó. Module khác chỉ được gọi `api`, `dto` và `events` (nếu có).
+Nitrogen gồm các service learner, authoring và delivery ([ADR 0004]({{ '/developer/decisions/0004-microservice-split.html' | relative_url }})). Mỗi service có database PostgreSQL riêng và chứa một hoặc nhiều module nghiệp vụ. Bên trong một service, mỗi module nghiệp vụ sở hữu một schema cùng các bảng, repository, service và REST endpoint của nó. Module khác chỉ được gọi `api`, `dto` và `events` (nếu có).
 
 ## Service, module và schema
 
 | Service | Database (local) | Module | Schema | Bảng hiện có |
 |---|---|---|---|---|
-| `core` | `core_db` | `identity` | `identity` | `users`, `user_roles`, `oauth_accounts`, `refresh_tokens`, `password_reset_tokens`, `email_verification_tokens` |
+| `learner` | `learner_db` | `identity` | `identity` | `users`, `user_roles`, `oauth_accounts`, `refresh_tokens`, `password_reset_tokens`, `email_verification_tokens` |
 | | | `administration` | `administration` | `audit_logs`, `security_events` |
 | | | `progress` | `progress` | Mới giữ chỗ schema, chưa có bảng |
 | | | `flashcard` | `flashcard` | Mới giữ chỗ schema, chưa có bảng |
-| `content` | `content_db` | `curriculum` | `curriculum` | Mới giữ chỗ schema, chưa có bảng |
+| `authoring` | `authoring_db` | `curriculum` | `curriculum` | Mới giữ chỗ schema, chưa có bảng |
 | | | `chemistry` | `chemistry` | Mới giữ chỗ schema, chưa có bảng |
 | | | `content` | `content` | Mới giữ chỗ schema, chưa có bảng |
 | | | `assessment` | `assessment` | Mới giữ chỗ schema, chưa có bảng |
 | | | `examination` | `examination` | Mới giữ chỗ schema, chưa có bảng |
 | | | `simulation` | `simulation` | Mới giữ chỗ schema, chưa có bảng |
-| `learning-runtime` | `runtime_db` | `practice` | `practice` | `practice_attempts`, `attempt_items`, `exercise_responses`, `grading_runs`, `attempt_topic_results` |
+| `delivery` | `delivery_db` | `practice` | `practice` | `practice_attempts`, `attempt_items`, `exercise_responses`, `grading_runs`, `attempt_topic_results` |
 | mọi service | database của chính nó | `integration` | `integration` | `outbox_events`, `processed_messages` (mỗi database một bộ) |
 
 Ánh xạ này nằm trong `NitrogenModules.SERVICE_MODULES` (`libs/nitrogen-test-support`).

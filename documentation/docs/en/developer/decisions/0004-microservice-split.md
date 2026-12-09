@@ -14,19 +14,31 @@ Accepted. The obsolete one-application ADR has been removed. Module
 encapsulation rules are maintained in [module ownership]({{ '/en/developer/architecture/module-ownership.html' | relative_url }});
 references and local transactions follow ADR 0002–0003.
 
-Amended 2026-12-10: services renamed to match plan v3. The first version of this
-ADR split into identity, authoring, practice and learning; the current names are
-`core` (identity and learning merged), `content` (formerly authoring) and
-`learning-runtime` (formerly practice). Local databases are now `core_db`,
-`content_db` and `runtime_db`. Module boundaries and the rules below are
-unchanged.
+Amended 2026-12-10: services renamed. The first version of this ADR split into
+identity, authoring, practice and learning; plan v3 and Jira call these services
+core, content and learning-runtime. The current names describe the business
+capability each service owns:
+
+| Current name | Contains | Name in plan v3 / Jira |
+|---|---|---|
+| `learner` | identity, administration, progress, flashcard | `core` |
+| `authoring` | curriculum, chemistry, content, assessment, examination, simulation | `content` |
+| `delivery` | practice | `learning-runtime` |
+
+The `authoring` / `delivery` pair follows the IMS QTI split: one system authors
+and publishes tests, the other delivers them, collects responses and scores
+them. One name is used for the `services/<name>` folder, the artifactId,
+`spring.application.name`, the `<name>_db` database and the image; a name is a
+business noun in kebab-case and never repeats a module name inside the service.
+Local databases are now `learner_db`, `authoring_db` and `delivery_db`. Module
+boundaries and the rules below are unchanged.
 
 ## Context
 
 Nitrogen was one Spring Boot application with 12 business modules, each owning
 a PostgreSQL schema in one database. The target architecture groups those
-modules into the plan v3 business services `core`, `content`,
-`learning-runtime` and `notification`, each with its own database; sign-in is
+modules into the business services `learner`, `authoring`,
+`delivery` and `notification`, each with its own database; sign-in is
 handled by Keycloak.
 
 Only `identity`, `administration`, `integration` and `practice` contained
@@ -46,16 +58,16 @@ The repository becomes a Maven multi-module build:
 | `libs/nitrogen-common` | `vn.nitrogen.common` — shared kernel |
 | `libs/nitrogen-platform` | `vn.nitrogen.platform` and `vn.nitrogen.integration` (outbox, processed messages), `nitrogen-defaults.yml`, `integration` migrations |
 | `libs/nitrogen-test-support` | `nitrogen.testing.*` — Testcontainers base, test profile, ArchUnit and Flyway rules |
-| `services/core` | `identity`, `administration`, `progress`, `flashcard` |
-| `services/content` | `curriculum`, `chemistry`, `content`, `assessment`, `examination`, `simulation` |
-| `services/learning-runtime` | `practice` |
+| `services/learner` | `identity`, `administration`, `progress`, `flashcard` |
+| `services/authoring` | `curriculum`, `chemistry`, `content`, `assessment`, `examination`, `simulation` |
+| `services/delivery` | `practice` |
 
 `notification` (NIT-155) and Keycloak (NIT-175) come later under the same rules.
 
 Rules:
 
-1. **One database per service.** Local databases: `core_db`,
-   `content_db`, `runtime_db`. Each has its
+1. **One database per service.** Local databases: `learner_db`,
+   `authoring_db`, `delivery_db`. Each has its
    own `flyway_history`. A service's migrations may only create and reference
    schemas of its own modules; the `integration` schema is created in every
    service database by the platform library.
@@ -65,11 +77,11 @@ Rules:
    `nitrogen-platform`, so each service writes its own `outbox_events` and
    `processed_messages` in its own database and publishes after commit, as in
    ADR 0003.
-4. **Audit and security events live in core.** `administration` moved with
+4. **Audit and security events live in learner.** `administration` moved with
    `identity`, which is its only caller today. Other services that need audit
-   later either get their own audit table or publish events core consumes;
+   later either get their own audit table or publish events learner consumes;
    that is a separate decision.
-5. **learning-runtime trusts the token.** The user id comes from the `sub` claim of the
+5. **delivery trusts the token.** The user id comes from the `sub` claim of the
    authenticated request (`AuthenticatedUser.id(...)` in platform). The practice
    module no longer asks identity whether the user exists, `StartPracticeAttemptRequest`
    no longer carries `userId`, `GET /api/v1/practice-attempts` lists the
@@ -79,12 +91,12 @@ Rules:
 6. **Shared configuration.** `nitrogen-defaults.yml` in the platform library
    holds what used to be `application*.yml` as one multi-document file. Each
    service's `application.yml` imports it and declares only
-   `nitrogen.service.{name,database,web-port,worker-port}` and, for core,
+   `nitrogen.service.{name,database,web-port,worker-port}` and, for learner,
    `nitrogen.security.public-post-endpoints`. Imported values win over the
    importing file, so per-service differences must go through these
    placeholders.
-7. **Simulation sits in content** for now (definitions). If a runtime part
-   appears it is a candidate for learning-runtime; that split needs its own ADR.
+7. **Simulation sits in authoring** for now (definitions). If a runtime part
+   appears it is a candidate for delivery; that split needs its own ADR.
 
 Package names do not change, so `vn.nitrogen.<module>` stays stable and Spring
 Modulith still verifies module boundaries inside each service.
@@ -100,10 +112,10 @@ Modulith still verifies module boundaries inside each service.
 - `V202608301000__practice_attempt_runtime.sql` was edited to drop the FK. This
   is acceptable only because every service starts from a fresh database. Any
   environment that already applied the old version must be migrated by
-  copying the practice schema into `runtime_db` and dropping
+  copying the practice schema into `delivery_db` and dropping
   `fk_attempt_user` there; Flyway will report a checksum mismatch on the old
   shared database, which is expected and should not be repaired in place.
-- learning-runtime needs a trusted issuer satisfying the UUID subject contract and
+- delivery needs a trusted issuer satisfying the UUID subject contract and
   `spring.security.oauth2.resourceserver.jwt.*` configuration. Keycloak is not deployed yet (NIT-175), so nothing issues
   tokens; deploying an external issuer requires an explicit
   identity mapping/subject decision. The
@@ -118,12 +130,12 @@ Modulith still verifies module boundaries inside each service.
 - **Service-shaped monolith** (same Maven modules, one deployable): cheaper to
   run, but keeps the shared database and does not exercise the network,
   delivery and consistency problems the split is meant to teach.
-- **HTTP call from learning-runtime to core** for user existence: keeps the check
-  but makes attempt start depend on core's availability for no integrity
+- **HTTP call from delivery to learner** for user existence: keeps the check
+  but makes attempt start depend on learner's availability for no integrity
   foreign-key guarantee. Removing it also removes the current-status check;
   a valid token alone does not prove an account is still active.
 - **Separate administration service**: an extra deployable fed by events from
-  all services; premature while core is its only producer.
+  all services; premature while learner is its only producer.
 
 ## Enforcement
 

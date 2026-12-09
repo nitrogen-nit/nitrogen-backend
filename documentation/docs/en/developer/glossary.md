@@ -42,7 +42,7 @@ Shared vocabulary for code, documentation, Jira tasks and reviews. When a word h
 
 | Term | Meaning |
 |---|---|
-| Service | An independently deployed Spring Boot application under `services/` with its own database. Currently core, content and learning-runtime (plan v3 names; notification comes later). |
+| Service | An independently deployed Spring Boot application under `services/` with its own database. Currently learner, authoring and delivery (notification comes later). |
 | Module | A business package inside a service (`vn.nitrogen.<module>`) that owns one PostgreSQL schema. Its boundaries are checked by Spring Modulith and ArchUnit. |
 | Facade | A class in a module's `api` package that implements `ModuleApi`. Only other modules in the same service may call it. |
 | Named interface | A package a module publishes to other modules (`api`, `dto`, `events`), declared with `@NamedInterface`. |

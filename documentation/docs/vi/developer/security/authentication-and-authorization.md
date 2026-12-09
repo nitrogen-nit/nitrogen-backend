@@ -13,7 +13,7 @@ ref: developer/security/authentication-and-authorization
 
 SecurityConfig nằm trong libs/nitrogen-platform/src/main/java/vn/nitrogen/platform/security/. Mỗi service dùng STATELESS, tắt HTTP Basic và form login. Resource server JWT được bật khi Spring tạo được JwtDecoder, thường qua issuer-uri hoặc jwk-set-uri.
 
-Public GET gồm actuator health/info/prometheus; Swagger/OpenAPI được mở. Public POST lấy từ nitrogen.security.public-post-endpoints; chỉ core hiện khai báo đăng ký và xác minh email. Các request còn lại yêu cầu authentication.
+Public GET gồm actuator health/info/prometheus; Swagger/OpenAPI được mở. Public POST lấy từ nitrogen.security.public-post-endpoints; chỉ learner hiện khai báo đăng ký và xác minh email. Các request còn lại yêu cầu authentication.
 
 CSRF vẫn bật kể cả khi JWT được cấu hình, chỉ miễn public POST đã khai báo. Vì vậy bearer POST nghiệp vụ có thể bị từ chối nếu thiếu CSRF token; tài liệu không coi luồng ghi bằng bearer là đã sẵn sàng production. Cần quyết định và kiểm thử chính sách CSRF theo loại credential trước khi thay đổi code.
 
@@ -29,7 +29,7 @@ Ví dụ khi chạy một service với issuer đã được triển khai và đ
 
 ```bash
 SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=https://issuer.example.com \
-  ./scripts/run-web-dev.sh learning-runtime
+  ./scripts/run-web-dev.sh delivery
 ```
 
 Đây là URL ví dụ, không phải server trong Compose. JWK Set có thể cấu hình qua SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI. Chỉ đặt JWKS URI không tự bảo đảm issuer được kiểm tra; yêu cầu audience, scope, role và danh tính service caller phải được cấu hình/kiểm thử tường minh. Không nhận ID token làm access token.
@@ -40,6 +40,6 @@ Identity hiện có POST /api/v1/auth/registrations và POST /api/v1/auth/email-
 
 Practice lấy caller cho thao tác tạo và liệt kê attempt. Tuy nhiên GET /api/v1/practice-attempts/{attemptId} hiện gọi findById(attemptId) mà chưa kiểm chủ sở hữu. Đây là giới hạn cần sửa ở code và test riêng; cập nhật tài liệu không thay đổi hành vi này.
 
-Service không hỏi core về trạng thái tài khoản mỗi request. JWT hợp lệ không chứng minh user hiện chưa bị khoá; cần chốt TTL, thu hồi hoặc projection/introspection phù hợp. Role toàn cục và quyền tài nguyên chưa hoàn thiện; prefix internal hay chạy ở mạng riêng không tự tạo authorization.
+Service không hỏi learner về trạng thái tài khoản mỗi request. JWT hợp lệ không chứng minh user hiện chưa bị khoá; cần chốt TTL, thu hồi hoặc projection/introspection phù hợp. Role toàn cục và quyền tài nguyên chưa hoàn thiện; prefix internal hay chạy ở mạng riêng không tự tạo authorization.
 
 Xem [Identity]({{ '/developer/services/identity.html' | relative_url }}), [REST conventions]({{ '/developer/guidelines/rest-api-conventions.html' | relative_url }}) và [review checklist]({{ '/developer/guidelines/review-checklist.html' | relative_url }}).

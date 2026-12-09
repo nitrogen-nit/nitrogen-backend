@@ -20,9 +20,9 @@
       url: /developer/architecture/audit-and-security-events.html
 - title: "Developer · Service"
   items:
-    - title: "Identity (core)"
+    - title: "Identity (learner)"
       url: /developer/services/identity.html
-    - title: "Practice (learning-runtime)"
+    - title: "Practice (delivery)"
       url: /developer/services/practice.html
     - title: "Authentication và authorization"
       url: /developer/security/authentication-and-authorization.html

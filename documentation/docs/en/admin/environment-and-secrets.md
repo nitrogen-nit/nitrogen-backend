@@ -53,7 +53,7 @@ pipeline must run migration as a separate step before rolling out the app.
 
 | Runtime mode | HTTP port | Scheduler / outbox publisher | RabbitMQ listeners | Rabbit health |
 |---|---|---|---|---|
-| `web` | `NITROGEN_WEB_PORT` (default per service: core `8081`, content `8082`, learning-runtime `8083`) | On | Off | `NITROGEN_RABBIT_HEALTH_ENABLED` (default `false`; `true` under `local`) |
+| `web` | `NITROGEN_WEB_PORT` (default per service: learner `8081`, authoring `8082`, delivery `8083`) | On | Off | `NITROGEN_RABBIT_HEALTH_ENABLED` (default `false`; `true` under `local`) |
 | `worker` | `NITROGEN_WORKER_PORT` (default web port + 1000, e.g. `9081`; actuator only) | Off | On, manual ack | Always on |
 
 ## Required Variables
@@ -123,11 +123,11 @@ cp .env.local.example .env.local
 
 | Script | What it does |
 |---|---|
-| `local-up.sh` | Creates `.env.local` from the example if missing, starts PostgreSQL 16 and RabbitMQ Management, builds and starts core, content and learning-runtime, waits for health, then runs the smoke test |
+| `local-up.sh` | Creates `.env.local` from the example if missing, starts PostgreSQL 16 and RabbitMQ Management, builds and starts learner, authoring and delivery, waits for health, then runs the smoke test |
 | `local-smoke.sh` | Checks PostgreSQL and RabbitMQ, backend liveness/readiness, `/actuator/info`, and that Flyway applied SQL migrations with no failures |
 | `local-down.sh` | Stops the Compose stack |
 | `local-reset.sh --yes` | Stops the stack and deletes the PostgreSQL and RabbitMQ volumes |
-| `run-web-dev.sh <service>` | Runs a selected service on the host: `./scripts/run-web-dev.sh learning-runtime`; installs required reactor libraries first (profiles from `SPRING_PROFILES_ACTIVE`, default `web,local`) |
+| `run-web-dev.sh <service>` | Runs a selected service on the host: `./scripts/run-web-dev.sh delivery`; installs required reactor libraries first (profiles from `SPRING_PROFILES_ACTIVE`, default `web,local`) |
 | `open-browser-when-ready.sh [path]` | Waits for readiness, then opens the browser (default `/swagger-ui.html`, port 8081; set NITROGEN_WEB_PORT for another service) |
 
 PostgreSQL, RabbitMQ and backend ports are bound to `127.0.0.1` only.

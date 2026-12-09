@@ -53,7 +53,7 @@ migration thành một bước riêng trước khi rollout ứng dụng.
 
 | Chế độ chạy | Cổng HTTP | Scheduler / outbox publisher | RabbitMQ listener | Health của Rabbit |
 |---|---|---|---|---|
-| `web` | `NITROGEN_WEB_PORT` (mặc định theo service: core `8081`, content `8082`, learning-runtime `8083`) | Bật | Tắt | `NITROGEN_RABBIT_HEALTH_ENABLED` (mặc định `false`; `true` ở `local`) |
+| `web` | `NITROGEN_WEB_PORT` (mặc định theo service: learner `8081`, authoring `8082`, delivery `8083`) | Bật | Tắt | `NITROGEN_RABBIT_HEALTH_ENABLED` (mặc định `false`; `true` ở `local`) |
 | `worker` | `NITROGEN_WORKER_PORT` (mặc định bằng cổng web + 1000, ví dụ `9081`; chỉ có actuator) | Tắt | Bật, ack thủ công | Luôn bật |
 
 ## Biến bắt buộc
@@ -123,11 +123,11 @@ cp .env.local.example .env.local
 
 | Script | Việc làm |
 |---|---|
-| `local-up.sh` | Tạo `.env.local` từ file mẫu nếu chưa có, khởi động PostgreSQL 16 và RabbitMQ Management, build và chạy core, content, learning-runtime, chờ health rồi chạy smoke test |
+| `local-up.sh` | Tạo `.env.local` từ file mẫu nếu chưa có, khởi động PostgreSQL 16 và RabbitMQ Management, build và chạy learner, authoring, delivery, chờ health rồi chạy smoke test |
 | `local-smoke.sh` | Kiểm tra PostgreSQL và RabbitMQ, liveness/readiness của backend, `/actuator/info`, và Flyway đã chạy migration SQL không lỗi |
 | `local-down.sh` | Dừng Compose stack |
 | `local-reset.sh --yes` | Dừng stack và xoá volume PostgreSQL, RabbitMQ |
-| `run-web-dev.sh <service>` | Chạy một service trên máy: `./scripts/run-web-dev.sh learning-runtime`; cài các thư viện reactor cần thiết trước (profile lấy từ `SPRING_PROFILES_ACTIVE`, mặc định `web,local`) |
+| `run-web-dev.sh <service>` | Chạy một service trên máy: `./scripts/run-web-dev.sh delivery`; cài các thư viện reactor cần thiết trước (profile lấy từ `SPRING_PROFILES_ACTIVE`, mặc định `web,local`) |
 | `open-browser-when-ready.sh [path]` | Chờ readiness rồi mở trình duyệt (mặc định `/swagger-ui.html`, cổng 8081; đặt `NITROGEN_WEB_PORT` cho service khác) |
 
 Cổng PostgreSQL, RabbitMQ và backend chỉ bind vào `127.0.0.1`. RabbitMQ

@@ -14,18 +14,30 @@ Accepted. ADR cũ về một ứng dụng duy nhất đã được gỡ. Quy t�
 được duy trì trong [module ownership]({{ '/developer/architecture/module-ownership.html' | relative_url }});
 tham chiếu và transaction cục bộ theo ADR 0002–0003.
 
-Sửa đổi 10/12/2026: đổi tên service theo kế hoạch v3. Bản đầu của ADR tách
-thành identity, authoring, practice và learning; tên hiện hành là `core` (gộp
-identity và learning), `content` (trước là authoring) và `learning-runtime`
-(trước là practice). Database local đổi thành `core_db`, `content_db`,
-`runtime_db`. Ranh giới module và các quy tắc dưới đây không đổi.
+Sửa đổi 10/12/2026: đổi tên service. Bản đầu của ADR tách thành identity,
+authoring, practice và learning; kế hoạch v3 và Jira gọi các service này là
+core, content và learning-runtime. Tên hiện hành đặt theo năng lực nghiệp vụ mà
+service sở hữu:
+
+| Tên hiện hành | Gồm | Tên trong kế hoạch v3 / Jira |
+|---|---|---|
+| `learner` | identity, administration, progress, flashcard | `core` |
+| `authoring` | curriculum, chemistry, content, assessment, examination, simulation | `content` |
+| `delivery` | practice | `learning-runtime` |
+
+Cặp `authoring` / `delivery` theo cách chia của IMS QTI: một hệ soạn và xuất bản
+đề, một hệ giao đề, nhận bài và chấm. Một tên dùng thống nhất cho thư mục
+`services/<tên>`, artifactId, `spring.application.name`, database `<tên>_db` và
+image; tên là một danh từ nghiệp vụ, kebab-case, không trùng tên module bên trong.
+Database local đổi thành `learner_db`, `authoring_db`, `delivery_db`. Ranh giới
+module và các quy tắc dưới đây không đổi.
 
 ## Bối cảnh
 
 Nitrogen từng là một ứng dụng Spring Boot với 12 module nghiệp vụ, mỗi module sở
 hữu một schema PostgreSQL trong cùng một database. Kiến trúc đích gom các module
-đó thành các service nghiệp vụ theo kế hoạch v3: `core`, `content`,
-`learning-runtime` và `notification`, mỗi service có database riêng; đăng nhập
+đó thành các service nghiệp vụ `learner`, `authoring`,
+`delivery` và `notification`, mỗi service có database riêng; đăng nhập
 do Keycloak đảm nhận.
 
 Lúc tách, chỉ `identity`, `administration`, `integration` và `practice` có code
@@ -43,16 +55,16 @@ Repository trở thành Maven multi-module:
 | `libs/nitrogen-common` | `vn.nitrogen.common`: shared kernel |
 | `libs/nitrogen-platform` | `vn.nitrogen.platform` và `vn.nitrogen.integration` (outbox, processed messages), `nitrogen-defaults.yml`, migration của `integration` |
 | `libs/nitrogen-test-support` | `nitrogen.testing.*`: Testcontainers base, test profile, quy tắc ArchUnit và Flyway |
-| `services/core` | `identity`, `administration`, `progress`, `flashcard` |
-| `services/content` | `curriculum`, `chemistry`, `content`, `assessment`, `examination`, `simulation` |
-| `services/learning-runtime` | `practice` |
+| `services/learner` | `identity`, `administration`, `progress`, `flashcard` |
+| `services/authoring` | `curriculum`, `chemistry`, `content`, `assessment`, `examination`, `simulation` |
+| `services/delivery` | `practice` |
 
 `notification` (NIT-155) và Keycloak (NIT-175) sẽ được thêm sau, theo cùng quy tắc.
 
 Quy tắc:
 
-1. **Mỗi service một database.** Database local: `core_db`,
-   `content_db`, `runtime_db`. Mỗi database có
+1. **Mỗi service một database.** Database local: `learner_db`,
+   `authoring_db`, `delivery_db`. Mỗi database có
    `flyway_history` riêng. Migration của service chỉ được tạo và tham chiếu schema
    của module thuộc service đó; schema `integration` được thư viện platform tạo
    trong mọi database.
@@ -61,11 +73,11 @@ Quy tắc:
 3. **Outbox riêng cho từng service.** Module `integration` chuyển vào
    `nitrogen-platform`, nên mỗi service ghi `outbox_events` và
    `processed_messages` trong database của mình và publish sau commit, theo ADR 0003.
-4. **Audit và security event nằm ở core.** `administration` đi cùng
+4. **Audit và security event nằm ở learner.** `administration` đi cùng
    `identity`, nơi duy nhất gọi nó hiện nay. Service khác cần audit sau này thì
-   hoặc có bảng audit riêng, hoặc publish event để core tiêu thụ; đó là một
+   hoặc có bảng audit riêng, hoặc publish event để learner tiêu thụ; đó là một
    quyết định riêng.
-5. **learning-runtime tin vào token.** User id lấy từ claim `sub` của request đã xác thực
+5. **delivery tin vào token.** User id lấy từ claim `sub` của request đã xác thực
    (`AuthenticatedUser.id(...)` trong platform). Module practice không còn hỏi identity
    user có tồn tại hay không, `StartPracticeAttemptRequest` không còn trường
    `userId`, `GET /api/v1/practice-attempts` liệt kê attempt của chính người gọi,
@@ -74,12 +86,12 @@ Quy tắc:
 6. **Cấu hình dùng chung.** `nitrogen-defaults.yml` trong thư viện platform chứa
    những gì trước đây nằm trong `application*.yml`, gộp thành một file nhiều
    document. `application.yml` của từng service import file này và chỉ khai báo
-   `nitrogen.service.{name,database,web-port,worker-port}`, riêng core khai
+   `nitrogen.service.{name,database,web-port,worker-port}`, riêng learner khai
    báo thêm `nitrogen.security.public-post-endpoints`. Giá trị được import thắng
    giá trị của file import, nên khác biệt giữa các service phải đi qua các
    placeholder này.
-7. **Simulation tạm nằm ở content** (phần định nghĩa). Nếu xuất hiện phần chạy
-   thí nghiệm, đó là ứng viên cho learning-runtime; việc tách cần ADR riêng.
+7. **Simulation tạm nằm ở authoring** (phần định nghĩa). Nếu xuất hiện phần chạy
+   thí nghiệm, đó là ứng viên cho delivery; việc tách cần ADR riêng.
 
 Tên package không đổi, nên `vn.nitrogen.<module>` giữ nguyên và Spring Modulith
 vẫn kiểm ranh giới module bên trong từng service.
@@ -96,9 +108,9 @@ vẫn kiểm ranh giới module bên trong từng service.
 - `V202608301000__practice_attempt_runtime.sql` đã bị sửa để bỏ khoá ngoại. Việc
   này chỉ chấp nhận được vì mọi service khởi đầu từ database mới. Môi trường nào
   đã chạy phiên bản cũ phải được migrate bằng cách chép schema practice sang
-  `runtime_db` rồi bỏ `fk_attempt_user` ở đó; Flyway sẽ báo lệch checksum
+  `delivery_db` rồi bỏ `fk_attempt_user` ở đó; Flyway sẽ báo lệch checksum
   trên database dùng chung cũ, điều này là dự kiến và không được sửa tại chỗ.
-- learning-runtime cần một issuer tin cậy thoả hợp đồng subject là UUID và cấu hình
+- delivery cần một issuer tin cậy thoả hợp đồng subject là UUID và cấu hình
   `spring.security.oauth2.resourceserver.jwt.*`. Keycloak chưa được triển khai (NIT-175) nên chưa có nơi phát token; dùng
   một issuer bên ngoài đòi hỏi quyết định rõ về ánh xạ định danh và subject. JWT
   resource server tự bật khi có bean `JwtDecoder`.
@@ -112,12 +124,12 @@ vẫn kiểm ranh giới module bên trong từng service.
 - **Monolith có hình dạng service** (cùng các Maven module, một đơn vị triển khai):
   rẻ hơn khi vận hành, nhưng giữ database dùng chung và không giúp luyện các bài
   toán về mạng, giao nhận message và nhất quán dữ liệu mà việc tách hướng tới.
-- **learning-runtime gọi HTTP sang core** để kiểm user tồn tại: giữ được việc kiểm
-  tra, nhưng làm việc mở attempt phụ thuộc vào core đang chạy mà không có bảo
+- **delivery gọi HTTP sang learner** để kiểm user tồn tại: giữ được việc kiểm
+  tra, nhưng làm việc mở attempt phụ thuộc vào learner đang chạy mà không có bảo
   đảm toàn vẹn của khoá ngoại. Bỏ lệnh gọi này cũng bỏ luôn việc kiểm tra trạng
   thái hiện tại; một token hợp lệ không chứng minh tài khoản vẫn đang hoạt động.
 - **Tách administration thành service riêng**: thêm một đơn vị triển khai nhận
-  event từ mọi service; quá sớm khi core là nguồn duy nhất.
+  event từ mọi service; quá sớm khi learner là nguồn duy nhất.
 
 ## Kiểm soát
 
