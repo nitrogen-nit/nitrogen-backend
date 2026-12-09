@@ -78,4 +78,4 @@ Phụ thuộc trong một module chỉ đi một chiều: `web → service → r
 - SpotBugs bắt lỗi bytecode có độ tin cậy cao.
 - ArchUnit và Spring Modulith kiểm ranh giới, quyền sở hữu transaction và repository, chữ ký REST chỉ dùng DTO, và quy tắc persistence.
 - JaCoCo làm `verify` thất bại khi coverage dưới 80% dòng và 70% nhánh (loại trừ `*Application*`, `*Config*`, `api/` và `dto/`).
-- CI (`.github/workflows/ci.yml`) chạy các job format, unit, architecture, integration, observability, migration, build và Sonar.
+- CI (`.github/workflows/ci.yml`) chạy các job format, unit, architecture, integration, observability, migration, build, coverage và Sonar.

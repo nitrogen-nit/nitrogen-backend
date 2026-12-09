@@ -26,11 +26,19 @@ ref: admin/troubleshooting
 | Hibernate schema validation thất bại | Kiểm tra đúng database/profile và migration mới đã chạy; không chuyển sang `ddl-auto=update` để che lỗi. |
 | Testcontainers không tìm thấy Docker | Kiểm tra Docker daemon và context trong cùng môi trường terminal/IDE chạy test. |
 | JaCoCo không đạt sau khi chỉ chạy một nhóm test | Chạy `clean verify` với toàn bộ test; đọc report và bổ sung test cho nhánh logic thiếu. |
-| Sonar từ chối dữ liệu ngoài main | Giới hạn job Sonar theo gói dịch vụ; duy trì job `verify` độc lập để coverage vẫn được kiểm tra trên `dev`. |
+| Sonar từ chối dữ liệu ngoài main, hoặc không xem được kết quả PR vào `dev` | Đúng với gói Free; `backend-sonar` chỉ chạy cho PR vào `main` và push `main`, còn coverage do `backend-coverage` kiểm tra. Xem mục bên dưới. |
+| Sonar báo `HTTP 403` khi tải JRE metadata | `SONAR_TOKEN` hết hạn hoặc bị thu hồi. Tạo token mới ở SonarQube Cloud → **My Account → Access tokens**, rồi cập nhật secret `SONAR_TOKEN` của repository. |
 
 ## Giới hạn Sonar trên gói Free
 
-Để điều chỉnh CI cho Sonar Free, thêm điều kiện ở cấp job `backend-sonar` (giả sử nhánh chính trên Sonar là `main`):
+Gói Free của SonarQube Cloud chỉ phân tích nhánh chính và PR có đích là nhánh chính. CI xử lý giới hạn này bằng hai job trong `.github/workflows/ci.yml`:
+
+| Job | Chạy khi | Kiểm tra |
+|---|---|---|
+| `backend-coverage` | Mọi PR/push mà Backend CI chạy | `./mvnw verify`: toàn bộ test và ngưỡng JaCoCo |
+| `backend-sonar` | PR vào `main` từ chính repository, push lên `main`, chạy thủ công trên `main` | Phân tích Sonar và Quality Gate |
+
+Điều kiện của `backend-sonar`:
 
 ```yaml
 if: >-
@@ -40,4 +48,5 @@ if: >-
   (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
 ```
 
-Đồng thời tách lệnh `./mvnw clean verify` thành job coverage chạy cho mọi PR/push được CI hỗ trợ, và đưa job này vào các dependency cần thiết trước build/release. Hiện `verify` chỉ được gọi trong job Sonar; nếu chỉ skip Sonar trên `dev`, CI sẽ bỏ luôn kiểm tra ngưỡng JaCoCo ở nhánh đó. Đối chiếu required checks của branch rules để không yêu cầu check Sonar không được tạo cho PR vào `dev`.
+Trong branch rules, đặt `backend-coverage` là required check cho cả `dev` và `main`; chỉ đặt `backend-sonar` là required check cho `main`. Nếu `dev` vẫn yêu cầu `backend-sonar`, PR vào `dev` sẽ chờ một check không bao giờ chạy.
+

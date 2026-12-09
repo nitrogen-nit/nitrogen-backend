@@ -80,4 +80,4 @@ Dependencies inside a module point one way: `web → service → repository → 
 - SpotBugs handles high-confidence bytecode defects.
 - ArchUnit and Spring Modulith enforce boundaries, transaction ownership, repository ownership, DTO-only REST signatures and persistence rules.
 - JaCoCo fails `verify` below 80% line and 70% branch coverage (`*Application*`, `*Config*`, `api/` and `dto/` are excluded).
-- CI (`.github/workflows/ci.yml`) runs format, unit, architecture, integration, observability, migration, build and Sonar jobs.
+- CI (`.github/workflows/ci.yml`) runs format, unit, architecture, integration, observability, migration, build, coverage and Sonar jobs.

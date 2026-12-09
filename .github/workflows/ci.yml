@@ -211,14 +211,11 @@ jobs:
           path: dist/*.bom.json
           if-no-files-found: error
 
-  backend-sonar:
-    name: backend-sonar
-    # Org SonarCloud chỉ được đọc dữ liệu của main branch và của pull request.
-    # Push vào một long-lived branch khác (dev) sẽ kích hoạt branch analysis,
-    # và bước chờ quality gate chết với "Organization is not allowed to access
-    # data from non main branches" — dù bản thân phân tích đã upload xong.
-    # PR vào dev vẫn được quét, nên push vào dev chỉ là merge của PR đã qua gate.
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+  backend-coverage:
+    name: backend-coverage
+    # Chạy trên mọi PR/push: toàn bộ test + ngưỡng JaCoCo (line ≥ 80%, branch ≥ 70%).
+    # Tách khỏi Sonar để ngưỡng coverage vẫn được kiểm tra ở PR vào dev, nơi Sonar
+    # Free không phân tích được.
     runs-on: ubuntu-latest
     needs:
       - backend-format
@@ -227,6 +224,41 @@ jobs:
       - backend-integration-test
       - backend-observability-test
       - backend-migration-test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Run all tests and check coverage thresholds
+        run: ./mvnw $MAVEN_ARGS verify
+
+      - name: Upload JaCoCo coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-jacoco-xml
+          path: "**/target/site/jacoco/jacoco.xml"
+          if-no-files-found: ignore
+
+  backend-sonar:
+    name: backend-sonar
+    # SonarQube Cloud gói Free chỉ phân tích nhánh chính (main) và PR có đích là main.
+    # PR vào dev hay push lên dev sẽ bị Sonar từ chối hoặc không xem được kết quả,
+    # nên job chỉ chạy cho PR vào main (từ chính repo này, vì PR từ fork không có
+    # secret), push lên main và chạy thủ công trên main. Coverage của PR vào dev
+    # do job backend-coverage kiểm tra.
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' && github.base_ref == 'main' &&
+       github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    needs:
+      - backend-coverage
     env:
       SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
       SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
@@ -255,11 +287,3 @@ jobs:
           -Dsonar.host.url="$SONAR_HOST_URL"
           -Dsonar.organization="$SONAR_ORGANIZATION"
           -Dsonar.token="$SONAR_TOKEN"
-
-      - name: Upload JaCoCo coverage report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: backend-jacoco-xml
-          path: "**/target/site/jacoco/jacoco.xml"
-          if-no-files-found: ignore

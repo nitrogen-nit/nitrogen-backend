@@ -25,11 +25,19 @@ Check which service, profile and database you are using before fixing anything. 
 | Hibernate schema validation fails | Check that you use the right database/profile and that the new migration ran; do not switch to `ddl-auto=update` to hide the error. |
 | Testcontainers cannot find Docker | Check the Docker daemon and context in the same terminal/IDE environment that runs the tests. |
 | JaCoCo fails after running only some tests | Run `clean verify` with all tests; read the report and add tests for the missing branches. |
-| Sonar rejects data outside main | Limit the Sonar job to what your plan supports; keep an independent `verify` job so coverage is still checked on `dev`. |
+| Sonar rejects data outside main, or PR results into `dev` cannot be viewed | Expected on the Free plan; `backend-sonar` runs only for PRs into `main` and pushes to `main`, while `backend-coverage` checks coverage. See the section below. |
+| Sonar reports `HTTP 403` when fetching JRE metadata | `SONAR_TOKEN` expired or was revoked. Create a new token in SonarQube Cloud → **My Account → Access tokens**, then update the repository secret `SONAR_TOKEN`. |
 
 ## Sonar limits on the Free plan
 
-To adapt CI to Sonar Free, add a condition at the `backend-sonar` job level (assuming the main branch on Sonar is `main`):
+The SonarQube Cloud Free plan analyzes only the main branch and PRs that target it. CI handles this with two jobs in `.github/workflows/ci.yml`:
+
+| Job | Runs on | Checks |
+|---|---|---|
+| `backend-coverage` | Every PR/push Backend CI runs on | `./mvnw verify`: all tests and the JaCoCo thresholds |
+| `backend-sonar` | PRs into `main` from this repository, pushes to `main`, manual runs on `main` | Sonar analysis and Quality Gate |
+
+Condition of `backend-sonar`:
 
 ```yaml
 if: >-
@@ -39,4 +47,5 @@ if: >-
   (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
 ```
 
-At the same time, move `./mvnw clean verify` into a coverage job that runs for every PR/push CI supports, and make the build/release steps depend on it. Today `verify` is called only inside the Sonar job; if you just skip Sonar on `dev`, CI also stops checking the JaCoCo thresholds on that branch. Check the required checks in the branch rules so that a Sonar check that is never created for PRs into `dev` is not required.
+In the branch rules, make `backend-coverage` a required check for both `dev` and `main`; make `backend-sonar` required only for `main`. If `dev` still requires `backend-sonar`, PRs into `dev` wait for a check that never runs.
+

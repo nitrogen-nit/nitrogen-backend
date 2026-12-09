@@ -85,7 +85,8 @@ The **Backend CI** workflow runs on PRs into `dev`/`main`, on pushes to `dev`/`m
 | `backend-observability-test` | Observability contract tests |
 | `backend-migration-test` | Flyway on an empty PostgreSQL |
 | `backend-build` | JAR and SBOM for each service |
-| `backend-sonar` | SonarQube Cloud, on PRs and pushes to `main` |
+| `backend-coverage` | All tests and the JaCoCo thresholds (`./mvnw verify`) |
+| `backend-sonar` | SonarQube Cloud, only for PRs into `main` and pushes to `main` (Free plan limit) |
 
 The **Documentation** workflow runs when `documentation/`, `README.md` or the workflow itself changes; it checks sidebars, permalinks, links and translations, and builds Jekyll. The container workflow (`publish-image.yml`) builds and scans images on PRs; it publishes to GHCR only after Backend CI succeeds on `main`, from a `v*.*.*` tag or on manual dispatch.
 

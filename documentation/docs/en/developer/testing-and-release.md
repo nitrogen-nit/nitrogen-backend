@@ -71,7 +71,7 @@ Analyze only branches your plan supports. According to the [SonarQube Cloud subs
 
 If you see `Organization is not allowed to access data from non main branches`, the report may have uploaded successfully but the organization cannot read results for that branch. Check the plan and the main branch in Sonar; do not work around it by renaming the branch to `main` or by treating a skipped Quality Gate wait as a pass.
 
-With the `feature → dev → main` flow and the Free plan, keep tests/JaCoCo independent on every PR and limit Sonar to pushes to `main` or PRs into `main`. **The current workflow does not have this limit yet**; read the troubleshooting section before applying it.
+With the `feature → dev → main` flow and the Free plan, CI splits the work into two jobs: `backend-coverage` runs all tests and the JaCoCo thresholds on every PR/push, while `backend-sonar` runs only for PRs into `main`, pushes to `main` and manual runs on `main`. PRs into `dev` therefore have no Sonar result; the Sonar quality view comes with the `dev → main` PR.
 
 ## Development and release process
 

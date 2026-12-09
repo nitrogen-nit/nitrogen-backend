@@ -72,7 +72,7 @@ Chỉ chạy phân tích cho nhánh được gói dịch vụ hỗ trợ. Theo [
 
 Nếu gặp `Organization is not allowed to access data from non main branches`, báo cáo có thể đã upload thành công nhưng organization không được đọc kết quả của nhánh đó. Kiểm tra gói dịch vụ và nhánh chính trên Sonar; không xử lý bằng cách giả tên nhánh thành `main` hoặc coi bỏ chờ Quality Gate là đã đạt chất lượng.
 
-Với flow `feature → dev → main` và Free plan, nên giữ test/JaCoCo độc lập trên mọi PR và giới hạn Sonar ở push `main` hoặc PR vào `main`. **Workflow hiện tại chưa có điều kiện giới hạn này**; xem phần xử lý sự cố trước khi áp dụng.
+Với flow `feature → dev → main` và Free plan, CI tách làm hai job: `backend-coverage` chạy toàn bộ test và ngưỡng JaCoCo trên mọi PR/push, còn `backend-sonar` chỉ chạy cho PR vào `main`, push lên `main` và chạy thủ công trên `main`. Vì vậy PR vào `dev` không có kết quả Sonar; chất lượng theo Sonar được xem ở PR `dev → main`.
 
 ## Quy trình phát triển và release
 

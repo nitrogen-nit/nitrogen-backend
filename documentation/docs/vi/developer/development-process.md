@@ -85,7 +85,8 @@ Workflow **Backend CI** chạy trên PR vào `dev`/`main`, push lên `dev`/`main
 | `backend-observability-test` | Observability contract test |
 | `backend-migration-test` | Flyway trên PostgreSQL trống |
 | `backend-build` | Đóng gói JAR và SBOM từng service |
-| `backend-sonar` | SonarQube Cloud, trên PR và push `main` |
+| `backend-coverage` | Toàn bộ test và ngưỡng JaCoCo (`./mvnw verify`) |
+| `backend-sonar` | SonarQube Cloud, chỉ cho PR vào `main` và push `main` (giới hạn gói Free) |
 
 Workflow **Documentation** chạy khi `documentation/`, `README.md` hoặc chính workflow thay đổi; workflow này kiểm tra sidebar, permalink, liên kết, bản dịch và build Jekyll. Workflow container (`publish-image.yml`) build và scan image trên PR; chỉ publish lên GHCR sau khi Backend CI thành công trên `main`, từ tag `v*.*.*` hoặc khi chạy thủ công.
 
