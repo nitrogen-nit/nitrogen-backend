@@ -36,7 +36,7 @@ public abstract class AbstractMigrateFromEmptyDbTest extends TestcontainersBase 
     @Autowired
     private DataSource dataSource;
 
-    /** Tên service trong {@link NitrogenModules#SERVICE_MODULES}, ví dụ {@code "practice-service"}. */
+    /** Tên service trong {@link NitrogenModules#SERVICE_MODULES}, ví dụ {@code "learning-runtime"}. */
     protected abstract String serviceName();
 
     @Test

@@ -27,7 +27,7 @@ class EnvironmentProfileConfigurationTest {
             "SONAR_TOKEN=",
             "change-me");
 
-    /** Cấu hình mặc định mà bốn service import (spring.config.import). */
+    /** Cấu hình mặc định mà mọi service import (spring.config.import). */
     private static final Path SHARED_DEFAULTS = Path.of("src/main/resources/nitrogen-defaults.yml");
 
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()

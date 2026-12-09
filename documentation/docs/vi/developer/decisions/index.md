@@ -18,7 +18,7 @@ ADR (Architecture Decision Record) ghi lại một quyết định kiến trúc:
 | 0001 | Ranh giới modular monolith | Đã gỡ. Hệ thống không còn là một ứng dụng; các quy tắc module còn giá trị nằm trong [module ownership]({{ '/developer/architecture/module-ownership.html' | relative_url }}). Bản cũ xem trong lịch sử Git (`docs/adr/0001-modular-monolith-boundaries.md`). |
 | [0002]({{ '/developer/decisions/0002-cross-module-references.html' | relative_url }}) | Tham chiếu giữa module bằng UUID, không dùng association JPA | Accepted |
 | [0003]({{ '/developer/decisions/0003-transaction-and-outbox-boundaries.html' | relative_url }}) | Không gọi hệ thống ngoài trong transaction; event đi qua outbox | Accepted |
-| [0004]({{ '/developer/decisions/0004-microservice-split.html' | relative_url }}) | Tách thành bốn service: identity, authoring, practice, learning | Accepted |
+| [0004]({{ '/developer/decisions/0004-microservice-split.html' | relative_url }}) | Tách thành các service: core, content, learning-runtime (tên theo kế hoạch v3) | Accepted |
 
 Số ADR không dùng lại, kể cả khi ADR đã bị gỡ.
 

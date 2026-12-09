@@ -8,13 +8,13 @@ ref: about/overview
 
 # Nitrogen overview
 
-Nitrogen is a learning and exam-preparation platform for Vietnamese high school chemistry (THPT). The server code is split into identity-service, authoring-service, practice-service and learning-service in one Maven multi-module repository.
+Nitrogen is a learning and exam-preparation platform for Vietnamese high school chemistry (THPT). The server code is split into the core, content and learning-runtime services (names from plan v3) in one Maven multi-module repository; a notification service and Keycloak are planned but not in the repository yet.
 
 ## Scope
 
-Identity manages accounts and audit/security events. Authoring holds the content, question bank and exam definition modules. Practice manages practice attempts and grading data. Learning holds progress and flashcards.
+core manages accounts/profiles, audit/security events, learning progress and flashcards. content holds the curriculum, chemistry data, content, question bank and exam definition modules. learning-runtime manages practice attempts and grading data.
 
-These business areas do not mean every feature is finished. Identity has registration and email verification but does not issue access tokens yet; Authoring and Learning have schema only, no business code yet. The detailed status is on the [documentation home]({{ '/en/' | relative_url }}) and in the [system architecture]({{ '/en/developer/architecture/overview.html' | relative_url }}).
+These business areas do not mean every feature is finished. The identity module in core has registration and email verification but nothing issues access tokens yet; content and the progress/flashcard modules of core have schema only, no business code yet. The detailed status is on the [documentation home]({{ '/en/' | relative_url }}) and in the [system architecture]({{ '/en/developer/architecture/overview.html' | relative_url }}).
 
 ## Reading by role
 

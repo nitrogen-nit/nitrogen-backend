@@ -38,10 +38,9 @@ jobs:
       fail-fast: false
       matrix:
         service:
-          - identity-service
-          - authoring-service
-          - practice-service
-          - learning-service
+          - core
+          - content
+          - learning-runtime
     env:
       SERVICE: ${{ matrix.service }}
       # Mỗi service một image: ghcr.io/nitrogen-nit/nitrogen-backend/<service> (ADR 0004).

@@ -1,5 +1,5 @@
 # Cấu hình cho test của thư viện nitrogen-platform: nạp cùng file mặc định mà
-# bốn service dùng, với một "service" giả tên platform-test.
+# mọi service dùng, với một "service" giả tên platform-test.
 
 spring:
   config:

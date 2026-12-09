@@ -10,7 +10,7 @@
       url: /en/developer/glossary.html
 - title: "Developer · Architecture"
   items:
-    - title: "Four-service architecture"
+    - title: "Microservice architecture"
       url: /en/developer/architecture/overview.html
     - title: "Service / module ownership"
       url: /en/developer/architecture/module-ownership.html
@@ -20,9 +20,9 @@
       url: /en/developer/architecture/audit-and-security-events.html
 - title: "Developer · Services"
   items:
-    - title: "Identity"
+    - title: "Identity (core)"
       url: /en/developer/services/identity.html
-    - title: "Practice"
+    - title: "Practice (learning-runtime)"
       url: /en/developer/services/practice.html
     - title: "Authentication and authorization"
       url: /en/developer/security/authentication-and-authorization.html
@@ -44,5 +44,5 @@
       url: /en/developer/decisions/0002-cross-module-references.html
     - title: "ADR 0003 · Transactions and outbox"
       url: /en/developer/decisions/0003-transaction-and-outbox-boundaries.html
-    - title: "ADR 0004 · Four services"
+    - title: "ADR 0004 · Service split"
       url: /en/developer/decisions/0004-microservice-split.html

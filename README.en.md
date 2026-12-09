@@ -2,7 +2,7 @@
 
 **English** · [Tiếng Việt](README.md)
 
-Server of a learning and exam-preparation platform for Vietnamese high school chemistry (THPT). This Maven multi-module repository contains **identity-service, authoring-service, practice-service and learning-service**; each service is a Spring Boot application with its own database.
+Server of a learning and exam-preparation platform for Vietnamese high school chemistry (THPT). This Maven multi-module repository contains **core, content and learning-runtime** (names from plan v3); each service is a Spring Boot application with its own database. The notification service and Keycloak are not in the repository yet.
 
 [Documentation](documentation/docs/en/index.md) · [Architecture](documentation/docs/en/developer/architecture/overview.md) · [Local setup/IntelliJ](documentation/docs/en/developer/setup.md) · [Development process](documentation/docs/en/developer/development-process.md) · [CI](.github/workflows/ci.yml)
 
@@ -10,12 +10,11 @@ Server of a learning and exam-preparation platform for Vietnamese high school ch
 
 | Service | Web / worker | Local database | Scope |
 |---|---|---|---|
-| identity-service | 8081 / 9081 | nitrogen_identity | Accounts, audit/security events |
-| authoring-service | 8082 / 9082 | nitrogen_authoring | Curriculum, chemistry, content, assessment, examination, simulation |
-| practice-service | 8083 / 9083 | nitrogen_practice | Attempts, answers and grading data |
-| learning-service | 8084 / 9084 | nitrogen_learning | Progress, flashcards |
+| core | 8081 / 9081 | core_db | Accounts/profiles, audit/security events, progress, flashcards |
+| content | 8082 / 9082 | content_db | Curriculum, chemistry, content, assessment, examination, simulation |
+| learning-runtime | 8083 / 9083 | runtime_db | Practice: attempts, answers and grading data |
 
-Registration/email verification and the APIs to create and read attempts exist. Many modules have schema only, no business code yet. Identity does not issue access tokens yet; roles, token policy and ownership checks still need work. Read the [current security limits](documentation/docs/en/developer/security/authentication-and-authorization.md) before integrating a client.
+Registration/email verification and the APIs to create and read attempts exist. Many modules have schema only, no business code yet. Nothing issues access tokens yet (Keycloak, NIT-175); roles, token policy and ownership checks still need work. Read the [current security limits](documentation/docs/en/developer/security/authentication-and-authorization.md) before integrating a client.
 
 ## Layout
 
@@ -27,10 +26,9 @@ nitrogen-backend/
 │   ├── nitrogen-platform/         # Shared configuration, integration/outbox, security
 │   └── nitrogen-test-support/
 ├── services/
-│   ├── identity-service/
-│   ├── authoring-service/
-│   ├── practice-service/
-│   └── learning-service/
+│   ├── core/
+│   ├── content/
+│   └── learning-runtime/
 ├── contracts/                     # OpenAPI and JSON Schema
 ├── documentation/
 │   ├── docs/vi/                   # Vietnamese: about/, developer/, admin/
@@ -49,11 +47,11 @@ Java 21, Spring Boot 4.1.1, Maven Wrapper, PostgreSQL, Flyway and RabbitMQ. Spri
 After configuring the environment as described in [setup](documentation/docs/en/developer/setup.md):
 
 ```bash
-# Start the infrastructure and all four services locally.
+# Start the infrastructure and all services locally.
 ./scripts/local-up.sh
 
 # Or run one service on the host, once the infrastructure is ready and the port is free.
-./scripts/run-web-dev.sh practice-service
+./scripts/run-web-dev.sh learning-runtime
 
 # Tests that do not need Docker.
 ./mvnw test -Pno-docker
@@ -65,8 +63,8 @@ Do not run both at the same time for the same service/port. See [testing and rel
 
 - [Service/module ownership](documentation/docs/en/developer/architecture/module-ownership.md)
 - [Coding conventions](documentation/docs/en/developer/guidelines/coding-conventions.md) and [review checklist](documentation/docs/en/developer/guidelines/review-checklist.md)
-- [Architecture decisions (ADR)](documentation/docs/en/developer/decisions/index.md), including [ADR 0004](documentation/docs/en/developer/decisions/0004-microservice-split.md), the decision to split into four services
-- [Practice service](documentation/docs/en/developer/services/practice.md) and the [glossary](documentation/docs/en/developer/glossary.md)
+- [Architecture decisions (ADR)](documentation/docs/en/developer/decisions/index.md), including [ADR 0004](documentation/docs/en/developer/decisions/0004-microservice-split.md), the decision to split into services
+- [Practice module (learning-runtime)](documentation/docs/en/developer/services/practice.md) and the [glossary](documentation/docs/en/developer/glossary.md)
 - [Environment/secrets](documentation/docs/en/admin/environment-and-secrets.md) and [observability](documentation/docs/en/admin/observability.md)
 - [OpenAPI](contracts/openapi/nitrogen-api.yaml), [JSON Schema](contracts/json-schema/), [contract changelog](contracts/CHANGELOG.md)
 

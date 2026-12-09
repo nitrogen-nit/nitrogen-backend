@@ -8,7 +8,7 @@ ref: admin/environment-and-secrets
 
 # Environment và secrets
 
-Nitrogen chạy bốn service được đóng gói độc lập. Mỗi service kết hợp hai nhóm profile:
+Nitrogen chạy các service được đóng gói độc lập. Mỗi service kết hợp hai nhóm profile:
 
 | Nhóm profile | Giá trị | Mục đích |
 |---|---|---|
@@ -23,7 +23,7 @@ SPRING_PROFILES_ACTIVE=worker,dev
 SPRING_PROFILES_ACTIVE=web,prod
 ```
 
-Cấu hình dùng chung cho bốn service nằm trong
+Cấu hình dùng chung cho các service nằm trong
 `libs/nitrogen-platform/src/main/resources/nitrogen-defaults.yml`, một file
 nhiều document, mỗi document cho một profile (`web`, `worker`, `local`, `dev`,
 `prod`). `application.yml` của từng service import file này và chỉ khai báo
@@ -53,7 +53,7 @@ migration thành một bước riêng trước khi rollout ứng dụng.
 
 | Chế độ chạy | Cổng HTTP | Scheduler / outbox publisher | RabbitMQ listener | Health của Rabbit |
 |---|---|---|---|---|
-| `web` | `NITROGEN_WEB_PORT` (mặc định theo service: identity `8081`, authoring `8082`, practice `8083`, learning `8084`) | Bật | Tắt | `NITROGEN_RABBIT_HEALTH_ENABLED` (mặc định `false`; `true` ở `local`) |
+| `web` | `NITROGEN_WEB_PORT` (mặc định theo service: core `8081`, content `8082`, learning-runtime `8083`) | Bật | Tắt | `NITROGEN_RABBIT_HEALTH_ENABLED` (mặc định `false`; `true` ở `local`) |
 | `worker` | `NITROGEN_WORKER_PORT` (mặc định bằng cổng web + 1000, ví dụ `9081`; chỉ có actuator) | Tắt | Bật, ack thủ công | Luôn bật |
 
 ## Biến bắt buộc
@@ -86,7 +86,7 @@ ngoài máy developer, vì giá trị mặc định là `http://localhost:4318/v
 | `NITROGEN_TRACING_ENABLED` | `false` | `false` | `true` | `true` | Tracing Micrometer/OpenTelemetry |
 | `NITROGEN_TRACING_SAMPLING_PROBABILITY` | `0.0` | `0.0` | `1.0` | `0.1` | Tỉ lệ lấy mẫu trace |
 | `NITROGEN_OTLP_ENDPOINT` | `http://localhost:4318/v1/traces` | như mặc định | URL collector | URL collector | Xuất trace qua OTLP |
-| `NITROGEN_WEB_PORT` | theo service, `8081`–`8084` | theo service, `8081`–`8084` | — | — | Cổng web server của JVM; Compose hiện cố định ánh xạ 8081–8084 |
+| `NITROGEN_WEB_PORT` | theo service, `8081`–`8083` | theo service, `8081`–`8083` | — | — | Cổng web server của JVM; Compose hiện cố định ánh xạ 8081–8083 |
 | `NITROGEN_WORKER_PORT` | theo service, `9081`–`9084` | — | — | — | Cổng server của `worker` |
 | `NITROGEN_RABBIT_PREFETCH` | `10` | | | | Prefetch của listener trong worker |
 | `NITROGEN_RABBIT_CONCURRENCY` | `2` | | | | Số consumer của listener trong worker |
@@ -123,11 +123,11 @@ cp .env.local.example .env.local
 
 | Script | Việc làm |
 |---|---|
-| `local-up.sh` | Tạo `.env.local` từ file mẫu nếu chưa có, khởi động PostgreSQL 16 và RabbitMQ Management, build và chạy identity-service, authoring-service, practice-service, learning-service, chờ health rồi chạy smoke test |
+| `local-up.sh` | Tạo `.env.local` từ file mẫu nếu chưa có, khởi động PostgreSQL 16 và RabbitMQ Management, build và chạy core, content, learning-runtime, chờ health rồi chạy smoke test |
 | `local-smoke.sh` | Kiểm tra PostgreSQL và RabbitMQ, liveness/readiness của backend, `/actuator/info`, và Flyway đã chạy migration SQL không lỗi |
 | `local-down.sh` | Dừng Compose stack |
 | `local-reset.sh --yes` | Dừng stack và xoá volume PostgreSQL, RabbitMQ |
-| `run-web-dev.sh <service>` | Chạy một service trên máy: `./scripts/run-web-dev.sh practice-service`; cài các thư viện reactor cần thiết trước (profile lấy từ `SPRING_PROFILES_ACTIVE`, mặc định `web,local`) |
+| `run-web-dev.sh <service>` | Chạy một service trên máy: `./scripts/run-web-dev.sh learning-runtime`; cài các thư viện reactor cần thiết trước (profile lấy từ `SPRING_PROFILES_ACTIVE`, mặc định `web,local`) |
 | `open-browser-when-ready.sh [path]` | Chờ readiness rồi mở trình duyệt (mặc định `/swagger-ui.html`, cổng 8081; đặt `NITROGEN_WEB_PORT` cho service khác) |
 
 Cổng PostgreSQL, RabbitMQ và backend chỉ bind vào `127.0.0.1`. RabbitMQ
@@ -144,7 +144,7 @@ web server đã chạy.
 
 ## Cô lập theo service
 
-Compose local dùng một container PostgreSQL và cùng một user khởi tạo cho cả bốn database. Đây không phải cô lập credential như production. Ở môi trường dùng chung, cấp user runtime và user migration riêng cho từng service. Không export một `NITROGEN_DB_URL` chung cho mọi tiến trình service local.
+Compose local dùng một container PostgreSQL và cùng một user khởi tạo cho mọi database. Đây không phải cô lập credential như production. Ở môi trường dùng chung, cấp user runtime và user migration riêng cho từng service. Không export một `NITROGEN_DB_URL` chung cho mọi tiến trình service local.
 
 Khi chạy trực tiếp bằng JVM hoặc IDE, working directory quyết định việc import `.env.local` tuỳ chọn. Kiểm tra các giá trị cũ của `NITROGEN_DB_URL` hoặc `NITROGEN_WEB_PORT` không ghi đè mặc định của từng service.
 

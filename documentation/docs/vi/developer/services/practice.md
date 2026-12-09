@@ -9,7 +9,7 @@ ref: developer/services/practice
 
 # Practice: lượt làm bài và dữ liệu chấm
 
-Module `practice` là module nghiệp vụ duy nhất của `practice-service` (cổng web 8083, database `nitrogen_practice`). Module này giữ lượt làm bài (attempt) của học sinh, snapshot câu hỏi, câu trả lời và lịch sử chấm.
+Module `practice` là module nghiệp vụ duy nhất của `learning-runtime` (cổng web 8083, database `runtime_db`). Module này giữ lượt làm bài (attempt) của học sinh, snapshot câu hỏi, câu trả lời và lịch sử chấm.
 
 > **Trạng thái:** đã có API mở attempt và đọc attempt. Nộp bài, autosave câu trả lời, chấm điểm và kết quả theo chủ đề mới có schema, chưa có code.
 
@@ -44,7 +44,7 @@ Body của `StartPracticeAttemptRequest`:
 3. `attemptNo` bằng số attempt đã có của cặp người dùng–origin cộng một.
 4. Khi hai request đến đồng thời, unique index trong database chặn bản ghi thứ hai; service đọc lại theo `idempotencyKey` hoặc trả `409`.
 
-`originId` hiện chưa được kiểm tra: practice-service tin giá trị client gửi. Theo ADR 0004, việc kiểm tra sau này phải đi qua event hoặc HTTP của Authoring, không đọc database của Authoring.
+`originId` hiện chưa được kiểm tra: learning-runtime tin giá trị client gửi. Theo ADR 0004, việc kiểm tra sau này phải đi qua event hoặc HTTP của content, không đọc database của content.
 
 ## Trạng thái attempt
 
@@ -58,7 +58,7 @@ Attempt mới luôn ở `IN_PROGRESS` / `NOT_REQUIRED`. Chưa có code chuyển 
 
 ## Dữ liệu
 
-Migration nằm ở `services/practice-service/src/main/resources/db/migration/practice/`. Mọi khoá ngoại đều nằm trong schema `practice`; tham chiếu sang service khác là cột UUID không có khoá ngoại.
+Migration nằm ở `services/learning-runtime/src/main/resources/db/migration/practice/`. Mọi khoá ngoại đều nằm trong schema `practice`; tham chiếu sang service khác là cột UUID không có khoá ngoại.
 
 ```mermaid
 erDiagram
@@ -71,11 +71,11 @@ erDiagram
 
 | Bảng | Vai trò | Tham chiếu logic sang service khác |
 |---|---|---|
-| `practice_attempts` | Header và trạng thái của một lượt làm bài | `user_id` → Identity, `origin_id` → Authoring |
-| `attempt_items` | Snapshot câu hỏi tại lúc bắt đầu, để điểm không đổi khi nội dung có version mới | `exercise_version_id`, `stimulus_version_id`, `assessment_item_id`, `scoring_policy_version_id` → Authoring |
+| `practice_attempts` | Header và trạng thái của một lượt làm bài | `user_id` → identity (core), `origin_id` → content (service) |
+| `attempt_items` | Snapshot câu hỏi tại lúc bắt đầu, để điểm không đổi khi nội dung có version mới | `exercise_version_id`, `stimulus_version_id`, `assessment_item_id`, `scoring_policy_version_id` → content (service) |
 | `exercise_responses` | Câu trả lời hiện tại của mỗi item, có `row_version` cho autosave | |
 | `grading_runs` | Lịch sử chấm, chấm lại và sửa điểm thủ công; `supersedes_run_id` trỏ tới lần chấm bị thay thế | |
-| `attempt_topic_results` | Điểm theo chủ đề của từng lần chấm, nguồn cho Progress | `topic_node_id` → Authoring |
+| `attempt_topic_results` | Điểm theo chủ đề của từng lần chấm, nguồn cho progress (core) | `topic_node_id` → content (service) |
 
 Các index quan trọng:
 
@@ -91,7 +91,7 @@ Migration còn ghi các điểm chưa chốt bằng nhãn `TODO(BL-xx)`, ví d�
 
 ## Giao tiếp với service khác
 
-Practice là module duy nhất trong practice-service nên không công bố facade `api` nào. Service khác lấy dữ liệu attempt qua HTTP hoặc event, không gọi Java trực tiếp ([ADR 0004]({{ '/developer/decisions/0004-microservice-split.html' | relative_url }})). Các facade cũ (`PracticeAttemptQueryApi`, `PracticeGradingApi`, `AttemptTopicResultApi`) đã bị gỡ vì không còn module nào cùng tiến trình gọi tới; khi Progress cần kết quả theo chủ đề, đường đi dự kiến là event sau mỗi lần chấm.
+Practice là module duy nhất trong learning-runtime nên không công bố facade `api` nào. Service khác lấy dữ liệu attempt qua HTTP hoặc event, không gọi Java trực tiếp ([ADR 0004]({{ '/developer/decisions/0004-microservice-split.html' | relative_url }})). Các facade cũ (`PracticeAttemptQueryApi`, `PracticeGradingApi`, `AttemptTopicResultApi`) đã bị gỡ vì không còn module nào cùng tiến trình gọi tới; khi Progress cần kết quả theo chủ đề, đường đi dự kiến là event sau mỗi lần chấm.
 
 ## Test
 

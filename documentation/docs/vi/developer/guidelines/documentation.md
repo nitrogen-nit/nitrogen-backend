@@ -43,8 +43,8 @@ Trong `developer/`, mỗi loại nội dung có chỗ riêng:
 | Loại | Nơi đặt | Ví dụ |
 |---|---|---|
 | Hướng dẫn làm một việc | Gốc `developer/` | Setup, quy trình phát triển |
-| Giải thích cấu trúc | `architecture/` | Kiến trúc bốn service, messaging |
-| Tham chiếu một service | `services/` | Identity, Practice |
+| Giải thích cấu trúc | `architecture/` | Kiến trúc microservice, messaging |
+| Tham chiếu một service hoặc module | `services/` | identity (core), practice (learning-runtime) |
 | Quy tắc phải tuân theo | `guidelines/` | Coding conventions, review checklist |
 | Quyết định và lý do | `decisions/` | ADR |
 
@@ -100,7 +100,7 @@ Liên kết nội bộ dùng permalink qua Liquid để giữ `baseurl` của Gi
 ```
 {% endraw %}
 
-Tham chiếu tới code ghi đường dẫn trong backtick, ví dụ `services/practice-service/src/main/resources/db/migration/`, thay vì link GitHub theo branch: link theo branch hỏng khi file di chuyển, còn đường dẫn trong repository thì tìm được bằng IDE.
+Tham chiếu tới code ghi đường dẫn trong backtick, ví dụ `services/learning-runtime/src/main/resources/db/migration/`, thay vì link GitHub theo branch: link theo branch hỏng khi file di chuyển, còn đường dẫn trong repository thì tìm được bằng IDE.
 
 ## Di chuyển và đổi tên trang
 

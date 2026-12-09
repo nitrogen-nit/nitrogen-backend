@@ -26,21 +26,26 @@ if ! command -v "${DOCKER_BIN}" >/dev/null 2>&1 && [[ -x /Applications/Docker.ap
   DOCKER_BIN="/Applications/Docker.app/Contents/Resources/bin/docker"
 fi
 
-# Bốn service (ADR 0004): tên thư mục dưới services/ → cổng web và database local.
-NITROGEN_SERVICES=(identity-service authoring-service practice-service learning-service)
+# Service (ADR 0004, kế hoạch v3): tên thư mục dưới services/ → cổng web và database local.
+# notification sẽ thêm ở NIT-155.
+NITROGEN_SERVICES=(core content learning-runtime)
 
 service_port() {
   case "$1" in
-    identity-service) echo 8081 ;;
-    authoring-service) echo 8082 ;;
-    practice-service) echo 8083 ;;
-    learning-service) echo 8084 ;;
+    core) echo 8081 ;;
+    content) echo 8082 ;;
+    learning-runtime) echo 8083 ;;
     *) echo "Unknown service: $1" >&2; return 1 ;;
   esac
 }
 
 service_database() {
-  echo "nitrogen_${1%-service}"
+  case "$1" in
+    core) echo core_db ;;
+    content) echo content_db ;;
+    learning-runtime) echo runtime_db ;;
+    *) echo "Unknown service: $1" >&2; return 1 ;;
+  esac
 }
 
 require_service() {

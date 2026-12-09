@@ -8,7 +8,7 @@ ref: developer/services/identity
 
 # Identity: schema and token model
 
-The Identity module belongs to identity-service and shares its database with administration. Other services do not access the Identity repositories or database; see [current authentication]({{ '/en/developer/security/authentication-and-authorization.html' | relative_url }}).
+The Identity module belongs to core and shares its database with administration. Other services do not access the Identity repositories or database; see [current authentication]({{ '/en/developer/security/authentication-and-authorization.html' | relative_url }}).
 
 This page describes the foundation of the Identity module: users, roles, OAuth accounts, refresh tokens and password reset tokens.
 

@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Nested;
  * Luật kiến trúc toàn cục chạy trên class của thư viện nitrogen-platform (common, platform, integration).
  *
  * <p>Luật sống trong thư viện {@code nitrogen-test-support}; file này chỉ kích hoạt
- * chúng cho service. Thêm luật toàn cục mới ⇒ thêm một {@code @Nested} ở cả bốn service và ở đây.
+ * chúng cho service. Thêm luật toàn cục mới ⇒ thêm một {@code @Nested} ở mọi service và ở đây.
  */
 class GlobalArchitectureTest {
 

@@ -9,7 +9,7 @@ ref: home
 
 # Nitrogen documentation
 
-Development and operations documentation for the current Maven multi-module layout of Nitrogen. The system consists of Identity, Authoring, Practice and Learning. Every page also exists in Vietnamese; use the **Tiếng Việt** button at the top of the page to switch.
+Development and operations documentation for the current Maven multi-module layout of Nitrogen. The system consists of the core, content and learning-runtime services (plan v3 names). Every page also exists in Vietnamese; use the **Tiếng Việt** button at the top of the page to switch.
 
 | Task | Start here |
 |---|---|
@@ -29,10 +29,10 @@ Development and operations documentation for the current Maven multi-module layo
 
 | Component | Current state |
 |---|---|
-| Layout | Four Spring Boot applications under `services/`, three libraries under `libs/`, parent POM at the root |
-| Identity | Registration and email verification exist; schema for accounts/roles/OAuth/tokens exists; no access token issuing, no login/refresh/reset password endpoint yet |
-| Practice | Creates and lists the caller's attempts from the UUID subject; GET by `attemptId` does not check ownership yet |
-| Authoring / Learning | Schema only; no business code yet |
+| Layout | Three Spring Boot applications (core, content, learning-runtime) under `services/`, three libraries under `libs/`, parent POM at the root |
+| identity module (core) | Registration and email verification exist; schema for accounts/roles/OAuth/tokens exists; no access token issuing, no login/refresh/reset password endpoint yet |
+| practice module (learning-runtime) | Creates and lists the caller's attempts from the UUID subject; GET by `attemptId` does not check ownership yet |
+| content; progress/flashcard in core | Schema only; no business code yet |
 | Messaging | Outbox/publisher and idempotent consumer share library code, with separate integration data in each database |
 | Security | JWT resource server switches on when a `JwtDecoder` exists; CSRF stays on outside public POSTs; roles, audience contract and revocation/resource permissions still need work |
 

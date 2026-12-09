@@ -1,42 +1,38 @@
 ---
 permalink: /developer/architecture/overview.html
 layout: default
-title: "Kiến trúc bốn service"
+title: "Kiến trúc microservice"
 last_reviewed: 2026-12-09
 lang: vi
 ref: developer/architecture/overview
 ---
 
-# Kiến trúc bốn service
+# Kiến trúc microservice
 
 ## Cấu trúc hiện tại
 
 | Service / Maven module | Database local | HTTP web / worker | Nghiệp vụ |
 |---|---|---|---|
-| services/identity-service | nitrogen_identity | 8081 / 9081 | identity, administration |
-| services/authoring-service | nitrogen_authoring | 8082 / 9082 | curriculum, chemistry, content, assessment, examination, simulation |
-| services/practice-service | nitrogen_practice | 8083 / 9083 | practice |
-| services/learning-service | nitrogen_learning | 8084 / 9084 | progress, flashcard |
+| services/core | core_db | 8081 / 9081 | identity, administration, progress, flashcard |
+| services/content | content_db | 8082 / 9082 | curriculum, chemistry, content, assessment, examination, simulation |
+| services/learning-runtime | runtime_db | 8083 / 9083 | practice |
 
 Các cổng và tên database đến từ application.yml của từng service. Compose hiện khởi động vai trò web; worker là vai trò riêng, không tự chạy khi web hoạt động.
 
 ```mermaid
 flowchart LR
-  Client[Web / mobile / Swagger] --> ID[identity-service :8081]
-  Client --> AU[authoring-service :8082]
-  Client --> PR[practice-service :8083]
-  Client --> LE[learning-service :8084]
-  ID --> IDDB[(nitrogen_identity)]
-  AU --> AUDB[(nitrogen_authoring)]
-  PR --> PRDB[(nitrogen_practice)]
-  LE --> LEDB[(nitrogen_learning)]
+  Client[Web / mobile / Swagger] --> ID[core :8081]
+  Client --> AU[content :8082]
+  Client --> PR[learning-runtime :8083]
+  ID --> IDDB[(core_db)]
+  AU --> AUDB[(content_db)]
+  PR --> PRDB[(runtime_db)]
   ID --- MQ[(RabbitMQ)]
   AU --- MQ
   PR --- MQ
-  LE --- MQ
 ```
 
-Đây là cấu trúc ứng dụng và hạ tầng được khai báo; broker kết nối không có nghĩa mọi event nghiệp vụ đã có producer/consumer. Repo hiện không khai báo gateway, Keycloak hoặc notification-service.
+Đây là cấu trúc ứng dụng và hạ tầng được khai báo; broker kết nối không có nghĩa mọi event nghiệp vụ đã có producer/consumer. Theo kế hoạch v3 còn thiếu service notification (NIT-155), Keycloak (NIT-175) và Nginx làm cửa vào (NIT-163); repo chưa khai báo các thành phần này.
 
 ## Thư viện dùng chung
 
@@ -48,7 +44,7 @@ Service không có Maven dependency vào service khác. Các facade api chỉ d�
 
 ## Database và migration
 
-Mỗi service có database và flyway_history riêng; migration integration nằm trong thư viện platform và được nạp ở từng database. Local Compose hiện dùng chung PostgreSQL user cho bốn database: đây là tiện ích local, chưa phải cô lập quyền production. Production cần credential và quyền migration riêng.
+Mỗi service có database và flyway_history riêng; migration integration nằm trong thư viện platform và được nạp ở từng database. Local Compose hiện dùng chung PostgreSQL user cho mọi database: đây là tiện ích local, chưa phải cô lập quyền production. Production cần credential và quyền migration riêng.
 
 Practice không còn FK tới identity.users và không gọi IdentityQueryApi. Contract hiện yêu cầu subject token là UUID userId. Cần chốt issuer, audience, trạng thái tài khoản và ownership trước khi dùng API với dữ liệu thật; xem [bảo mật hiện tại]({{ '/developer/security/authentication-and-authorization.html' | relative_url }}).
 

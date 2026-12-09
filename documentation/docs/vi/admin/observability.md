@@ -13,7 +13,7 @@ production. Ứng dụng chịu trách nhiệm về hợp đồng log, metric, t
 Stack observability local nằm ở repository hạ tầng, trang
 `nitrogen-infrastructure/documentation/docs/admin/observability.md`.
 
-Mỗi service báo `spring.application.name` của chính nó (identity-service, authoring-service, practice-service hoặc learning-service). Truy vấn health và metric trên cổng của service đó; một instance Identity khoẻ không có nghĩa là Practice đã sẵn sàng.
+Mỗi service báo `spring.application.name` của chính nó (core, content hoặc learning-runtime). Truy vấn health và metric trên cổng của service đó; một instance core khoẻ không có nghĩa là learning-runtime đã sẵn sàng.
 
 ## Hợp đồng trường log
 
@@ -85,7 +85,7 @@ Security cho phép `GET` ẩn danh vào `/actuator/health/**`, `/actuator/info` 
 Tag chung gắn vào mọi meter:
 
 ```text
-application=<identity-service|authoring-service|practice-service|learning-service>
+application=<core|content|learning-runtime>
 environment=<local|dev|prod>
 version=<artifact version or git sha>
 ```
@@ -159,7 +159,7 @@ dụng ghi log URL backend local sau khi embedded web server khởi động.
 
 Job `backend-observability-test` chạy `CorrelationIdFilterTest`,
 `MessageEnvelopeTest`, `ObservabilityEndpointIntegrationTest` (thư viện platform)
-và bốn test `*ServiceApplicationTests`.
+và test `*ApplicationTests` của từng service.
 
 ## Xử lý sự cố
 

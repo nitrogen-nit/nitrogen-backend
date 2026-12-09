@@ -1,5 +1,5 @@
 title: Nitrogen Documentation
-description: Kiến trúc, phát triển và vận hành bốn service Nitrogen.
+description: Kiến trúc, phát triển và vận hành các service Nitrogen.
 baseurl: "/nitrogen-backend"
 url: "https://nitrogen-nit.github.io"
 markdown: kramdown

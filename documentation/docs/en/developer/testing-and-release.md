@@ -52,7 +52,7 @@ Testcontainers starts its own containers for tests; the local Compose stack does
 On macOS, open a report with:
 
 ```bash
-open services/practice-service/target/site/jacoco/index.html
+open services/learning-runtime/target/site/jacoco/index.html
 ```
 
 ### SonarQube Cloud

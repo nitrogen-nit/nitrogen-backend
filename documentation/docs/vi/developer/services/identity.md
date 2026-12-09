@@ -8,7 +8,7 @@ ref: developer/services/identity
 
 # Identity: schema và mô hình token
 
-Module Identity thuộc identity-service, cùng database với administration. Các service khác không truy cập repository hay database Identity; xem [authentication hiện tại]({{ '/developer/security/authentication-and-authorization.html' | relative_url }}).
+Module Identity thuộc core, cùng database với administration. Các service khác không truy cập repository hay database Identity; xem [authentication hiện tại]({{ '/developer/security/authentication-and-authorization.html' | relative_url }}).
 
 Tài liệu này mô tả phần nền tảng của module Identity: user, role, OAuth account, refresh token và password reset token.
 
