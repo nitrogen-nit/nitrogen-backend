@@ -58,6 +58,8 @@
 		  fixture test trong src/test.
 		-->
 		<jacoco.skip>true</jacoco.skip>
+		<!-- Cùng lý do: không có báo cáo JaCoCo thì Sonar coi mọi dòng là 0%, nên loại khỏi coverage. -->
+		<sonar.coverage.exclusions>**/*.java</sonar.coverage.exclusions>
 	</properties>
 
 </project>

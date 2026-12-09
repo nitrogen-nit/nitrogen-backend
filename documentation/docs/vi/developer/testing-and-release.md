@@ -48,7 +48,7 @@ Testcontainers tạo container riêng cho kiểm thử, không cần bật stack
 | JaCoCo XML | `<module>/target/site/jacoco/jacoco.xml` |
 | Dependency SBOM | `services/<service>/target/bom.json` |
 
-`<module>` là `libs/<lib>` hoặc `services/<service>`. Ngưỡng JaCoCo trong `pom.xml` gốc: **line coverage ≥ 80%**, **branch coverage ≥ 70%**, áp dụng cho từng module Maven sau các exclusion được cấu hình (`nitrogen-test-support` không đo). SonarQube có Quality Gate riêng, không đồng nghĩa với JaCoCo local.
+`<module>` là `libs/<lib>` hoặc `services/<service>`. Ngưỡng JaCoCo trong `pom.xml` gốc: **line coverage ≥ 80%**, **branch coverage ≥ 70%**, áp dụng cho từng module Maven sau các exclusion được cấu hình (`nitrogen-test-support` không đo, và cũng được loại khỏi coverage của Sonar vì đây là hạ tầng test). SonarQube có Quality Gate riêng, không đồng nghĩa với JaCoCo local.
 
 Trên macOS, mở báo cáo bằng:
 

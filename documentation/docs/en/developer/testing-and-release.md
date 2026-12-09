@@ -47,7 +47,7 @@ Testcontainers starts its own containers for tests; the local Compose stack does
 | JaCoCo XML | `<module>/target/site/jacoco/jacoco.xml` |
 | Dependency SBOM | `services/<service>/target/bom.json` |
 
-`<module>` is `libs/<lib>` or `services/<service>`. JaCoCo thresholds in the root `pom.xml`: **line coverage ≥ 80%**, **branch coverage ≥ 70%**, applied to each Maven module after the configured exclusions (`nitrogen-test-support` is not measured). SonarQube has its own Quality Gate, which is not the same as the local JaCoCo check.
+`<module>` is `libs/<lib>` or `services/<service>`. JaCoCo thresholds in the root `pom.xml`: **line coverage ≥ 80%**, **branch coverage ≥ 70%**, applied to each Maven module after the configured exclusions (`nitrogen-test-support` is not measured, and is also excluded from Sonar coverage because it is test infrastructure). SonarQube has its own Quality Gate, which is not the same as the local JaCoCo check.
 
 On macOS, open a report with:
 
