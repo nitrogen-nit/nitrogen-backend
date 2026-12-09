@@ -48,4 +48,3 @@ if: >-
 ```
 
 In the branch rules, make `backend-coverage` a required check for both `dev` and `main`; make `backend-sonar` required only for `main`. If `dev` still requires `backend-sonar`, PRs into `dev` wait for a check that never runs.
-

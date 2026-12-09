@@ -49,4 +49,3 @@ if: >-
 ```
 
 Trong branch rules, đặt `backend-coverage` là required check cho cả `dev` và `main`; chỉ đặt `backend-sonar` là required check cho `main`. Nếu `dev` vẫn yêu cầu `backend-sonar`, PR vào `dev` sẽ chờ một check không bao giờ chạy.
-
