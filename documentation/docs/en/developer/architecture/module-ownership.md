@@ -8,7 +8,7 @@ ref: developer/architecture/module-ownership
 
 # Module ownership
 
-Nitrogen has four services ([ADR 0004]({{ '/en/developer/decisions/0004-microservice-split.html' | relative_url }})). Each
+Nitrogen consists of the learner, authoring, delivery and notification services ([ADR 0004]({{ '/en/developer/decisions/0004-microservice-split.html' | relative_url }})). Each
 service has its own PostgreSQL database and contains one or more business
 modules. Inside a service, one business module owns one schema, its tables,
 repositories, services and REST surface. Other modules may call only `api`,
@@ -18,17 +18,18 @@ repositories, services and REST surface. Other modules may call only `api`,
 
 | Service | Database (local) | Module | Schema | Current owned tables |
 |---|---|---|---|---|
-| `identity-service` | `nitrogen_identity` | `identity` | `identity` | `users`, `user_roles`, `oauth_accounts`, `refresh_tokens`, `password_reset_tokens`, `email_verification_tokens` |
+| `learner` | `learner_db` | `identity` | `identity` | `users`, `user_roles`, `oauth_accounts`, `refresh_tokens`, `password_reset_tokens`, `email_verification_tokens` |
 | | | `administration` | `administration` | `audit_logs`, `security_events` |
-| `authoring-service` | `nitrogen_authoring` | `curriculum` | `curriculum` | Schema reserved; no runtime table yet |
+| | | `progress` | `progress` | Schema reserved; no runtime table yet |
+| | | `flashcard` | `flashcard` | Schema reserved; no runtime table yet |
+| `authoring` | `authoring_db` | `curriculum` | `curriculum` | Schema reserved; no runtime table yet |
 | | | `chemistry` | `chemistry` | Schema reserved; no runtime table yet |
 | | | `content` | `content` | Schema reserved; no runtime table yet |
 | | | `assessment` | `assessment` | Schema reserved; no runtime table yet |
 | | | `examination` | `examination` | Schema reserved; no runtime table yet |
 | | | `simulation` | `simulation` | Schema reserved; no runtime table yet |
-| `practice-service` | `nitrogen_practice` | `practice` | `practice` | `practice_attempts`, `attempt_items`, `exercise_responses`, `grading_runs`, `attempt_topic_results` |
-| `learning-service` | `nitrogen_learning` | `progress` | `progress` | Schema reserved; no runtime table yet |
-| | | `flashcard` | `flashcard` | Schema reserved; no runtime table yet |
+| `delivery` | `delivery_db` | `practice` | `practice` | `practice_attempts`, `attempt_items`, `exercise_responses`, `grading_runs`, `attempt_topic_results` |
+| `notification` | `notification_db` | `email` | `email` | Schema reserved; no runtime table yet |
 | every service | its own | `integration` | `integration` | `outbox_events`, `processed_messages` (one set per database) |
 
 The mapping lives in `NitrogenModules.SERVICE_MODULES` (`libs/nitrogen-test-support`).

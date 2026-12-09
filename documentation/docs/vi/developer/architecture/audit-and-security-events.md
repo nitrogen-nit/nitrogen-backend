@@ -8,7 +8,7 @@ ref: developer/architecture/audit-and-security-events
 
 # Audit log và security event
 
-Module administration nằm trong identity-service. Các facade Java dưới đây chỉ dùng trong dịch vụ đó; dịch vụ khác chưa có consumer audit xuyên service được tài liệu này bảo đảm.
+Module administration nằm trong learner. Các facade Java dưới đây chỉ dùng trong dịch vụ đó; dịch vụ khác chưa có consumer audit xuyên service được tài liệu này bảo đảm.
 
 Module `administration` sở hữu hai luồng ghi nhận dùng chung cho mọi module:
 

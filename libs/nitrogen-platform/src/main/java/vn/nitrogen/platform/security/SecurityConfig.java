@@ -23,14 +23,14 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
  * <p>Phạm vi hiện tại: stateless API, không dùng cookie session, giữ CSRF mặc
  * định của Spring Security, mở actuator probe và OpenAPI, chặn phần còn lại.
  *
- * <p>Dùng chung cho cả bốn service. Phần khác nhau giữa các service nằm ở cấu hình:
+ * <p>Dùng chung cho mọi service. Phần khác nhau giữa các service nằm ở cấu hình:
  * <ul>
  *   <li>{@code nitrogen.security.public-post-endpoints} — endpoint POST mở cho
- *       anonymous; chỉ identity-service khai báo (đăng ký, xác minh email).</li>
+ *       anonymous; chỉ learner khai báo (đăng ký, xác minh email).</li>
  *   <li>JWT resource server bật khi có {@link JwtDecoder}, tức khi service được cấu
  *       hình {@code spring.security.oauth2.resourceserver.jwt.issuer-uri} hoặc
- *       {@code jwk-set-uri}. Practice/Learning/Authoring lấy user id từ claim
- *       {@code sub} thay vì gọi Identity (ADR 0004).</li>
+ *       {@code jwk-set-uri}. Service khác learner lấy user id từ claim
+ *       {@code sub} thay vì gọi learner (ADR 0004).</li>
  * </ul>
  *
  * <p>TODO: Identity chưa phát access token; ma trận quyền theo role và chính sách
