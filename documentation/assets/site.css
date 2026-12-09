@@ -9,6 +9,7 @@
   --border: #e3e6eb;
   --accent: #2563eb;
   --accent-soft: #eff4ff;
+  --logo-deep: #123d2a;
   --code-bg: #f4f5f7;
   --code-text: #1f2328;
   --header-h: 56px;
@@ -31,6 +32,7 @@
     --border: #262d37;
     --accent: #6ea8fe;
     --accent-soft: #16233a;
+    --logo-deep: #1b6b45;
     --code-bg: #151a21;
     --code-text: #e6e9ee;
     color-scheme: dark;
@@ -46,6 +48,7 @@
   --border: #262d37;
   --accent: #6ea8fe;
   --accent-soft: #16233a;
+  --logo-deep: #1b6b45;
   --code-bg: #151a21;
   --code-text: #e6e9ee;
   color-scheme: dark;
@@ -111,16 +114,25 @@ a:hover {
   text-decoration: none;
 }
 
+/* Logo Nitrogen (cùng hình với .idea/icon.svg và assets/logo.svg). Phần xanh đậm
+   sáng lên ở theme tối để không chìm vào nền; tam giác khoét lấy màu nền. */
 .brand-mark {
-  display: grid;
-  place-items: center;
+  display: block;
+  flex: none;
   width: 28px;
   height: 28px;
-  border-radius: 7px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 15px;
-  font-weight: 700;
+}
+
+.logo-main {
+  fill: #22a060;
+}
+
+.logo-deep {
+  fill: var(--logo-deep);
+}
+
+.logo-cut {
+  fill: var(--bg);
 }
 
 .header-spacer {
