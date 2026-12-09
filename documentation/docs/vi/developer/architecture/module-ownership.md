@@ -8,7 +8,7 @@ ref: developer/architecture/module-ownership
 
 # Quyền sở hữu service và module
 
-Nitrogen gồm các service learner, authoring và delivery ([ADR 0004]({{ '/developer/decisions/0004-microservice-split.html' | relative_url }})). Mỗi service có database PostgreSQL riêng và chứa một hoặc nhiều module nghiệp vụ. Bên trong một service, mỗi module nghiệp vụ sở hữu một schema cùng các bảng, repository, service và REST endpoint của nó. Module khác chỉ được gọi `api`, `dto` và `events` (nếu có).
+Nitrogen gồm các service learner, authoring, delivery và notification ([ADR 0004]({{ '/developer/decisions/0004-microservice-split.html' | relative_url }})). Mỗi service có database PostgreSQL riêng và chứa một hoặc nhiều module nghiệp vụ. Bên trong một service, mỗi module nghiệp vụ sở hữu một schema cùng các bảng, repository, service và REST endpoint của nó. Module khác chỉ được gọi `api`, `dto` và `events` (nếu có).
 
 ## Service, module và schema
 
@@ -25,6 +25,7 @@ Nitrogen gồm các service learner, authoring và delivery ([ADR 0004]({{ '/dev
 | | | `examination` | `examination` | Mới giữ chỗ schema, chưa có bảng |
 | | | `simulation` | `simulation` | Mới giữ chỗ schema, chưa có bảng |
 | `delivery` | `delivery_db` | `practice` | `practice` | `practice_attempts`, `attempt_items`, `exercise_responses`, `grading_runs`, `attempt_topic_results` |
+| `notification` | `notification_db` | `email` | `email` | Mới giữ chỗ schema, chưa có bảng |
 | mọi service | database của chính nó | `integration` | `integration` | `outbox_events`, `processed_messages` (mỗi database một bộ) |
 
 Ánh xạ này nằm trong `NitrogenModules.SERVICE_MODULES` (`libs/nitrogen-test-support`).

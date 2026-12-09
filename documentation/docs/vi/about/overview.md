@@ -9,11 +9,11 @@ ref: about/overview
 
 # Tổng quan Nitrogen
 
-Nitrogen là nền tảng học và luyện thi Hoá học THPT. Mã nguồn server hiện được chia thành các service learner, authoring và delivery trong một Maven multi-module repository; service notification và Keycloak đã có trong kế hoạch nhưng chưa có trong repo.
+Nitrogen là nền tảng học và luyện thi Hoá học THPT. Mã nguồn server hiện được chia thành các service learner, authoring, delivery và notification trong một Maven multi-module repository; Keycloak đã có trong kế hoạch nhưng chưa có trong repo.
 
 ## Phạm vi
 
-learner quản lý tài khoản/hồ sơ, audit/security event, tiến độ học và flashcard. authoring chứa các module chương trình, dữ liệu hoá học, nội dung, ngân hàng câu hỏi và định nghĩa đề thi. delivery quản lý lượt luyện tập và dữ liệu chấm.
+learner quản lý tài khoản/hồ sơ, audit/security event, tiến độ học và flashcard. authoring chứa các module chương trình, dữ liệu hoá học, nội dung, ngân hàng câu hỏi và định nghĩa đề thi. delivery quản lý lượt luyện tập và dữ liệu chấm. notification gửi email theo event của service khác.
 
 Các nhóm nghiệp vụ không đồng nghĩa mọi tính năng đã hoàn thành. Module identity trong learner có đăng ký/xác minh email nhưng chưa có nơi phát access token; authoring và các module progress/flashcard của learner mới có schema, chưa có code nghiệp vụ. Trạng thái cụ thể nằm ở [mục lục tài liệu]({{ '/' | relative_url }}) và [kiến trúc hệ thống]({{ '/developer/architecture/overview.html' | relative_url }}).
 

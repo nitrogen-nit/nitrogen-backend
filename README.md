@@ -2,7 +2,7 @@
 
 [English](README.en.md) · **Tiếng Việt**
 
-Server của nền tảng học và luyện thi Hoá học THPT. Repository Maven multi-module hiện có **learner, authoring và delivery** (xem ADR 0004), mỗi service là một ứng dụng Spring Boot với database riêng. Service notification và Keycloak chưa có trong repo.
+Server của nền tảng học và luyện thi Hoá học THPT. Repository Maven multi-module hiện có **learner, authoring, delivery và notification** (xem ADR 0004), mỗi service là một ứng dụng Spring Boot với database riêng. Keycloak chưa có trong repo.
 
 [Tài liệu](documentation/index.md) · [Kiến trúc](documentation/docs/vi/developer/architecture/overview.md) · [Setup local/IntelliJ](documentation/docs/vi/developer/setup.md) · [Quy trình phát triển](documentation/docs/vi/developer/development-process.md) · [CI](.github/workflows/ci.yml)
 
@@ -13,6 +13,7 @@ Server của nền tảng học và luyện thi Hoá học THPT. Repository Mave
 | learner | 8081 / 9081 | learner_db | Tài khoản/hồ sơ, audit/security event, progress, flashcard |
 | authoring | 8082 / 9082 | authoring_db | Curriculum, chemistry, content, assessment, examination, simulation |
 | delivery | 8083 / 9083 | delivery_db | Luyện tập: attempt, câu trả lời và dữ liệu chấm |
+| notification | 8084 / 9084 | notification_db | Gửi email theo event (mới là khung, NIT-160/161) |
 
 Đã có đăng ký/xác minh email và API tạo/tra cứu attempt. Nhiều module mới có schema, chưa có code nghiệp vụ. Hệ thống chưa phát access token (Keycloak, NIT-175); role, chính sách token và ownership cần hoàn thiện. Xem [giới hạn bảo mật hiện tại](documentation/docs/vi/developer/security/authentication-and-authorization.md) trước khi tích hợp client.
 
@@ -28,7 +29,8 @@ nitrogen-backend/
 ├── services/
 │   ├── learner/
 │   ├── authoring/
-│   └── delivery/
+│   ├── delivery/
+│   └── notification/
 ├── contracts/                     # OpenAPI và JSON Schema
 ├── documentation/
 │   ├── docs/vi/                   # Bản tiếng Việt: about/, developer/, admin/

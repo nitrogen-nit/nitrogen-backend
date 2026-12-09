@@ -13,7 +13,7 @@ production. Ứng dụng chịu trách nhiệm về hợp đồng log, metric, t
 Stack observability local nằm ở repository hạ tầng, trang
 `nitrogen-infrastructure/documentation/docs/admin/observability.md`.
 
-Mỗi service báo `spring.application.name` của chính nó (learner, authoring hoặc delivery). Truy vấn health và metric trên cổng của service đó; một instance learner khoẻ không có nghĩa là delivery đã sẵn sàng.
+Mỗi service báo `spring.application.name` của chính nó (learner, authoring, delivery hoặc notification). Truy vấn health và metric trên cổng của service đó; một instance learner khoẻ không có nghĩa là delivery đã sẵn sàng.
 
 ## Hợp đồng trường log
 
@@ -85,7 +85,7 @@ Security cho phép `GET` ẩn danh vào `/actuator/health/**`, `/actuator/info` 
 Tag chung gắn vào mọi meter:
 
 ```text
-application=<learner|authoring|delivery>
+application=<learner|authoring|delivery|notification>
 environment=<local|dev|prod>
 version=<artifact version or git sha>
 ```

@@ -24,6 +24,7 @@ capability each service owns:
 | `learner` | identity, administration, progress, flashcard | `core` |
 | `authoring` | curriculum, chemistry, content, assessment, examination, simulation | `content` |
 | `delivery` | practice | `learning-runtime` |
+| `notification` | email | `notification` |
 
 The `authoring` / `delivery` pair follows the IMS QTI split: one system authors
 and publishes tests, the other delivers them, collects responses and scores
@@ -61,8 +62,9 @@ The repository becomes a Maven multi-module build:
 | `services/learner` | `identity`, `administration`, `progress`, `flashcard` |
 | `services/authoring` | `curriculum`, `chemistry`, `content`, `assessment`, `examination`, `simulation` |
 | `services/delivery` | `practice` |
+| `services/notification` | `email` |
 
-`notification` (NIT-155) and Keycloak (NIT-175) come later under the same rules.
+Keycloak (NIT-175) comes later under the same rules. The `notification` module is called `email` so it does not repeat the service name.
 
 Rules:
 
@@ -105,7 +107,7 @@ Modulith still verifies module boundaries inside each service.
 
 - One image per service: `ghcr.io/nitrogen-nit/nitrogen-backend/<service>`, built from
   one `Dockerfile` with `--build-arg SERVICE=<service>`.
-- Local Compose runs one container per service on ports 8081–8083 against one
+- Local Compose runs one container per service on ports 8081–8084 against one
   PostgreSQL container holding one database per service (`scripts/postgres-init`). Existing local volumes do not automatically rerun database init scripts.
   Preserve needed data and provision/migrate the databases explicitly; reset is
   only an option for disposable local data.

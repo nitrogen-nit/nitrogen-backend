@@ -36,7 +36,7 @@ ENV JAVA_OPTS="" \
 
 USER nitrogen:nitrogen
 # Cổng thật do NITROGEN_WEB_PORT quyết định; mặc định mỗi service khác nhau
-# (8081 learner, 8082 authoring, 8083 delivery).
-EXPOSE 8081 8082 8083
+# (8081 learner, 8082 authoring, 8083 delivery, 8084 notification).
+EXPOSE 8081 8082 8083 8084
 
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]

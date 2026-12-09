@@ -20,6 +20,7 @@ public final class NitrogenModules {
             "progress",
             "flashcard",
             "simulation",
+            "email",
             "integration",
             "administration");
 
@@ -36,7 +37,8 @@ public final class NitrogenModules {
     public static final Map<String, List<String>> SERVICE_MODULES = Map.of(
             "learner", List.of("identity", "administration", "progress", "flashcard"),
             "authoring", List.of("curriculum", "chemistry", "content", "assessment", "examination", "simulation"),
-            "delivery", List.of("practice"));
+            "delivery", List.of("practice"),
+            "notification", List.of("email"));
 
     private NitrogenModules() {}
 

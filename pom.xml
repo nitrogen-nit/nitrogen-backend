@@ -13,7 +13,7 @@
 	<version>0.0.1-SNAPSHOT</version>
 	<packaging>pom</packaging>
 	<name>nitrogen-backend</name>
-	<description>Nitrogen backend: Spring Boot services (learner, authoring, delivery) sharing common libraries (ADR 0004)</description>
+	<description>Nitrogen backend: Spring Boot services (learner, authoring, delivery, notification) sharing common libraries (ADR 0004)</description>
 
 	<!--
 	  Bố cục repo (ADR 0004):
@@ -26,8 +26,9 @@
 	    services/learner            identity, administration, progress, flashcard
 	    services/authoring          curriculum, chemistry, content, assessment, examination, simulation
 	    services/delivery           practice
+	    services/notification       email
 
-	  Tên service theo ADR 0004. notification (NIT-155) và Keycloak (NIT-175) chưa có.
+	  Tên service theo ADR 0004. Keycloak (NIT-175) chưa có.
 
 	  Mỗi service là một Spring Boot app với database, Flyway history, Dockerfile và
 	  image riêng. Service không phụ thuộc service khác ở mức Maven.
@@ -39,6 +40,7 @@
 		<module>services/learner</module>
 		<module>services/authoring</module>
 		<module>services/delivery</module>
+		<module>services/notification</module>
 	</modules>
 
 	<properties>
@@ -261,7 +263,7 @@
 
 					  failIfNoTests=false: profile chạy theo nhóm (-Punit, -Parchitecture, ...)
 					  trên cả reactor, và không phải module nào cũng có test ở mọi nhóm
-					  (authoring chưa có unit test, test-support không có
+					  (authoring và notification chưa có unit test, test-support không có
 					  integration test). Mỗi service vẫn luôn có test architecture.
 					-->
 					<groups>${test.groups}</groups>

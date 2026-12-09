@@ -24,12 +24,13 @@ service sở hữu:
 | `learner` | identity, administration, progress, flashcard | `core` |
 | `authoring` | curriculum, chemistry, content, assessment, examination, simulation | `content` |
 | `delivery` | practice | `learning-runtime` |
+| `notification` | email | `notification` |
 
 Cặp `authoring` / `delivery` theo cách chia của IMS QTI: một hệ soạn và xuất bản
 đề, một hệ giao đề, nhận bài và chấm. Một tên dùng thống nhất cho thư mục
 `services/<tên>`, artifactId, `spring.application.name`, database `<tên>_db` và
 image; tên là một danh từ nghiệp vụ, kebab-case, không trùng tên module bên trong.
-Database local đổi thành `learner_db`, `authoring_db`, `delivery_db`. Ranh giới
+Database local đổi thành `learner_db`, `authoring_db`, `delivery_db`, `notification_db`. Ranh giới
 module và các quy tắc dưới đây không đổi.
 
 ## Bối cảnh
@@ -58,8 +59,9 @@ Repository trở thành Maven multi-module:
 | `services/learner` | `identity`, `administration`, `progress`, `flashcard` |
 | `services/authoring` | `curriculum`, `chemistry`, `content`, `assessment`, `examination`, `simulation` |
 | `services/delivery` | `practice` |
+| `services/notification` | `email` |
 
-`notification` (NIT-155) và Keycloak (NIT-175) sẽ được thêm sau, theo cùng quy tắc.
+Keycloak (NIT-175) sẽ được thêm sau, theo cùng quy tắc. Module của `notification` tên là `email` để không trùng tên service.
 
 Quy tắc:
 
@@ -100,7 +102,7 @@ vẫn kiểm ranh giới module bên trong từng service.
 
 - Mỗi service một image: `ghcr.io/nitrogen-nit/nitrogen-backend/<service>`, build từ một
   `Dockerfile` với `--build-arg SERVICE=<service>`.
-- Compose local chạy một container cho mỗi service trên cổng 8081–8083, dùng một
+- Compose local chạy một container cho mỗi service trên cổng 8081–8084, dùng một
   container PostgreSQL chứa database của từng service (`scripts/postgres-init`). Volume local
   có sẵn không tự chạy lại script khởi tạo database. Hãy giữ dữ liệu cần thiết rồi
   tạo và migrate database một cách tường minh; reset chỉ là lựa chọn khi dữ liệu

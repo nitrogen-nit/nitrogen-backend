@@ -53,7 +53,7 @@ migration thành một bước riêng trước khi rollout ứng dụng.
 
 | Chế độ chạy | Cổng HTTP | Scheduler / outbox publisher | RabbitMQ listener | Health của Rabbit |
 |---|---|---|---|---|
-| `web` | `NITROGEN_WEB_PORT` (mặc định theo service: learner `8081`, authoring `8082`, delivery `8083`) | Bật | Tắt | `NITROGEN_RABBIT_HEALTH_ENABLED` (mặc định `false`; `true` ở `local`) |
+| `web` | `NITROGEN_WEB_PORT` (mặc định theo service: learner `8081`, authoring `8082`, delivery `8083`, notification `8084`) | Bật | Tắt | `NITROGEN_RABBIT_HEALTH_ENABLED` (mặc định `false`; `true` ở `local`) |
 | `worker` | `NITROGEN_WORKER_PORT` (mặc định bằng cổng web + 1000, ví dụ `9081`; chỉ có actuator) | Tắt | Bật, ack thủ công | Luôn bật |
 
 ## Biến bắt buộc
@@ -86,7 +86,7 @@ ngoài máy developer, vì giá trị mặc định là `http://localhost:4318/v
 | `NITROGEN_TRACING_ENABLED` | `false` | `false` | `true` | `true` | Tracing Micrometer/OpenTelemetry |
 | `NITROGEN_TRACING_SAMPLING_PROBABILITY` | `0.0` | `0.0` | `1.0` | `0.1` | Tỉ lệ lấy mẫu trace |
 | `NITROGEN_OTLP_ENDPOINT` | `http://localhost:4318/v1/traces` | như mặc định | URL collector | URL collector | Xuất trace qua OTLP |
-| `NITROGEN_WEB_PORT` | theo service, `8081`–`8083` | theo service, `8081`–`8083` | — | — | Cổng web server của JVM; Compose hiện cố định ánh xạ 8081–8083 |
+| `NITROGEN_WEB_PORT` | theo service, `8081`–`8084` | theo service, `8081`–`8084` | — | — | Cổng web server của JVM; Compose hiện cố định ánh xạ 8081–8084 |
 | `NITROGEN_WORKER_PORT` | theo service, `9081`–`9084` | — | — | — | Cổng server của `worker` |
 | `NITROGEN_RABBIT_PREFETCH` | `10` | | | | Prefetch của listener trong worker |
 | `NITROGEN_RABBIT_CONCURRENCY` | `2` | | | | Số consumer của listener trong worker |
@@ -123,7 +123,7 @@ cp .env.local.example .env.local
 
 | Script | Việc làm |
 |---|---|
-| `local-up.sh` | Tạo `.env.local` từ file mẫu nếu chưa có, khởi động PostgreSQL 16 và RabbitMQ Management, build và chạy learner, authoring, delivery, chờ health rồi chạy smoke test |
+| `local-up.sh` | Tạo `.env.local` từ file mẫu nếu chưa có, khởi động PostgreSQL 16 và RabbitMQ Management, build và chạy learner, authoring, delivery, notification, chờ health rồi chạy smoke test |
 | `local-smoke.sh` | Kiểm tra PostgreSQL và RabbitMQ, liveness/readiness của backend, `/actuator/info`, và Flyway đã chạy migration SQL không lỗi |
 | `local-down.sh` | Dừng Compose stack |
 | `local-reset.sh --yes` | Dừng stack và xoá volume PostgreSQL, RabbitMQ |

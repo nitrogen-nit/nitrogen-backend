@@ -41,6 +41,7 @@ jobs:
           - learner
           - authoring
           - delivery
+          - notification
     env:
       SERVICE: ${{ matrix.service }}
       # Mỗi service một image: ghcr.io/nitrogen-nit/nitrogen-backend/<service> (ADR 0004).

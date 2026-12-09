@@ -16,6 +16,7 @@ ref: developer/architecture/overview
 | services/learner | learner_db | 8081 / 9081 | identity, administration, progress, flashcard |
 | services/authoring | authoring_db | 8082 / 9082 | curriculum, chemistry, content, assessment, examination, simulation |
 | services/delivery | delivery_db | 8083 / 9083 | practice |
+| services/notification | notification_db | 8084 / 9084 | email |
 
 Các cổng và tên database đến từ application.yml của từng service. Compose hiện khởi động vai trò web; worker là vai trò riêng, không tự chạy khi web hoạt động.
 
@@ -27,12 +28,14 @@ flowchart LR
   ID --> IDDB[(learner_db)]
   AU --> AUDB[(authoring_db)]
   PR --> PRDB[(delivery_db)]
+  NT[notification :8084] --> NTDB[(notification_db)]
   ID --- MQ[(RabbitMQ)]
   AU --- MQ
   PR --- MQ
+  NT --- MQ
 ```
 
-Đây là cấu trúc ứng dụng và hạ tầng được khai báo; broker kết nối không có nghĩa mọi event nghiệp vụ đã có producer/consumer. Theo kế hoạch v3 còn thiếu service notification (NIT-155), Keycloak (NIT-175) và Nginx làm cửa vào (NIT-163); repo chưa khai báo các thành phần này.
+Đây là cấu trúc ứng dụng và hạ tầng được khai báo; broker kết nối không có nghĩa mọi event nghiệp vụ đã có producer/consumer. notification chỉ nhận event từ RabbitMQ, không nhận request từ client. Theo kế hoạch v3 còn thiếu Keycloak (NIT-175) và Nginx làm cửa vào (NIT-163); repo chưa khai báo các thành phần này.
 
 ## Thư viện dùng chung
 

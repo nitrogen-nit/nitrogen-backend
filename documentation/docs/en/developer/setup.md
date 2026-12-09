@@ -8,7 +8,7 @@ ref: developer/setup
 
 # Local setup and IntelliJ
 
-Commands run from the `nitrogen-backend` root unless stated otherwise. The guide applies to the existing learner, authoring and delivery services.
+Commands run from the `nitrogen-backend` root unless stated otherwise. The guide applies to the existing learner, authoring, delivery and notification services.
 
 ## Requirements
 
@@ -78,6 +78,7 @@ Default addresses:
 | `learner` | 8081 | http://localhost:8081/swagger-ui.html | `learner_db` |
 | `authoring` | 8082 | http://localhost:8082/swagger-ui.html | `authoring_db` |
 | `delivery` | 8083 | http://localhost:8083/swagger-ui.html | `delivery_db` |
+| `notification` | 8084 | http://localhost:8084/swagger-ui.html | `notification_db` |
 
 OpenAPI JSON and readiness use the same port: `/v3/api-docs`, `/actuator/health/readiness`. RabbitMQ Management is at http://localhost:15672 with the sample account `nitrogen` / `nitrogen`. PostgreSQL is at `localhost:5432`.
 
@@ -151,7 +152,7 @@ Create a PostgreSQL data source with the values from `.env.local`:
 |---|---|
 | Host | `localhost` |
 | Port | `5432` |
-| Database | `learner_db`, `authoring_db`, `delivery_db` |
+| Database | `learner_db`, `authoring_db`, `delivery_db`, `notification_db` |
 | User | `nitrogen` |
 | Password | `nitrogen` |
 | JDBC URL | `jdbc:postgresql://localhost:5432/nitrogen_<service>` |

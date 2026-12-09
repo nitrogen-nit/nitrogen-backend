@@ -53,7 +53,7 @@ pipeline must run migration as a separate step before rolling out the app.
 
 | Runtime mode | HTTP port | Scheduler / outbox publisher | RabbitMQ listeners | Rabbit health |
 |---|---|---|---|---|
-| `web` | `NITROGEN_WEB_PORT` (default per service: learner `8081`, authoring `8082`, delivery `8083`) | On | Off | `NITROGEN_RABBIT_HEALTH_ENABLED` (default `false`; `true` under `local`) |
+| `web` | `NITROGEN_WEB_PORT` (default per service: learner `8081`, authoring `8082`, delivery `8083`, notification `8084`) | On | Off | `NITROGEN_RABBIT_HEALTH_ENABLED` (default `false`; `true` under `local`) |
 | `worker` | `NITROGEN_WORKER_PORT` (default web port + 1000, e.g. `9081`; actuator only) | Off | On, manual ack | Always on |
 
 ## Required Variables
@@ -86,7 +86,7 @@ enabled outside a laptop: its default is `http://localhost:4318/v1/traces`.
 | `NITROGEN_TRACING_ENABLED` | `false` | `false` | `true` | `true` | Micrometer/OpenTelemetry tracing |
 | `NITROGEN_TRACING_SAMPLING_PROBABILITY` | `0.0` | `0.0` | `1.0` | `0.1` | Trace sampling |
 | `NITROGEN_OTLP_ENDPOINT` | `http://localhost:4318/v1/traces` | same | collector URL | collector URL | OTLP trace export |
-| `NITROGEN_WEB_PORT` | per service, `8081`–`8083` | per service, `8081`–`8083` | — | — | JVM web server port; Compose currently fixes mappings to 8081–8083 |
+| `NITROGEN_WEB_PORT` | per service, `8081`–`8084` | per service, `8081`–`8084` | — | — | JVM web server port; Compose currently fixes mappings to 8081–8084 |
 | `NITROGEN_WORKER_PORT` | per service, `9081`–`9084` | — | — | — | `worker` server port |
 | `NITROGEN_RABBIT_PREFETCH` | `10` | | | | Worker listener prefetch |
 | `NITROGEN_RABBIT_CONCURRENCY` | `2` | | | | Worker listener consumers |
@@ -123,7 +123,7 @@ cp .env.local.example .env.local
 
 | Script | What it does |
 |---|---|
-| `local-up.sh` | Creates `.env.local` from the example if missing, starts PostgreSQL 16 and RabbitMQ Management, builds and starts learner, authoring and delivery, waits for health, then runs the smoke test |
+| `local-up.sh` | Creates `.env.local` from the example if missing, starts PostgreSQL 16 and RabbitMQ Management, builds and starts learner, authoring, delivery and notification, waits for health, then runs the smoke test |
 | `local-smoke.sh` | Checks PostgreSQL and RabbitMQ, backend liveness/readiness, `/actuator/info`, and that Flyway applied SQL migrations with no failures |
 | `local-down.sh` | Stops the Compose stack |
 | `local-reset.sh --yes` | Stops the stack and deletes the PostgreSQL and RabbitMQ volumes |

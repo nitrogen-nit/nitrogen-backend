@@ -2,7 +2,7 @@
 
 **English** · [Tiếng Việt](README.md)
 
-Server of a learning and exam-preparation platform for Vietnamese high school chemistry (THPT). This Maven multi-module repository contains **learner, authoring and delivery** (see ADR 0004); each service is a Spring Boot application with its own database. The notification service and Keycloak are not in the repository yet.
+Server of a learning and exam-preparation platform for Vietnamese high school chemistry (THPT). This Maven multi-module repository contains **learner, authoring, delivery and notification** (see ADR 0004); each service is a Spring Boot application with its own database. Keycloak is not in the repository yet.
 
 [Documentation](documentation/docs/en/index.md) · [Architecture](documentation/docs/en/developer/architecture/overview.md) · [Local setup/IntelliJ](documentation/docs/en/developer/setup.md) · [Development process](documentation/docs/en/developer/development-process.md) · [CI](.github/workflows/ci.yml)
 
@@ -13,6 +13,7 @@ Server of a learning and exam-preparation platform for Vietnamese high school ch
 | learner | 8081 / 9081 | learner_db | Accounts/profiles, audit/security events, progress, flashcards |
 | authoring | 8082 / 9082 | authoring_db | Curriculum, chemistry, content, assessment, examination, simulation |
 | delivery | 8083 / 9083 | delivery_db | Practice: attempts, answers and grading data |
+| notification | 8084 / 9084 | notification_db | Sends email in response to events (skeleton only, NIT-160/161) |
 
 Registration/email verification and the APIs to create and read attempts exist. Many modules have schema only, no business code yet. Nothing issues access tokens yet (Keycloak, NIT-175); roles, token policy and ownership checks still need work. Read the [current security limits](documentation/docs/en/developer/security/authentication-and-authorization.md) before integrating a client.
 
@@ -28,7 +29,8 @@ nitrogen-backend/
 ├── services/
 │   ├── learner/
 │   ├── authoring/
-│   └── delivery/
+│   ├── delivery/
+│   └── notification/
 ├── contracts/                     # OpenAPI and JSON Schema
 ├── documentation/
 │   ├── docs/vi/                   # Vietnamese: about/, developer/, admin/

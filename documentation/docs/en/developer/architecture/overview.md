@@ -16,6 +16,7 @@ ref: developer/architecture/overview
 | services/learner | learner_db | 8081 / 9081 | identity, administration, progress, flashcard |
 | services/authoring | authoring_db | 8082 / 9082 | curriculum, chemistry, content, assessment, examination, simulation |
 | services/delivery | delivery_db | 8083 / 9083 | practice |
+| services/notification | notification_db | 8084 / 9084 | email |
 
 Ports and database names come from each service's `application.yml`. Compose currently starts the web role; the worker is a separate role and does not run on its own while web is up.
 
@@ -27,12 +28,14 @@ flowchart LR
   ID --> IDDB[(learner_db)]
   AU --> AUDB[(authoring_db)]
   PR --> PRDB[(delivery_db)]
+  NT[notification :8084] --> NTDB[(notification_db)]
   ID --- MQ[(RabbitMQ)]
   AU --- MQ
   PR --- MQ
+  NT --- MQ
 ```
 
-This is the declared application and infrastructure structure; a broker connection does not mean every business event already has a producer and consumer. Plan v3 still adds a notification service (NIT-155), Keycloak (NIT-175) and Nginx as the entry point (NIT-163); the repository does not declare them yet.
+This is the declared application and infrastructure structure; a broker connection does not mean every business event already has a producer and consumer. notification only consumes events from RabbitMQ; clients do not call it. Plan v3 still adds Keycloak (NIT-175) and Nginx as the entry point (NIT-163); the repository does not declare them yet.
 
 ## Shared libraries
 

@@ -18,7 +18,7 @@ An ADR (Architecture Decision Record) captures one architectural decision: the c
 | 0001 | Modular monolith boundaries | Retired. The system is no longer one application; the module rules that still matter live in [module ownership]({{ '/en/developer/architecture/module-ownership.html' | relative_url }}). The old text is in Git history (`docs/adr/0001-modular-monolith-boundaries.md`). |
 | [0002]({{ '/en/developer/decisions/0002-cross-module-references.html' | relative_url }}) | Reference other modules by UUID, not by JPA association | Accepted |
 | [0003]({{ '/en/developer/decisions/0003-transaction-and-outbox-boundaries.html' | relative_url }}) | No external calls inside a transaction; events go through the outbox | Accepted |
-| [0004]({{ '/en/developer/decisions/0004-microservice-split.html' | relative_url }}) | Split into services: learner, authoring, delivery | Accepted |
+| [0004]({{ '/en/developer/decisions/0004-microservice-split.html' | relative_url }}) | Split into services: learner, authoring, delivery, notification | Accepted |
 
 ADR numbers are never reused, even after an ADR is retired.
 

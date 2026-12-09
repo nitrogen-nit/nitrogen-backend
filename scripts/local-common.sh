@@ -27,14 +27,14 @@ if ! command -v "${DOCKER_BIN}" >/dev/null 2>&1 && [[ -x /Applications/Docker.ap
 fi
 
 # Service (ADR 0004): tên thư mục dưới services/ → cổng web và database local.
-# notification sẽ thêm ở NIT-155.
-NITROGEN_SERVICES=(learner authoring delivery)
+NITROGEN_SERVICES=(learner authoring delivery notification)
 
 service_port() {
   case "$1" in
     learner) echo 8081 ;;
     authoring) echo 8082 ;;
     delivery) echo 8083 ;;
+    notification) echo 8084 ;;
     *) echo "Unknown service: $1" >&2; return 1 ;;
   esac
 }
@@ -44,6 +44,7 @@ service_database() {
     learner) echo learner_db ;;
     authoring) echo authoring_db ;;
     delivery) echo delivery_db ;;
+    notification) echo notification_db ;;
     *) echo "Unknown service: $1" >&2; return 1 ;;
   esac
 }

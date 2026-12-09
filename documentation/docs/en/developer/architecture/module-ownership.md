@@ -8,7 +8,7 @@ ref: developer/architecture/module-ownership
 
 # Module ownership
 
-Nitrogen consists of the learner, authoring and delivery services ([ADR 0004]({{ '/en/developer/decisions/0004-microservice-split.html' | relative_url }})). Each
+Nitrogen consists of the learner, authoring, delivery and notification services ([ADR 0004]({{ '/en/developer/decisions/0004-microservice-split.html' | relative_url }})). Each
 service has its own PostgreSQL database and contains one or more business
 modules. Inside a service, one business module owns one schema, its tables,
 repositories, services and REST surface. Other modules may call only `api`,
@@ -29,6 +29,7 @@ repositories, services and REST surface. Other modules may call only `api`,
 | | | `examination` | `examination` | Schema reserved; no runtime table yet |
 | | | `simulation` | `simulation` | Schema reserved; no runtime table yet |
 | `delivery` | `delivery_db` | `practice` | `practice` | `practice_attempts`, `attempt_items`, `exercise_responses`, `grading_runs`, `attempt_topic_results` |
+| `notification` | `notification_db` | `email` | `email` | Schema reserved; no runtime table yet |
 | every service | its own | `integration` | `integration` | `outbox_events`, `processed_messages` (one set per database) |
 
 The mapping lives in `NitrogenModules.SERVICE_MODULES` (`libs/nitrogen-test-support`).

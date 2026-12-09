@@ -1,8 +1,8 @@
 name: nitrogen-local
 
 # Local: một PostgreSQL container chứa database riêng cho từng service (learner_db,
-# authoring_db, delivery_db — tạo bởi scripts/postgres-init), một RabbitMQ dùng chung,
-# và các service learner, authoring, delivery (ADR 0004).
+# authoring_db, delivery_db, notification_db — tạo bởi scripts/postgres-init), một
+# RabbitMQ dùng chung, và các service learner, authoring, delivery, notification (ADR 0004).
 # Mỗi service chỉ được cấu hình URL tới database của chính nó.
 
 x-service-environment: &service-environment
@@ -141,6 +141,34 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8083/actuator/health/readiness | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks:
+      - nitrogen-local
+
+  notification:
+    image: nitrogen-notification:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE: notification
+    restart: unless-stopped
+    environment:
+      <<: *service-environment
+      NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/notification_db
+      NITROGEN_WEB_PORT: "8084"
+    ports:
+      - "127.0.0.1:8084:8084"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8084/actuator/health/readiness | grep -q '\"status\":\"UP\"'"]
       interval: 10s
       timeout: 5s
       retries: 30
