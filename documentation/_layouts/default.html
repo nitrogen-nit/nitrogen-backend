@@ -38,6 +38,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="icon" type="image/svg+xml" href="{{ '/assets/logo.svg' | relative_url }}">
   <link rel="stylesheet" href="{{ '/assets/site.css' | relative_url }}">
   {%- if alt_page %}
   <link rel="alternate" hreflang="{{ lang }}" href="{{ page.url | absolute_url }}">
@@ -50,7 +51,11 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
     </button>
     <a class="brand" href="{{ home_url | relative_url }}">
-      <span class="brand-mark" aria-hidden="true">N</span>
+      <svg class="brand-mark" viewBox="80 80 352 352" aria-hidden="true" focusable="false">
+        <path class="logo-deep" d="M248 302 432 170V432H368Z"/>
+        <path class="logo-cut" d="M248 302 348 230V392Z"/>
+        <path class="logo-main" d="M80 80 216 216V272L432 80V176L80 432Z"/>
+      </svg>
       <span>{{ site.title }}</span>
     </a>
     <span class="header-spacer"></span>
