@@ -1,0 +1,351 @@
+# Cấu hình mặc định dùng chung cho cả bốn service (identity, authoring, practice,
+# learning). Mỗi service nạp file này qua `spring.config.import` trong
+# application.yml của nó và chỉ khai báo các giá trị `nitrogen.service.*`.
+#
+# Lưu ý thứ tự ưu tiên: giá trị trong file được import THẮNG giá trị trong file
+# import nó. Vì vậy mọi thứ khác nhau giữa các service phải đi qua placeholder
+# `nitrogen.service.*` ở đây, không ghi đè trực tiếp trong application.yml.
+#
+# File nhiều document: document đầu áp cho mọi profile; các document sau chỉ bật
+# theo profile chế độ chạy (web, worker) rồi tới profile môi trường (local, dev,
+# prod) — môi trường đứng sau nên thắng khi trùng khoá.
+#
+# Các giá trị đánh dấu §… là ràng buộc từ đặc tả, không đổi khi chưa sửa đặc tả.
+
+spring:
+  config:
+    import: optional:file:.env.local[.properties]
+
+  application:
+    name: ${nitrogen.service.name}
+
+  # Mỗi service một artifact, hai chế độ chạy. Profile `core` bật ở cả hai để các facade
+  # cross-module (@Profile("core")) luôn có mặt.
+  profiles:
+    group:
+      web: core
+      worker: core
+
+  datasource:
+    # Dev/prod intentionally have no default database credentials. Local
+    # development defaults live in the `local` document below. Each service has
+    # its own database (ADR 0004): NITROGEN_DB_URL differs per container.
+    url: ${NITROGEN_DB_URL}
+    username: ${NITROGEN_DB_USER}
+    password: ${NITROGEN_DB_PASSWORD}
+    hikari:
+      pool-name: ${nitrogen.service.name}-pool
+      maximum-pool-size: ${NITROGEN_DB_POOL_SIZE:10}
+
+  jpa:
+    hibernate:
+      ddl-auto: validate          # §7, §16.2 — Flyway là cơ chế duy nhất đổi schema
+    open-in-view: false           # §15 — transaction kết thúc tại service layer
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 50          # §15
+        order_inserts: true       # §15
+        order_updates: true       # §15
+
+  flyway:
+    # KHÔNG dùng wildcard `db/migration/**`: Flyway chỉ hỗ trợ wildcard cho
+    # location kiểu `filesystem:`. Với `classpath:` nó quét đệ quy sẵn, nên một
+    # dòng này đã bao trọn mọi thư mục module của service — thêm `/**` lại làm nó không khớp
+    # gì cả và Flyway im lặng chạy 0 migration. Thư mục `integration` đến từ
+    # jar nitrogen-platform; classpath scan đọc cả migration nằm trong jar.
+    locations: classpath:db/migration
+    # Schema riêng cho bảng lịch sử của chính Flyway, tách khỏi schema nghiệp vụ.
+    schemas: flyway_history
+    default-schema: flyway_history
+
+  rabbitmq:
+    host: ${NITROGEN_RABBIT_HOST}
+    port: ${NITROGEN_RABBIT_PORT}
+    username: ${NITROGEN_RABBIT_USER}
+    password: ${NITROGEN_RABBIT_PASSWORD}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+
+  threads:
+    virtual:
+      enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,modulith
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+  otlp:
+    metrics:
+      export:
+        # Metrics are pulled by Prometheus; OTLP is reserved for traces in this baseline.
+        enabled: false
+  endpoint:
+    health:
+      probes:
+        enabled: true             # bật /actuator/health/liveness và /readiness
+      show-details: when-authorized
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db
+  health:
+    # Rabbit không phải điều kiện readiness của web replica: web vẫn phục vụ
+    # được request đọc khi broker chết, đẩy event thì đã có outbox đỡ.
+    rabbit:
+      enabled: ${NITROGEN_RABBIT_HEALTH_ENABLED:false}
+  info:
+    env:
+      enabled: true
+  opentelemetry:
+    enabled: ${NITROGEN_TRACING_ENABLED:false}
+    resource-attributes:
+      service.name: ${spring.application.name}
+      service.version: ${application.version:unknown}
+      deployment.environment.name: ${application.environment}
+    tracing:
+      export:
+        otlp:
+          endpoint: ${NITROGEN_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+  tracing:
+    enabled: ${NITROGEN_TRACING_ENABLED:false}
+    export:
+      enabled: ${NITROGEN_TRACING_ENABLED:false}
+      otlp:
+        enabled: ${NITROGEN_TRACING_ENABLED:false}
+    sampling:
+      probability: ${NITROGEN_TRACING_SAMPLING_PROBABILITY:0.0}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+nitrogen:
+  contracts:
+    # Backend đọc JSON Schema từ classpath — resource này được map từ
+    # contracts/json-schema qua <resource> trong pom.xml, không copy tay.
+    json-schema-location: classpath:json-schema/
+
+application:
+  environment: ${NITROGEN_ENVIRONMENT}
+  version: ${NITROGEN_APPLICATION_VERSION:${spring.application.version:unknown}}
+
+logging:
+  level:
+    vn.nitrogen: ${NITROGEN_LOG_LEVEL:INFO}
+  structured:
+    ecs:
+      service:
+        name: ${spring.application.name}
+        version: ${application.version}
+        environment: ${application.environment}
+    json:
+      context:
+        include: false
+      customizer:
+        - vn.nitrogen.platform.observability.NitrogenStructuredLoggingJsonMembersCustomizer
+      add:
+        service: ${spring.application.name}
+        environment: ${application.environment}
+        applicationVersion: ${application.version}
+      rename:
+        "@timestamp": timestamp
+        "logger_name": logger
+        "log.logger": logger
+        "log.level": level
+
+---
+# Chế độ web: phục vụ REST và chạy scheduler.
+# Chạy: --spring.profiles.active=web
+server:
+  port: ${NITROGEN_WEB_PORT:${nitrogen.service.web-port}}
+  shutdown: graceful
+
+spring:
+  config:
+    activate:
+      on-profile: web
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
+nitrogen:
+  web:
+    scheme: ${NITROGEN_WEB_SCHEME:http}
+    host: ${NITROGEN_WEB_HOST:localhost}
+  outbox:
+    # Mỗi replica claim một batch bằng lease trước khi gọi RabbitMQ.
+    publish-interval: ${NITROGEN_OUTBOX_PUBLISH_INTERVAL:PT5S}
+    batch-size: ${NITROGEN_OUTBOX_BATCH_SIZE:100}
+    lease-duration: ${NITROGEN_OUTBOX_LEASE_DURATION:PT30S}
+    confirm-timeout: ${NITROGEN_OUTBOX_CONFIRM_TIMEOUT:PT10S}
+    max-retries: ${NITROGEN_OUTBOX_MAX_RETRIES:8}
+    retry-base-delay: ${NITROGEN_OUTBOX_RETRY_BASE_DELAY:PT5S}
+    retry-max-delay: ${NITROGEN_OUTBOX_RETRY_MAX_DELAY:PT15M}
+
+---
+# Chế độ worker: tiêu thụ RabbitMQ, không mở cổng HTTP nghiệp vụ.
+# Chạy: --spring.profiles.active=worker
+#
+# @RabbitListener trong các module đều gate bằng @Profile("worker"), nên chỉ
+# chế độ này mới đăng ký consumer.
+spring:
+  config:
+    activate:
+      on-profile: worker
+  main:
+    web-application-type: servlet   # vẫn giữ servlet để expose actuator probe
+  rabbitmq:
+    listener:
+      simple:
+        acknowledge-mode: manual
+        prefetch: ${NITROGEN_RABBIT_PREFETCH:10}
+        concurrency: ${NITROGEN_RABBIT_CONCURRENCY:2}
+        max-concurrency: ${NITROGEN_RABBIT_MAX_CONCURRENCY:8}
+        default-requeue-rejected: false   # reject → DLQ, không quay vòng vô hạn
+
+server:
+  port: ${NITROGEN_WORKER_PORT:${nitrogen.service.worker-port}}
+  shutdown: graceful
+
+management:
+  health:
+    rabbit:
+      # Worker mất broker là mất khả năng làm việc — phải phản ánh vào health.
+      enabled: true
+
+---
+# Local development profile. Values here are safe, local-only defaults.
+application:
+  environment: ${NITROGEN_ENVIRONMENT:local}
+
+spring:
+  config:
+    activate:
+      on-profile: local
+  datasource:
+    url: ${NITROGEN_DB_URL:jdbc:postgresql://localhost:5432/${nitrogen.service.database}}
+    username: ${NITROGEN_DB_USER:nitrogen}
+    password: ${NITROGEN_DB_PASSWORD:nitrogen}
+    hikari:
+      maximum-pool-size: ${NITROGEN_DB_POOL_SIZE:5}
+  flyway:
+    enabled: true
+  rabbitmq:
+    host: ${NITROGEN_RABBIT_HOST:localhost}
+    port: ${NITROGEN_RABBIT_PORT:5672}
+    username: ${NITROGEN_RABBIT_USER:nitrogen}
+    password: ${NITROGEN_RABBIT_PASSWORD:nitrogen}
+
+management:
+  opentelemetry:
+    enabled: ${NITROGEN_TRACING_ENABLED:false}
+  tracing:
+    enabled: ${NITROGEN_TRACING_ENABLED:false}
+    export:
+      enabled: ${NITROGEN_TRACING_ENABLED:false}
+      otlp:
+        enabled: ${NITROGEN_TRACING_ENABLED:false}
+    sampling:
+      probability: ${NITROGEN_TRACING_SAMPLING_PROBABILITY:0.0}
+  health:
+    rabbit:
+      enabled: ${NITROGEN_RABBIT_HEALTH_ENABLED:true}
+
+logging:
+  pattern:
+    level: "%5p [cid:%X{correlationId:-none}]"
+  level:
+    vn.nitrogen: ${NITROGEN_LOG_LEVEL:INFO}
+    org.hibernate.SQL: ${NITROGEN_HIBERNATE_SQL_LOG_LEVEL:WARN}
+
+---
+# Shared development environment profile. All endpoints and credentials must be
+# provided by environment variables or secret stores.
+application:
+  environment: ${NITROGEN_ENVIRONMENT}
+
+spring:
+  config:
+    activate:
+      on-profile: dev
+  flyway:
+    enabled: true
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+management:
+  endpoint:
+    health:
+      show-details: when-authorized
+  opentelemetry:
+    enabled: ${NITROGEN_TRACING_ENABLED:true}
+  tracing:
+    enabled: ${NITROGEN_TRACING_ENABLED:true}
+    export:
+      enabled: ${NITROGEN_TRACING_ENABLED:true}
+      otlp:
+        enabled: ${NITROGEN_TRACING_ENABLED:true}
+    sampling:
+      probability: ${NITROGEN_TRACING_SAMPLING_PROBABILITY:1.0}
+
+logging:
+  structured:
+    format:
+      console: logstash
+  level:
+    vn.nitrogen: ${NITROGEN_LOG_LEVEL:INFO}
+
+---
+# Ràng buộc production.
+application:
+  environment: ${NITROGEN_ENVIRONMENT}
+
+spring:
+  config:
+    activate:
+      on-profile: prod
+  flyway:
+    # §16.2.4 — migration là step CI/CD riêng. Nhiều replica rollout cùng lúc
+    # không được tranh nhau chạy migration.
+    enabled: false
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+management:
+  opentelemetry:
+    enabled: ${NITROGEN_TRACING_ENABLED:true}
+  tracing:
+    enabled: ${NITROGEN_TRACING_ENABLED:true}
+    export:
+      enabled: ${NITROGEN_TRACING_ENABLED:true}
+      otlp:
+        enabled: ${NITROGEN_TRACING_ENABLED:true}
+    sampling:
+      probability: ${NITROGEN_TRACING_SAMPLING_PROBABILITY:0.1}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  structured:
+    format:
+      console: logstash
+  level:
+    vn.nitrogen: ${NITROGEN_LOG_LEVEL:INFO}
+    org.hibernate.SQL: WARN

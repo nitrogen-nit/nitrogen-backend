@@ -1,5 +1,26 @@
 name: nitrogen-local
 
+# Local: một PostgreSQL container chứa bốn database (một cho mỗi service, tạo bởi
+# scripts/postgres-init), một RabbitMQ dùng chung, và bốn service (ADR 0004).
+# Mỗi service chỉ được cấu hình URL tới database của chính nó.
+
+x-service-environment: &service-environment
+  SPRING_PROFILES_ACTIVE: web,local
+  NITROGEN_ENVIRONMENT: local
+  NITROGEN_DB_USER: ${NITROGEN_DB_USER:-nitrogen}
+  NITROGEN_DB_PASSWORD: ${NITROGEN_DB_PASSWORD:-nitrogen}
+  NITROGEN_DB_POOL_SIZE: ${NITROGEN_DB_POOL_SIZE:-5}
+  NITROGEN_RABBIT_HOST: rabbitmq
+  NITROGEN_RABBIT_PORT: "5672"
+  NITROGEN_RABBIT_USER: ${NITROGEN_RABBIT_USER:-nitrogen}
+  NITROGEN_RABBIT_PASSWORD: ${NITROGEN_RABBIT_PASSWORD:-nitrogen}
+  NITROGEN_RABBIT_HEALTH_ENABLED: ${NITROGEN_RABBIT_HEALTH_ENABLED:-true}
+  NITROGEN_APPLICATION_VERSION: ${NITROGEN_APPLICATION_VERSION:-local}
+  NITROGEN_TRACING_ENABLED: ${NITROGEN_TRACING_ENABLED:-false}
+  NITROGEN_TRACING_SAMPLING_PROBABILITY: ${NITROGEN_TRACING_SAMPLING_PROBABILITY:-0.0}
+  NITROGEN_OTLP_ENDPOINT: ${NITROGEN_DOCKER_OTLP_ENDPOINT:-http://host.docker.internal:4318/v1/traces}
+  NITROGEN_LOG_LEVEL: ${NITROGEN_LOG_LEVEL:-INFO}
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -17,6 +38,9 @@ services:
       retries: 24
     volumes:
       - postgres-data:/var/lib/postgresql/data
+      # Chỉ chạy khi volume còn rỗng. Volume tạo từ trước bản tách service thì
+      # chạy ./scripts/local-reset.sh --yes một lần để có đủ bốn database.
+      - ./scripts/postgres-init:/docker-entrypoint-initdb.d:ro
     networks:
       - nitrogen-local
 
@@ -39,38 +63,111 @@ services:
     networks:
       - nitrogen-local
 
-  backend-web:
-    image: nitrogen-backend:local
+  identity-service:
+    image: nitrogen-identity-service:local
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        SERVICE: identity-service
     restart: unless-stopped
     environment:
-      SPRING_PROFILES_ACTIVE: web,local
-      NITROGEN_ENVIRONMENT: local
-      NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/${NITROGEN_DB_NAME:-nitrogen}
-      NITROGEN_DB_USER: ${NITROGEN_DB_USER:-nitrogen}
-      NITROGEN_DB_PASSWORD: ${NITROGEN_DB_PASSWORD:-nitrogen}
-      NITROGEN_DB_POOL_SIZE: ${NITROGEN_DB_POOL_SIZE:-5}
-      NITROGEN_RABBIT_HOST: rabbitmq
-      NITROGEN_RABBIT_PORT: "5672"
-      NITROGEN_RABBIT_USER: ${NITROGEN_RABBIT_USER:-nitrogen}
-      NITROGEN_RABBIT_PASSWORD: ${NITROGEN_RABBIT_PASSWORD:-nitrogen}
-      NITROGEN_RABBIT_HEALTH_ENABLED: ${NITROGEN_RABBIT_HEALTH_ENABLED:-true}
-      NITROGEN_APPLICATION_VERSION: ${NITROGEN_APPLICATION_VERSION:-local}
-      NITROGEN_TRACING_ENABLED: ${NITROGEN_TRACING_ENABLED:-false}
-      NITROGEN_TRACING_SAMPLING_PROBABILITY: ${NITROGEN_TRACING_SAMPLING_PROBABILITY:-0.0}
-      NITROGEN_OTLP_ENDPOINT: ${NITROGEN_DOCKER_OTLP_ENDPOINT:-http://host.docker.internal:4318/v1/traces}
-      NITROGEN_LOG_LEVEL: ${NITROGEN_LOG_LEVEL:-INFO}
+      <<: *service-environment
+      NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/nitrogen_identity
+      NITROGEN_WEB_PORT: "8081"
     ports:
-      - "127.0.0.1:${NITROGEN_WEB_PORT:-8080}:8080"
+      - "127.0.0.1:8081:8081"
     depends_on:
       postgres:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health/readiness | grep -q '\"status\":\"UP\"'"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health/readiness | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks:
+      - nitrogen-local
+
+  authoring-service:
+    image: nitrogen-authoring-service:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE: authoring-service
+    restart: unless-stopped
+    environment:
+      <<: *service-environment
+      NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/nitrogen_authoring
+      NITROGEN_WEB_PORT: "8082"
+    ports:
+      - "127.0.0.1:8082:8082"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health/readiness | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks:
+      - nitrogen-local
+
+  practice-service:
+    image: nitrogen-practice-service:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE: practice-service
+    restart: unless-stopped
+    environment:
+      <<: *service-environment
+      NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/nitrogen_practice
+      NITROGEN_WEB_PORT: "8083"
+    ports:
+      - "127.0.0.1:8083:8083"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8083/actuator/health/readiness | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks:
+      - nitrogen-local
+
+  learning-service:
+    image: nitrogen-learning-service:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE: learning-service
+    restart: unless-stopped
+    environment:
+      <<: *service-environment
+      NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/nitrogen_learning
+      NITROGEN_WEB_PORT: "8084"
+    ports:
+      - "127.0.0.1:8084:8084"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8084/actuator/health/readiness | grep -q '\"status\":\"UP\"'"]
       interval: 10s
       timeout: 5s
       retries: 30

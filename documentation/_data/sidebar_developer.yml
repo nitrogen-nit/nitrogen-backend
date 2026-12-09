@@ -1,0 +1,48 @@
+- title: "Developer · Bắt đầu"
+  items:
+    - title: "Setup local và IntelliJ"
+      url: /developer/setup.html
+    - title: "Quy trình phát triển"
+      url: /developer/development-process.html
+    - title: "Kiểm thử và phát hành"
+      url: /developer/testing-and-release.html
+    - title: "Thuật ngữ"
+      url: /developer/glossary.html
+- title: "Developer · Kiến trúc"
+  items:
+    - title: "Kiến trúc bốn service"
+      url: /developer/architecture/overview.html
+    - title: "Quyền sở hữu service/module"
+      url: /developer/architecture/module-ownership.html
+    - title: "Messaging và outbox"
+      url: /developer/architecture/messaging.html
+    - title: "Audit và security events"
+      url: /developer/architecture/audit-and-security-events.html
+- title: "Developer · Service"
+  items:
+    - title: "Identity"
+      url: /developer/services/identity.html
+    - title: "Practice"
+      url: /developer/services/practice.html
+    - title: "Authentication và authorization"
+      url: /developer/security/authentication-and-authorization.html
+- title: "Developer · Quy ước"
+  items:
+    - title: "Quy ước viết code"
+      url: /developer/guidelines/coding-conventions.html
+    - title: "Quy ước REST API"
+      url: /developer/guidelines/rest-api-conventions.html
+    - title: "Checklist review kiến trúc"
+      url: /developer/guidelines/review-checklist.html
+    - title: "Viết tài liệu"
+      url: /developer/guidelines/documentation.html
+- title: "Developer · Quyết định kiến trúc"
+  items:
+    - title: "Danh sách ADR"
+      url: /developer/decisions/index.html
+    - title: "ADR 0002 · Tham chiếu giữa module"
+      url: /developer/decisions/0002-cross-module-references.html
+    - title: "ADR 0003 · Transaction và outbox"
+      url: /developer/decisions/0003-transaction-and-outbox-boundaries.html
+    - title: "ADR 0004 · Bốn service"
+      url: /developer/decisions/0004-microservice-split.html
