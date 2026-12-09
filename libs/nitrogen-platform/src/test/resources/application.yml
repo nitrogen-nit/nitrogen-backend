@@ -1,0 +1,13 @@
+# Cấu hình cho test của thư viện nitrogen-platform: nạp cùng file mặc định mà
+# bốn service dùng, với một "service" giả tên platform-test.
+
+spring:
+  config:
+    import: classpath:nitrogen-defaults.yml
+
+nitrogen:
+  service:
+    name: platform-test
+    database: nitrogen_platform_test
+    web-port: 8090
+    worker-port: 9090

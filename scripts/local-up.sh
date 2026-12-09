@@ -12,10 +12,14 @@ compose up -d --build postgres rabbitmq
 wait_for_container_health postgres 120
 wait_for_container_health rabbitmq 120
 
-compose up -d --build backend-web
-wait_for_container_health backend-web 240
+compose up -d --build "${NITROGEN_SERVICES[@]}"
+for service in "${NITROGEN_SERVICES[@]}"; do
+  wait_for_container_health "${service}" 240
+done
 
 scripts/local-smoke.sh
 
-echo "Nitrogen local environment is ready at http://localhost:${NITROGEN_WEB_PORT:-8080}"
+for service in "${NITROGEN_SERVICES[@]}"; do
+  echo "${service} is ready at http://localhost:$(service_port "${service}")"
+done
 echo "RabbitMQ Management UI is ready at http://localhost:${NITROGEN_RABBIT_MANAGEMENT_PORT:-15672}"

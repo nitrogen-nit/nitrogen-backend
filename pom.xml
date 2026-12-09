@@ -11,8 +11,35 @@
 	<groupId>vn.nitrogen</groupId>
 	<artifactId>nitrogen-backend</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
+	<packaging>pom</packaging>
 	<name>nitrogen-backend</name>
-	<description>Nitrogen Spring Boot Modular Monolith backend</description>
+	<description>Nitrogen backend: four Spring Boot services sharing common libraries (ADR 0004)</description>
+
+	<!--
+	  Bố cục repo (ADR 0004):
+
+	    libs/nitrogen-common        shared kernel: base entity, UUIDv7, error model, web exception handler
+	    libs/nitrogen-platform      hạ tầng kỹ thuật: security, messaging, outbox + dedup (module integration),
+	                                observability, cấu hình mặc định nitrogen-defaults.yml
+	    libs/nitrogen-test-support  Testcontainers base, application-test.yml, luật ArchUnit/Flyway dùng chung
+
+	    services/identity-service   identity, administration
+	    services/authoring-service  curriculum, chemistry, content, assessment, examination, simulation
+	    services/practice-service   practice
+	    services/learning-service   progress, flashcard
+
+	  Mỗi service là một Spring Boot app với database, Flyway history, Dockerfile và
+	  image riêng. Service không phụ thuộc service khác ở mức Maven.
+	-->
+	<modules>
+		<module>libs/nitrogen-common</module>
+		<module>libs/nitrogen-platform</module>
+		<module>libs/nitrogen-test-support</module>
+		<module>services/identity-service</module>
+		<module>services/authoring-service</module>
+		<module>services/practice-service</module>
+		<module>services/learning-service</module>
+	</modules>
 
 	<properties>
 		<java.version>21</java.version>
@@ -41,174 +68,41 @@
 		<sonar.qualitygate.wait>true</sonar.qualitygate.wait>
 	</properties>
 
-	<dependencies>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-actuator</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-opentelemetry</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-amqp</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-data-jpa</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-flyway</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-validation</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-webmvc</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.flywaydb</groupId>
-			<artifactId>flyway-database-postgresql</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>io.micrometer</groupId>
-			<artifactId>micrometer-registry-prometheus</artifactId>
-		</dependency>
-
-		<!--
-		  Spring Modulith: enforcement ranh giới module (§4.3) + actuator/observability.
-
-		  CỐ Ý KHÔNG dùng event publication registry của Modulith
-		  (spring-modulith-starter-jpa / events-jpa / events-amqp). Cơ chế durable
-		  event của Nitrogen là outbox hand-rolled trong integration.outbox_events,
-		  đặc tả nguyên văn ở §11.4. Hai cơ chế durable event song song sẽ chia đôi
-		  đường phát event mà không ai chủ ý.
-
-		  Thêm nữa, registry của Modulith cần bảng event_publication mà đặc tả v1.0
-		  KHÔNG mô tả — chính là BL-06 trong báo cáo đánh giá. Với ddl-auto=validate,
-		  bật nó lên nghĩa là phải tự bịa DDL. Bật lại khi BL-06 được chốt: thêm
-		  migration cho event_publication rồi mới thêm starter.
-		-->
-		<dependency>
-			<groupId>org.springframework.modulith</groupId>
-			<artifactId>spring-modulith-starter-core</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.modulith</groupId>
-			<artifactId>spring-modulith-observability-api</artifactId>
-		</dependency>
-
-		<!-- OpenAPI: springdoc sinh spec, CI diff với contracts/openapi/nitrogen-api.yaml -->
-		<dependency>
-			<groupId>org.springdoc</groupId>
-			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-			<version>${springdoc.version}</version>
-		</dependency>
-
-		<!-- JSON Schema validation cho response payload (§13.3) -->
-		<dependency>
-			<groupId>com.networknt</groupId>
-			<artifactId>json-schema-validator</artifactId>
-			<version>${json-schema-validator.version}</version>
-		</dependency>
-
-		<dependency>
-			<groupId>org.postgresql</groupId>
-			<artifactId>postgresql</artifactId>
-			<scope>runtime</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.modulith</groupId>
-			<artifactId>spring-modulith-actuator</artifactId>
-			<scope>runtime</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.modulith</groupId>
-			<artifactId>spring-modulith-observability-core</artifactId>
-			<scope>runtime</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.modulith</groupId>
-			<artifactId>spring-modulith-runtime</artifactId>
-			<scope>runtime</scope>
-		</dependency>
-
-		<!-- ── test ── -->
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-webmvc-test</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-data-jpa-test</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-flyway-test</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-amqp-test</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-actuator-test</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-security-oauth2-resource-server-test</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-testcontainers</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.modulith</groupId>
-			<artifactId>spring-modulith-starter-test</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.testcontainers</groupId>
-			<artifactId>testcontainers-junit-jupiter</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.testcontainers</groupId>
-			<artifactId>testcontainers-postgresql</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.testcontainers</groupId>
-			<artifactId>testcontainers-rabbitmq</artifactId>
-			<scope>test</scope>
-		</dependency>
-
-		<!-- ArchUnit: khoá module boundary + layer rules (§4.3, §15) -->
-		<dependency>
-			<groupId>com.tngtech.archunit</groupId>
-			<artifactId>archunit-junit5</artifactId>
-			<version>${archunit.version}</version>
-			<scope>test</scope>
-		</dependency>
-	</dependencies>
-
 	<dependencyManagement>
 		<dependencies>
+			<!-- ── thư viện nội bộ ── -->
+			<dependency>
+				<groupId>vn.nitrogen</groupId>
+				<artifactId>nitrogen-common</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>vn.nitrogen</groupId>
+				<artifactId>nitrogen-platform</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>vn.nitrogen</groupId>
+				<artifactId>nitrogen-test-support</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+
+			<!-- ── bên ngoài ── -->
+			<dependency>
+				<groupId>org.springdoc</groupId>
+				<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+				<version>${springdoc.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>com.networknt</groupId>
+				<artifactId>json-schema-validator</artifactId>
+				<version>${json-schema-validator.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>com.tngtech.archunit</groupId>
+				<artifactId>archunit-junit5</artifactId>
+				<version>${archunit.version}</version>
+			</dependency>
 			<dependency>
 				<groupId>org.springframework.modulith</groupId>
 				<artifactId>spring-modulith-bom</artifactId>
@@ -220,20 +114,22 @@
 	</dependencyManagement>
 
 	<build>
-		<resources>
-			<resource>
-				<directory>src/main/resources</directory>
-			</resource>
-			<resource>
-				<directory>${project.basedir}/contracts/json-schema</directory>
-				<targetPath>json-schema</targetPath>
-			</resource>
-		</resources>
+		<pluginManagement>
+			<plugins>
+				<plugin>
+					<groupId>org.cyclonedx</groupId>
+					<artifactId>cyclonedx-maven-plugin</artifactId>
+					<version>${cyclonedx-maven-plugin.version}</version>
+					<configuration>
+						<includeBomSerialNumber>true</includeBomSerialNumber>
+						<outputFormat>json</outputFormat>
+						<outputName>bom</outputName>
+						<schemaVersion>1.6</schemaVersion>
+					</configuration>
+				</plugin>
+			</plugins>
+		</pluginManagement>
 		<plugins>
-			<plugin>
-				<groupId>org.springframework.boot</groupId>
-				<artifactId>spring-boot-maven-plugin</artifactId>
-			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-enforcer-plugin</artifactId>
@@ -265,11 +161,15 @@
 					<lineEndings>UNIX</lineEndings>
 					<formats>
 						<format>
+							<!--
+							  Pattern tính theo thư mục của từng module: ở root nó bắt README,
+							  documentation, contracts, workflow; ở libs/* và services/* nó bắt src/** và pom.
+							-->
 							<includes>
 								<include>pom.xml</include>
 								<include>README.md</include>
 								<include>contracts/**/*.md</include>
-								<include>docs/**/*.md</include>
+								<include>documentation/**/*.md</include>
 								<include>.github/**/*.yml</include>
 								<include>src/**/*.java</include>
 								<include>src/**/*.yml</include>
@@ -347,31 +247,6 @@
 				</executions>
 			</plugin>
 			<plugin>
-				<groupId>org.cyclonedx</groupId>
-				<artifactId>cyclonedx-maven-plugin</artifactId>
-				<version>${cyclonedx-maven-plugin.version}</version>
-				<configuration>
-					<includeBomSerialNumber>true</includeBomSerialNumber>
-					<outputFormat>json</outputFormat>
-					<outputName>bom</outputName>
-					<schemaVersion>1.6</schemaVersion>
-				</configuration>
-				<executions>
-					<execution>
-						<id>make-sbom</id>
-						<phase>package</phase>
-						<goals>
-							<goal>makeAggregateBom</goal>
-						</goals>
-						<configuration>
-							<classifier>sbom</classifier>
-							<outputDirectory>${project.build.directory}</outputDirectory>
-							<outputName>bom</outputName>
-						</configuration>
-					</execution>
-				</executions>
-			</plugin>
-			<plugin>
 				<groupId>org.sonarsource.scanner.maven</groupId>
 				<artifactId>sonar-maven-plugin</artifactId>
 				<version>${sonar-maven-plugin.version}</version>
@@ -383,10 +258,15 @@
 					<!--
 					  Test cần Docker (Testcontainers) gắn tag "docker".
 					  Máy không có Docker: ./mvnw verify -Pno-docker
+
+					  failIfNoTests=false: profile chạy theo nhóm (-Punit, -Parchitecture, ...)
+					  trên cả reactor, và không phải module nào cũng có test ở mọi nhóm
+					  (authoring/learning chưa có unit test, test-support không có
+					  integration test). Mỗi service vẫn luôn có test architecture.
 					-->
 					<groups>${test.groups}</groups>
 					<excludedGroups>${test.excludedGroups}</excludedGroups>
-					<failIfNoTests>true</failIfNoTests>
+					<failIfNoTests>false</failIfNoTests>
 				</configuration>
 			</plugin>
 		</plugins>

@@ -1,0 +1,172 @@
+---
+permalink: /admin/environment-and-secrets.html
+layout: default
+title: "Environment và secrets"
+lang: vi
+ref: admin/environment-and-secrets
+---
+
+# Environment và secrets
+
+Nitrogen chạy bốn service được đóng gói độc lập. Mỗi service kết hợp hai nhóm profile:
+
+| Nhóm profile | Giá trị | Mục đích |
+|---|---|---|
+| Chế độ chạy | `web`, `worker` | Chọn vai trò của ứng dụng. |
+| Môi trường | `local`, `dev`, `prod` | Chọn nguồn cấu hình và quy tắc an toàn vận hành. |
+
+Luôn dùng profile theo cặp:
+
+```text
+SPRING_PROFILES_ACTIVE=web,local
+SPRING_PROFILES_ACTIVE=worker,dev
+SPRING_PROFILES_ACTIVE=web,prod
+```
+
+Cấu hình dùng chung cho bốn service nằm trong
+`libs/nitrogen-platform/src/main/resources/nitrogen-defaults.yml`, một file
+nhiều document, mỗi document cho một profile (`web`, `worker`, `local`, `dev`,
+`prod`). `application.yml` của từng service import file này và chỉ khai báo
+`nitrogen.service.*` (tên, database local, cổng mặc định). Môi trường dev dùng
+chung và production phải cấp endpoint và credential qua biến môi trường hoặc
+secret store, **riêng cho từng service**: mỗi service có `NITROGEN_DB_URL`, user
+và password riêng ([ADR 0004]({{ '/developer/decisions/0004-microservice-split.html' | relative_url }})).
+
+`web` và `worker` đều tự bật profile group `core`, nên các facade cross-module
+(`@Profile("core")`) có mặt ở cả hai chế độ. Test chạy với profile `test`
+(`application-test.yml` trong `libs/nitrogen-test-support`), trong đó
+Testcontainers cung cấp PostgreSQL và RabbitMQ.
+
+`nitrogen-defaults.yml` cũng import `optional:file:.env.local[.properties]`, nên
+tiến trình khởi động từ gốc repository đọc trực tiếp `.env.local`.
+
+## Hành vi của từng profile
+
+| Profile | Flyway | Hibernate DDL | Nguồn credential | Dùng cho |
+|---|---:|---|---|---|
+| `local` | Bật | `validate` | `.env.local`, nếu thiếu thì dùng giá trị local an toàn trong document `local` của `nitrogen-defaults.yml` (database `nitrogen_<service>` trên localhost) | Máy của developer |
+| `dev` | Bật | `validate` | GitHub Environment, AWS SSM Parameter Store hoặc biến môi trường của host | Môi trường dev dùng chung |
+| `prod` | Tắt | `validate` | GitHub Environment và secret store của host production | Production |
+
+Production tắt Flyway trong tiến trình ứng dụng. Pipeline triển khai phải chạy
+migration thành một bước riêng trước khi rollout ứng dụng.
+
+| Chế độ chạy | Cổng HTTP | Scheduler / outbox publisher | RabbitMQ listener | Health của Rabbit |
+|---|---|---|---|---|
+| `web` | `NITROGEN_WEB_PORT` (mặc định theo service: identity `8081`, authoring `8082`, practice `8083`, learning `8084`) | Bật | Tắt | `NITROGEN_RABBIT_HEALTH_ENABLED` (mặc định `false`; `true` ở `local`) |
+| `worker` | `NITROGEN_WORKER_PORT` (mặc định bằng cổng web + 1000, ví dụ `9081`; chỉ có actuator) | Tắt | Bật, ack thủ công | Luôn bật |
+
+## Biến bắt buộc
+
+Các biến này không có giá trị mặc định ngoài `local` và phải được đặt cho `dev` và `prod`.
+
+| Tên | Loại | Ví dụ | Lưu ở | Dùng bởi |
+|---|---|---|---|---|
+| `SPRING_PROFILES_ACTIVE` | Biến | `web,dev` | Biến GitHub Environment; env của service khi chạy | Bật Spring profile |
+| `NITROGEN_ENVIRONMENT` | Biến | `dev` | Biến GitHub Environment; AWS SSM `/nitrogen/dev/environment`; env runtime trên Hetzner | Banner, tag metric, log, resource OpenTelemetry |
+| `NITROGEN_DB_URL` | Biến | `jdbc:postgresql://db.example:5432/nitrogen?sslmode=require` | Biến GitHub Environment; AWS SSM `/nitrogen/dev/db/url`; env runtime trên Hetzner | Spring datasource |
+| `NITROGEN_DB_USER` | Biến | `nitrogen_app` | Biến GitHub Environment; AWS SSM `/nitrogen/dev/db/user`; env runtime trên Hetzner | Spring datasource |
+| `NITROGEN_DB_PASSWORD` | Secret | — | AWS Secrets Manager hoặc SSM SecureString `/nitrogen/dev/db/password`; secret trên host Hetzner | Spring datasource |
+| `NITROGEN_RABBIT_HOST` | Biến | `rabbitmq.internal` | Biến GitHub Environment; AWS SSM `/nitrogen/dev/rabbit/host`; env runtime trên Hetzner | Spring AMQP |
+| `NITROGEN_RABBIT_PORT` | Biến | `5672` | Biến GitHub Environment; AWS SSM `/nitrogen/dev/rabbit/port`; env runtime trên Hetzner | Spring AMQP |
+| `NITROGEN_RABBIT_USER` | Biến | `nitrogen_app` | Biến GitHub Environment; AWS SSM `/nitrogen/dev/rabbit/user`; env runtime trên Hetzner | Spring AMQP |
+| `NITROGEN_RABBIT_PASSWORD` | Secret | — | AWS Secrets Manager hoặc SSM SecureString `/nitrogen/dev/rabbit/password`; secret trên host Hetzner | Spring AMQP |
+
+Trên thực tế `NITROGEN_OTLP_ENDPOINT` cũng bắt buộc khi bật tracing ở bất kỳ đâu
+ngoài máy developer, vì giá trị mặc định là `http://localhost:4318/v1/traces`.
+
+## Biến có giá trị mặc định
+
+| Tên | Mặc định | Local | Dev | Prod | Dùng bởi |
+|---|---|---|---|---|---|
+| `NITROGEN_DB_POOL_SIZE` | `10` | `5` | giá trị nhỏ, dùng chung | theo dung lượng | HikariCP |
+| `NITROGEN_RABBIT_HEALTH_ENABLED` | `false` | `true` | `false` cho web | `false` cho web | Actuator health (worker bỏ qua biến này và luôn kiểm Rabbit) |
+| `NITROGEN_LOG_LEVEL` | `INFO` | `INFO` | `INFO`, `DEBUG` khi cần tạm thời | `INFO` | Mức log của `vn.nitrogen` |
+| `NITROGEN_APPLICATION_VERSION` | `spring.application.version` hoặc `unknown` | `local` | tag image hoặc git sha | tag release hoặc git sha | Banner, tag metric, log, resource OpenTelemetry |
+| `NITROGEN_TRACING_ENABLED` | `false` | `false` | `true` | `true` | Tracing Micrometer/OpenTelemetry |
+| `NITROGEN_TRACING_SAMPLING_PROBABILITY` | `0.0` | `0.0` | `1.0` | `0.1` | Tỉ lệ lấy mẫu trace |
+| `NITROGEN_OTLP_ENDPOINT` | `http://localhost:4318/v1/traces` | như mặc định | URL collector | URL collector | Xuất trace qua OTLP |
+| `NITROGEN_WEB_PORT` | theo service, `8081`–`8084` | theo service, `8081`–`8084` | — | — | Cổng web server của JVM; Compose hiện cố định ánh xạ 8081–8084 |
+| `NITROGEN_WORKER_PORT` | theo service, `9081`–`9084` | — | — | — | Cổng server của `worker` |
+| `NITROGEN_RABBIT_PREFETCH` | `10` | | | | Prefetch của listener trong worker |
+| `NITROGEN_RABBIT_CONCURRENCY` | `2` | | | | Số consumer của listener trong worker |
+| `NITROGEN_RABBIT_MAX_CONCURRENCY` | `8` | | | | Số consumer tối đa của listener trong worker |
+| `NITROGEN_OUTBOX_PUBLISH_INTERVAL` | `PT5S` | | | | Outbox publisher (web) |
+| `NITROGEN_OUTBOX_BATCH_SIZE` | `100` | | | | Outbox publisher |
+| `NITROGEN_OUTBOX_LEASE_DURATION` | `PT30S` | | | | Outbox publisher |
+| `NITROGEN_OUTBOX_CONFIRM_TIMEOUT` | `PT10S` | | | | Outbox publisher |
+| `NITROGEN_OUTBOX_MAX_RETRIES` | `8` | | | | Outbox publisher |
+| `NITROGEN_OUTBOX_RETRY_BASE_DELAY` | `PT5S` | | | | Outbox publisher |
+| `NITROGEN_OUTBOX_RETRY_MAX_DELAY` | `PT15M` | | | | Outbox publisher |
+
+Ý nghĩa các cấu hình outbox nằm ở [messaging]({{ '/developer/architecture/messaging.html' | relative_url }}).
+
+## Biến tuỳ chọn khi chạy local
+
+| Tên | Ví dụ | Dùng bởi |
+|---|---|---|
+| `NITROGEN_DB_NAME` | `nitrogen` | Khởi tạo PostgreSQL trong Docker Compose |
+| `NITROGEN_WEB_SCHEME` | `http` | URL khởi động do `WebStartupReporter` ghi log; `open-browser-when-ready.sh` |
+| `NITROGEN_WEB_HOST` | `localhost` | Như trên |
+| `NITROGEN_RABBIT_MANAGEMENT_PORT` | `15672` | Cổng host của RabbitMQ Management UI |
+| `NITROGEN_HIBERNATE_SQL_LOG_LEVEL` | `WARN` | Mức log `org.hibernate.SQL` ở `local` |
+| `NITROGEN_DOCKER_OTLP_ENDPOINT` | `http://host.docker.internal:4318/v1/traces` | Endpoint OTLP cho container backend trong Compose |
+
+## Quy trình local
+
+```bash
+cp .env.local.example .env.local
+./scripts/local-up.sh
+./scripts/local-smoke.sh
+./scripts/local-down.sh
+```
+
+| Script | Việc làm |
+|---|---|
+| `local-up.sh` | Tạo `.env.local` từ file mẫu nếu chưa có, khởi động PostgreSQL 16 và RabbitMQ Management, build và chạy identity-service, authoring-service, practice-service, learning-service, chờ health rồi chạy smoke test |
+| `local-smoke.sh` | Kiểm tra PostgreSQL và RabbitMQ, liveness/readiness của backend, `/actuator/info`, và Flyway đã chạy migration SQL không lỗi |
+| `local-down.sh` | Dừng Compose stack |
+| `local-reset.sh --yes` | Dừng stack và xoá volume PostgreSQL, RabbitMQ |
+| `run-web-dev.sh <service>` | Chạy một service trên máy: `./scripts/run-web-dev.sh practice-service`; cài các thư viện reactor cần thiết trước (profile lấy từ `SPRING_PROFILES_ACTIVE`, mặc định `web,local`) |
+| `open-browser-when-ready.sh [path]` | Chờ readiness rồi mở trình duyệt (mặc định `/swagger-ui.html`, cổng 8081; đặt `NITROGEN_WEB_PORT` cho service khác) |
+
+Cổng PostgreSQL, RabbitMQ và backend chỉ bind vào `127.0.0.1`. RabbitMQ
+Management mặc định ở `http://localhost:15672`.
+
+## Cấu hình chạy trong IntelliJ
+
+- Working directory: gốc repository, để `spring.config.import` của ứng dụng đọc được `.env.local`.
+- Active profiles: `web,local`.
+
+Khởi động PostgreSQL và RabbitMQ trước (ví dụ `docker compose -f
+compose.local.yml up -d postgres rabbitmq`). Log khởi động in URL của backend khi
+web server đã chạy.
+
+## Cô lập theo service
+
+Compose local dùng một container PostgreSQL và cùng một user khởi tạo cho cả bốn database. Đây không phải cô lập credential như production. Ở môi trường dùng chung, cấp user runtime và user migration riêng cho từng service. Không export một `NITROGEN_DB_URL` chung cho mọi tiến trình service local.
+
+Khi chạy trực tiếp bằng JVM hoặc IDE, working directory quyết định việc import `.env.local` tuỳ chọn. Kiểm tra các giá trị cũ của `NITROGEN_DB_URL` hoặc `NITROGEN_WEB_PORT` không ghi đè mặc định của từng service.
+
+## Dev dùng chung trên AWS
+
+Nơi lưu khuyến nghị cho thiết lập học tập hiện tại:
+
+| Loại | Nơi lưu |
+|---|---|
+| Giá trị không nhạy cảm | Biến của GitHub Environment `development` hoặc tham số String trong AWS SSM |
+| Password/token | AWS Secrets Manager hoặc SSM SecureString |
+| Xoay vòng password RDS | Xoay qua AWS rồi cập nhật secret runtime của ứng dụng |
+
+Profile `dev` yêu cầu cấp đủ mọi endpoint và credential, không có giá trị dự
+phòng trỏ về localhost.
+
+## Production
+
+Với production trên Hetzner hoặc máy ảo khác, giữ secret runtime trên host hoặc
+trong secret store của nền tảng. GitHub Actions chỉ truyền metadata triển khai và
+các secret cần để xác thực với host. Container ứng dụng nhận đúng các tên biến
+trong hợp đồng này.
+
+Không commit `.env.local`, file `.pem` sao chép, password database, password
+broker, AWS key, SSH key hay Sonar token.
