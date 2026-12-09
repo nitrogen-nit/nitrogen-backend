@@ -42,7 +42,7 @@ Bảng thuật ngữ dùng chung cho code, tài liệu, task Jira và review. Kh
 
 | Thuật ngữ | Nghĩa |
 |---|---|
-| Service | Một ứng dụng Spring Boot triển khai độc lập dưới `services/`, có database riêng. Hiện có identity, authoring, practice và learning. |
+| Service | Một ứng dụng Spring Boot triển khai độc lập dưới `services/`, có database riêng. Hiện có learner, authoring, delivery và notification. |
 | Module | Một gói nghiệp vụ trong service (`vn.nitrogen.<module>`), sở hữu một schema PostgreSQL. Ranh giới được Spring Modulith và ArchUnit kiểm tra. |
 | Facade | Class trong package `api` của module, implement `ModuleApi`. Chỉ module khác trong cùng service được gọi. |
 | Named interface | Package được module công bố cho module khác (`api`, `dto`, `events`), khai báo bằng `@NamedInterface`. |

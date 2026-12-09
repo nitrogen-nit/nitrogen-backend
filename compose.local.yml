@@ -1,7 +1,8 @@
 name: nitrogen-local
 
-# Local: một PostgreSQL container chứa bốn database (một cho mỗi service, tạo bởi
-# scripts/postgres-init), một RabbitMQ dùng chung, và bốn service (ADR 0004).
+# Local: một PostgreSQL container chứa database riêng cho từng service (learner_db,
+# authoring_db, delivery_db, notification_db — tạo bởi scripts/postgres-init), một
+# RabbitMQ dùng chung, và các service learner, authoring, delivery, notification (ADR 0004).
 # Mỗi service chỉ được cấu hình URL tới database của chính nó.
 
 x-service-environment: &service-environment
@@ -39,7 +40,7 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
       # Chỉ chạy khi volume còn rỗng. Volume tạo từ trước bản tách service thì
-      # chạy ./scripts/local-reset.sh --yes một lần để có đủ bốn database.
+      # chạy ./scripts/local-reset.sh --yes một lần để có đủ database của từng service.
       - ./scripts/postgres-init:/docker-entrypoint-initdb.d:ro
     networks:
       - nitrogen-local
@@ -63,17 +64,17 @@ services:
     networks:
       - nitrogen-local
 
-  identity-service:
-    image: nitrogen-identity-service:local
+  learner:
+    image: nitrogen-learner:local
     build:
       context: .
       dockerfile: Dockerfile
       args:
-        SERVICE: identity-service
+        SERVICE: learner
     restart: unless-stopped
     environment:
       <<: *service-environment
-      NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/nitrogen_identity
+      NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/learner_db
       NITROGEN_WEB_PORT: "8081"
     ports:
       - "127.0.0.1:8081:8081"
@@ -91,17 +92,17 @@ services:
     networks:
       - nitrogen-local
 
-  authoring-service:
-    image: nitrogen-authoring-service:local
+  authoring:
+    image: nitrogen-authoring:local
     build:
       context: .
       dockerfile: Dockerfile
       args:
-        SERVICE: authoring-service
+        SERVICE: authoring
     restart: unless-stopped
     environment:
       <<: *service-environment
-      NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/nitrogen_authoring
+      NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/authoring_db
       NITROGEN_WEB_PORT: "8082"
     ports:
       - "127.0.0.1:8082:8082"
@@ -119,17 +120,17 @@ services:
     networks:
       - nitrogen-local
 
-  practice-service:
-    image: nitrogen-practice-service:local
+  delivery:
+    image: nitrogen-delivery:local
     build:
       context: .
       dockerfile: Dockerfile
       args:
-        SERVICE: practice-service
+        SERVICE: delivery
     restart: unless-stopped
     environment:
       <<: *service-environment
-      NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/nitrogen_practice
+      NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/delivery_db
       NITROGEN_WEB_PORT: "8083"
     ports:
       - "127.0.0.1:8083:8083"
@@ -147,17 +148,17 @@ services:
     networks:
       - nitrogen-local
 
-  learning-service:
-    image: nitrogen-learning-service:local
+  notification:
+    image: nitrogen-notification:local
     build:
       context: .
       dockerfile: Dockerfile
       args:
-        SERVICE: learning-service
+        SERVICE: notification
     restart: unless-stopped
     environment:
       <<: *service-environment
-      NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/nitrogen_learning
+      NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/notification_db
       NITROGEN_WEB_PORT: "8084"
     ports:
       - "127.0.0.1:8084:8084"

@@ -20,6 +20,7 @@ public final class NitrogenModules {
             "progress",
             "flashcard",
             "simulation",
+            "email",
             "integration",
             "administration");
 
@@ -34,10 +35,10 @@ public final class NitrogenModules {
      * {@code nitrogen-platform} và có mặt trong database của mọi service.
      */
     public static final Map<String, List<String>> SERVICE_MODULES = Map.of(
-            "identity-service", List.of("identity", "administration"),
-            "authoring-service", List.of("curriculum", "chemistry", "content", "assessment", "examination", "simulation"),
-            "practice-service", List.of("practice"),
-            "learning-service", List.of("progress", "flashcard"));
+            "learner", List.of("identity", "administration", "progress", "flashcard"),
+            "authoring", List.of("curriculum", "chemistry", "content", "assessment", "examination", "simulation"),
+            "delivery", List.of("practice"),
+            "notification", List.of("email"));
 
     private NitrogenModules() {}
 

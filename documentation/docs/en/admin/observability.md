@@ -13,7 +13,7 @@ production runtime. The application owns log, metric, trace, and health
 contracts. The local observability stack lives in
 `nitrogen-infrastructure/documentation/docs/admin/observability.md`.
 
-Each service reports its own spring.application.name (identity-service, authoring-service, practice-service or learning-service). Query health/metrics on that service port; a healthy Identity instance does not establish Practice readiness.
+Each service reports its own spring.application.name (learner, authoring, delivery or notification). Query health/metrics on that service port; a healthy learner instance does not establish delivery readiness.
 
 ## Log Field Contract
 
@@ -86,7 +86,7 @@ Security permits anonymous `GET` on `/actuator/health/**`, `/actuator/info` and
 Common tags are applied to all meters:
 
 ```text
-application=<identity-service|authoring-service|practice-service|learning-service>
+application=<learner|authoring|delivery|notification>
 environment=<local|dev|prod>
 version=<artifact version or git sha>
 ```
@@ -164,7 +164,7 @@ The application logs the local backend URL after the embedded web server starts.
 
 The `backend-observability-test` job runs `CorrelationIdFilterTest`,
 `MessageEnvelopeTest`, `ObservabilityEndpointIntegrationTest` (platform library) and
-the four `*ServiceApplicationTests`.
+the `*ApplicationTests` of each service.
 
 ## Troubleshooting
 

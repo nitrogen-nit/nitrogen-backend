@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1
 #
-# Một Dockerfile cho cả bốn service; chọn service bằng build arg:
-#   docker build --build-arg SERVICE=identity-service -t nitrogen-identity-service .
+# Một Dockerfile cho mọi service; chọn service bằng build arg:
+#   docker build --build-arg SERVICE=learner -t nitrogen-learner .
 # SERVICE là tên thư mục dưới services/.
 
-ARG SERVICE=identity-service
+ARG SERVICE=learner
 
 FROM eclipse-temurin:21-jdk-alpine AS build
 ARG SERVICE
@@ -36,7 +36,7 @@ ENV JAVA_OPTS="" \
 
 USER nitrogen:nitrogen
 # Cổng thật do NITROGEN_WEB_PORT quyết định; mặc định mỗi service khác nhau
-# (8081 identity, 8082 authoring, 8083 practice, 8084 learning).
+# (8081 learner, 8082 authoring, 8083 delivery, 8084 notification).
 EXPOSE 8081 8082 8083 8084
 
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]

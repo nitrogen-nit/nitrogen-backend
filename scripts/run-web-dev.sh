@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 source scripts/local-common.sh
 
 # Chạy một service trên máy (ngoài Docker):
-#   scripts/run-web-dev.sh identity-service
+#   scripts/run-web-dev.sh learner
 # PostgreSQL/RabbitMQ lấy từ `scripts/local-up.sh` hoặc compose. Database và cổng
 # mặc định theo service (application.yml của service), không lấy từ .env.local.
 SERVICE="${1:-}"

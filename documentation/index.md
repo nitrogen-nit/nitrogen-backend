@@ -9,7 +9,7 @@ ref: home
 
 # Tài liệu Nitrogen
 
-Tài liệu phát triển và vận hành cho cấu trúc Maven multi-module hiện tại của Nitrogen. Hệ thống gồm Identity, Authoring, Practice và Learning. Mọi trang có bản tiếng Anh; dùng nút **English** ở đầu trang để chuyển.
+Tài liệu phát triển và vận hành cho cấu trúc Maven multi-module hiện tại của Nitrogen. Hệ thống gồm các service learner, authoring, delivery và notification. Mọi trang có bản tiếng Anh; dùng nút **English** ở đầu trang để chuyển.
 
 | Công việc | Điểm bắt đầu |
 |---|---|
@@ -29,10 +29,10 @@ Tài liệu phát triển và vận hành cho cấu trúc Maven multi-module hi�
 
 | Thành phần | Hiện trạng |
 |---|---|
-| Bố cục | Bốn ứng dụng Spring Boot dưới services/, ba thư viện dưới libs/, parent POM ở gốc |
-| Identity | Có đăng ký và xác minh email; có schema tài khoản/role/OAuth/token; chưa phát access token, chưa có endpoint login/refresh/reset password |
-| Practice | Tạo và liệt kê attempt của caller từ UUID subject; GET theo attemptId hiện chưa ràng buộc chủ sở hữu |
-| Authoring / Learning | Mới có schema; chưa có code nghiệp vụ |
+| Bố cục | Bốn ứng dụng Spring Boot (learner, authoring, delivery, notification) dưới services/, ba thư viện dưới libs/, parent POM ở gốc |
+| Module identity (learner) | Có đăng ký và xác minh email; có schema tài khoản/role/OAuth/token; chưa phát access token, chưa có endpoint login/refresh/reset password |
+| Module practice (delivery) | Tạo và liệt kê attempt của caller từ UUID subject; GET theo attemptId hiện chưa ràng buộc chủ sở hữu |
+| authoring; progress/flashcard trong learner; notification | Mới có schema; chưa có code nghiệp vụ |
 | Messaging | Outbox/publisher và idempotent consumer dùng chung mã thư viện, dữ liệu integration riêng trong từng database |
 | Security | JWT resource server bật khi có JwtDecoder; CSRF vẫn bật ngoài public POST; role, audience contract và chính sách thu hồi/quyền tài nguyên cần hoàn thiện |
 

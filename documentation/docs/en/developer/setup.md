@@ -8,7 +8,7 @@ ref: developer/setup
 
 # Local setup and IntelliJ
 
-Commands run from the `nitrogen-backend` root unless stated otherwise. The guide applies to the existing identity-service, authoring-service, practice-service and learning-service.
+Commands run from the `nitrogen-backend` root unless stated otherwise. The guide applies to the existing learner, authoring, delivery and notification services.
 
 ## Requirements
 
@@ -67,18 +67,18 @@ This is an excerpt of the example file, not a replacement for it. The sample cre
 ./scripts/local-up.sh
 ```
 
-The script creates `.env.local` if missing, starts PostgreSQL/RabbitMQ, builds and runs the four services, then checks the health endpoints and the Flyway history in each service's database. Run it again after changing code to rebuild the containers.
+The script creates `.env.local` if missing, starts PostgreSQL/RabbitMQ, builds and runs the services, then checks the health endpoints and the Flyway history in each service's database. Run it again after changing code to rebuild the containers.
 
-PostgreSQL creates the four databases through `scripts/postgres-init` **only when the volume is empty**. A volume created before the service split does not rerun the init script. If you need to keep the data, back it up and create/migrate each database. Use `./scripts/local-reset.sh --yes` only for local data you can throw away.
+PostgreSQL creates one database per service through `scripts/postgres-init` **only when the volume is empty**. A volume created before the service split does not rerun the init script. If you need to keep the data, back it up and create/migrate each database. Use `./scripts/local-reset.sh --yes` only for local data you can throw away.
 
 Default addresses:
 
 | Service | Port | Swagger UI | Database |
 |---|---|---|---|
-| `identity-service` | 8081 | http://localhost:8081/swagger-ui.html | `nitrogen_identity` |
-| `authoring-service` | 8082 | http://localhost:8082/swagger-ui.html | `nitrogen_authoring` |
-| `practice-service` | 8083 | http://localhost:8083/swagger-ui.html | `nitrogen_practice` |
-| `learning-service` | 8084 | http://localhost:8084/swagger-ui.html | `nitrogen_learning` |
+| `learner` | 8081 | http://localhost:8081/swagger-ui.html | `learner_db` |
+| `authoring` | 8082 | http://localhost:8082/swagger-ui.html | `authoring_db` |
+| `delivery` | 8083 | http://localhost:8083/swagger-ui.html | `delivery_db` |
+| `notification` | 8084 | http://localhost:8084/swagger-ui.html | `notification_db` |
 
 OpenAPI JSON and readiness use the same port: `/v3/api-docs`, `/actuator/health/readiness`. RabbitMQ Management is at http://localhost:15672 with the sample account `nitrogen` / `nitrogen`. PostgreSQL is at `localhost:5432`.
 
@@ -88,14 +88,14 @@ Use this when debugging or changing one service. The other services can keep run
 
 ```bash
 # If that service is running in a container (option A), stop its container first.
-docker compose --env-file .env.local -f compose.local.yml stop practice-service
+docker compose --env-file .env.local -f compose.local.yml stop delivery
 
 # Start the database and broker and wait for the health checks.
 docker compose --env-file .env.local -f compose.local.yml up -d --wait postgres rabbitmq
 
 # Check Java/Maven, then run one service on the host.
 ./mvnw -v
-./scripts/run-web-dev.sh practice-service
+./scripts/run-web-dev.sh delivery
 ```
 
 The script installs the libraries under `libs/` into `~/.m2`, then runs the service module alone with the profiles from `SPRING_PROFILES_ACTIVE`, default `web,local`. Stop it with `Ctrl+C`.
@@ -107,7 +107,7 @@ A backend on the host connects to `localhost`; a backend in Compose connects to 
 ```bash
 # Check containers and logs.
 docker compose --env-file .env.local -f compose.local.yml ps
-docker compose --env-file .env.local -f compose.local.yml logs --tail=100 identity-service
+docker compose --env-file .env.local -f compose.local.yml logs --tail=100 learner
 
 # Rerun the smoke test; works for both Docker and host backends.
 ./scripts/local-smoke.sh
@@ -133,7 +133,7 @@ A reset is not a normal setup step and is never used to fix a shared database.
 1. Open the `nitrogen-backend` folder or `pom.xml` as a Maven project.
 2. Set the **Project SDK** and the Maven Runner JRE to **JDK 21**; select the Maven Wrapper.
 3. Follow **Option B** above to start PostgreSQL and RabbitMQ, skipping the script that runs the backend if you run it from the IDE.
-4. Create a Run/Debug Configuration for the main class of the service, for example `vn.nitrogen.PracticeServiceApplication` (module `practice-service`).
+4. Create a Run/Debug Configuration for the main class of the service, for example `vn.nitrogen.DeliveryApplication` (module `delivery`).
 5. Set **Working directory** to the `nitrogen-backend` root so `.env.local` is loaded.
 6. Set **Active profiles** to `web,local`. If the configuration has no such field, use the program argument `--spring.profiles.active=web,local`.
 7. Run or Debug, then open Swagger UI.
@@ -152,7 +152,7 @@ Create a PostgreSQL data source with the values from `.env.local`:
 |---|---|
 | Host | `localhost` |
 | Port | `5432` |
-| Database | `nitrogen_identity`, `nitrogen_authoring`, `nitrogen_practice`, `nitrogen_learning` |
+| Database | `learner_db`, `authoring_db`, `delivery_db`, `notification_db` |
 | User | `nitrogen` |
 | Password | `nitrogen` |
 | JDBC URL | `jdbc:postgresql://localhost:5432/nitrogen_<service>` |
@@ -163,7 +163,7 @@ You can open `psql` inside the container with the sample credentials:
 
 ```bash
 docker compose --env-file .env.local -f compose.local.yml exec postgres \
-  psql -U nitrogen -d nitrogen_practice
+  psql -U nitrogen -d delivery_db
 ```
 
 ### How Flyway works
@@ -217,7 +217,7 @@ curl -fsS http://localhost:8081/v3/api-docs
 
 The health endpoints return JSON with `"status":"UP"` when the matching components are ready. Readiness checks the application state and the database; use the smoke test to also check RabbitMQ.
 
-Replace `8081` with the port of the service you are checking. Open [Swagger UI of identity-service](http://localhost:8081/swagger-ui.html) to browse endpoints, requests and responses. The contract is stored in [`contracts/openapi/nitrogen-api.yaml`](https://github.com/nitrogen-nit/nitrogen-backend/blob/main/contracts/openapi/nitrogen-api.yaml).
+Replace `8081` with the port of the service you are checking. Open [Swagger UI of learner](http://localhost:8081/swagger-ui.html) to browse endpoints, requests and responses. The contract is stored in [`contracts/openapi/nitrogen-api.yaml`](https://github.com/nitrogen-nit/nitrogen-backend/blob/main/contracts/openapi/nitrogen-api.yaml).
 
 **Current authentication limits:** the shared `SecurityConfig` opens the health/info/prometheus and Swagger/OpenAPI endpoints; every other request requires authentication. The JWT resource server is enabled only when the service is configured with `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI` (or `..._JWK_SET_URI`); Identity does not issue access tokens yet, and HTTP Basic and form login are disabled. So `/` or `/health` can return `401`; use `/actuator/health` to check the application. Being able to open Swagger does not mean "Try it out" can call the business APIs.
 
@@ -225,12 +225,12 @@ Classes in the `api` package are internal Java facades between modules; HTTP end
 
 ## Configuration and profiles
 
-Each service is one artifact that combines a **role profile** with an **environment profile**. Configuration shared by the four services lives in `libs/nitrogen-platform/src/main/resources/nitrogen-defaults.yml`:
+Each service is one artifact that combines a **role profile** with an **environment profile**. Configuration shared by the services lives in `libs/nitrogen-platform/src/main/resources/nitrogen-defaults.yml`:
 
 | Profile | Meaning |
 |---|---|
 | `web` | Runs the HTTP API and scheduler; pulls in `core` |
-| `worker` | Consumer role; pulls in `core`, still has servlet/Actuator on the web port + 1000 (identity `9081`, …) |
+| `worker` | Consumer role; pulls in `core`, still has servlet/Actuator on the web port + 1000 (learner `9081`, …) |
 | `local` | Local connection defaults, Flyway on, tracing off by default |
 | `dev` | Endpoints and credentials from environment variables, Flyway on |
 | `prod` | Secrets from the deployment environment, Flyway off, Hibernate `validate` |
@@ -240,7 +240,7 @@ Examples: `web,local`, `worker,dev`, `web,prod`. A Git branch named `dev` does n
 Run the worker role on the host, with `.env.local` and the infrastructure ready:
 
 ```bash
-SPRING_PROFILES_ACTIVE=worker,local ./scripts/run-web-dev.sh identity-service
+SPRING_PROFILES_ACTIVE=worker,local ./scripts/run-web-dev.sh learner
 ```
 
 What consumers process depends on the features already implemented; enabling a profile does not add features that are still `TODO`.

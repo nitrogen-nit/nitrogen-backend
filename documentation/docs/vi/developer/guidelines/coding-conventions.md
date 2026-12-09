@@ -8,7 +8,7 @@ ref: developer/guidelines/coding-conventions
 
 # Quy ước viết code
 
-Các quy ước này áp dụng bên trong từng service trong bốn service. API của module là facade Java trong cùng một JVM. Gọi giữa các service dùng HTTP hoặc event có version; các service không phụ thuộc nhau dưới dạng Maven module.
+Các quy ước này áp dụng bên trong từng service trong hệ thống. API của module là facade Java trong cùng một JVM. Gọi giữa các service dùng HTTP hoặc event có version; các service không phụ thuộc nhau dưới dạng Maven module.
 
 ## Ranh giới service
 

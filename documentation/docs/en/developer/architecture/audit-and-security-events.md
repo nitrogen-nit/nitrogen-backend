@@ -8,7 +8,7 @@ ref: developer/architecture/audit-and-security-events
 
 # Audit log and security events
 
-The administration module lives in identity-service. The Java facades below are usable only inside that service; this page does not promise a cross-service audit consumer for other services.
+The administration module lives in learner. The Java facades below are usable only inside that service; this page does not promise a cross-service audit consumer for other services.
 
 The `administration` module owns two recording flows shared by every module:
 

@@ -8,7 +8,7 @@ ref: developer/guidelines/coding-conventions
 
 # Coding conventions
 
-These conventions apply inside each of the four services. Module APIs are Java
+These conventions apply inside each service. Module APIs are Java
 facades within the same JVM. Calls between services use HTTP or versioned events;
 services do not depend on each other as Maven modules.
 

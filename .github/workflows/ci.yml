@@ -126,7 +126,7 @@ jobs:
         # module không có test nào khớp không làm hỏng cả reactor.
         run: >
           ./mvnw $MAVEN_ARGS test
-          -Dtest='CorrelationIdFilterTest,MessageEnvelopeTest,ObservabilityEndpointIntegrationTest,*ServiceApplicationTests'
+          -Dtest='CorrelationIdFilterTest,MessageEnvelopeTest,ObservabilityEndpointIntegrationTest,*ApplicationTests'
           -Dsurefire.failIfNoSpecifiedTests=false
 
       - name: Upload observability test reports

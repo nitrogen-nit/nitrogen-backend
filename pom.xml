@@ -13,7 +13,7 @@
 	<version>0.0.1-SNAPSHOT</version>
 	<packaging>pom</packaging>
 	<name>nitrogen-backend</name>
-	<description>Nitrogen backend: four Spring Boot services sharing common libraries (ADR 0004)</description>
+	<description>Nitrogen backend: Spring Boot services (learner, authoring, delivery, notification) sharing common libraries (ADR 0004)</description>
 
 	<!--
 	  Bố cục repo (ADR 0004):
@@ -23,10 +23,12 @@
 	                                observability, cấu hình mặc định nitrogen-defaults.yml
 	    libs/nitrogen-test-support  Testcontainers base, application-test.yml, luật ArchUnit/Flyway dùng chung
 
-	    services/identity-service   identity, administration
-	    services/authoring-service  curriculum, chemistry, content, assessment, examination, simulation
-	    services/practice-service   practice
-	    services/learning-service   progress, flashcard
+	    services/learner            identity, administration, progress, flashcard
+	    services/authoring          curriculum, chemistry, content, assessment, examination, simulation
+	    services/delivery           practice
+	    services/notification       email
+
+	  Tên service theo ADR 0004. Keycloak (NIT-175) chưa có.
 
 	  Mỗi service là một Spring Boot app với database, Flyway history, Dockerfile và
 	  image riêng. Service không phụ thuộc service khác ở mức Maven.
@@ -35,10 +37,10 @@
 		<module>libs/nitrogen-common</module>
 		<module>libs/nitrogen-platform</module>
 		<module>libs/nitrogen-test-support</module>
-		<module>services/identity-service</module>
-		<module>services/authoring-service</module>
-		<module>services/practice-service</module>
-		<module>services/learning-service</module>
+		<module>services/learner</module>
+		<module>services/authoring</module>
+		<module>services/delivery</module>
+		<module>services/notification</module>
 	</modules>
 
 	<properties>
@@ -261,7 +263,7 @@
 
 					  failIfNoTests=false: profile chạy theo nhóm (-Punit, -Parchitecture, ...)
 					  trên cả reactor, và không phải module nào cũng có test ở mọi nhóm
-					  (authoring/learning chưa có unit test, test-support không có
+					  (authoring và notification chưa có unit test, test-support không có
 					  integration test). Mỗi service vẫn luôn có test architecture.
 					-->
 					<groups>${test.groups}</groups>

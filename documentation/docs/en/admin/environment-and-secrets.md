@@ -8,7 +8,7 @@ ref: admin/environment-and-secrets
 
 # Environment And Secrets
 
-Nitrogen runs four independently packaged services. Each service combines two profile families:
+Nitrogen runs independently packaged services. Each service combines two profile families:
 
 | Profile family | Values | Purpose |
 |---|---|---|
@@ -23,7 +23,7 @@ SPRING_PROFILES_ACTIVE=worker,dev
 SPRING_PROFILES_ACTIVE=web,prod
 ```
 
-Configuration shared by the four services lives in
+Configuration shared by the services lives in
 `libs/nitrogen-platform/src/main/resources/nitrogen-defaults.yml`, one
 multi-document file with a document per profile (`web`, `worker`, `local`,
 `dev`, `prod`). Each service's `application.yml` imports it and declares only
@@ -53,7 +53,7 @@ pipeline must run migration as a separate step before rolling out the app.
 
 | Runtime mode | HTTP port | Scheduler / outbox publisher | RabbitMQ listeners | Rabbit health |
 |---|---|---|---|---|
-| `web` | `NITROGEN_WEB_PORT` (default per service: identity `8081`, authoring `8082`, practice `8083`, learning `8084`) | On | Off | `NITROGEN_RABBIT_HEALTH_ENABLED` (default `false`; `true` under `local`) |
+| `web` | `NITROGEN_WEB_PORT` (default per service: learner `8081`, authoring `8082`, delivery `8083`, notification `8084`) | On | Off | `NITROGEN_RABBIT_HEALTH_ENABLED` (default `false`; `true` under `local`) |
 | `worker` | `NITROGEN_WORKER_PORT` (default web port + 1000, e.g. `9081`; actuator only) | Off | On, manual ack | Always on |
 
 ## Required Variables
@@ -123,11 +123,11 @@ cp .env.local.example .env.local
 
 | Script | What it does |
 |---|---|
-| `local-up.sh` | Creates `.env.local` from the example if missing, starts PostgreSQL 16 and RabbitMQ Management, builds and starts identity-service, authoring-service, practice-service and learning-service, waits for health, then runs the smoke test |
+| `local-up.sh` | Creates `.env.local` from the example if missing, starts PostgreSQL 16 and RabbitMQ Management, builds and starts learner, authoring, delivery and notification, waits for health, then runs the smoke test |
 | `local-smoke.sh` | Checks PostgreSQL and RabbitMQ, backend liveness/readiness, `/actuator/info`, and that Flyway applied SQL migrations with no failures |
 | `local-down.sh` | Stops the Compose stack |
 | `local-reset.sh --yes` | Stops the stack and deletes the PostgreSQL and RabbitMQ volumes |
-| `run-web-dev.sh <service>` | Runs a selected service on the host: `./scripts/run-web-dev.sh practice-service`; installs required reactor libraries first (profiles from `SPRING_PROFILES_ACTIVE`, default `web,local`) |
+| `run-web-dev.sh <service>` | Runs a selected service on the host: `./scripts/run-web-dev.sh delivery`; installs required reactor libraries first (profiles from `SPRING_PROFILES_ACTIVE`, default `web,local`) |
 | `open-browser-when-ready.sh [path]` | Waits for readiness, then opens the browser (default `/swagger-ui.html`, port 8081; set NITROGEN_WEB_PORT for another service) |
 
 PostgreSQL, RabbitMQ and backend ports are bound to `127.0.0.1` only.
@@ -145,7 +145,7 @@ URL once the web server is up.
 
 ## Per-service isolation
 
-Local Compose uses one PostgreSQL container and the same bootstrap user for all four databases. This is not production credential isolation. Provision a distinct runtime user and migration user per service in shared environments. Never export one NITROGEN_DB_URL for all local service processes.
+Local Compose uses one PostgreSQL container and the same bootstrap user for all databases. This is not production credential isolation. Provision a distinct runtime user and migration user per service in shared environments. Never export one NITROGEN_DB_URL for all local service processes.
 
 For direct JVM/IDE launches, working directory controls optional .env.local import. Check that old NITROGEN_DB_URL or NITROGEN_WEB_PORT values do not override each service default.
 
