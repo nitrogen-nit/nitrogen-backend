@@ -67,6 +67,54 @@ class EnvironmentProfileConfigurationTest {
     }
 
     @Test
+    void localProfileSplitsRuntimeAndMigrationDatabaseRolesPerService() {
+        contextRunner
+                .withPropertyValues(
+                        "spring.profiles.active=web,local",
+                        "nitrogen.service.name=learner",
+                        "nitrogen.service.database=learner_db")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+
+                    Environment environment = context.getEnvironment();
+                    DataSourceProperties datasource = bind(environment, "spring.datasource", DataSourceProperties.class);
+
+                    // Role tạo bởi scripts/postgres-init: app chỉ DML, owner chạy DDL (NIT-156).
+                    assertThat(datasource.getUrl()).isEqualTo("jdbc:postgresql://localhost:5432/learner_db");
+                    assertThat(datasource.getUsername()).isEqualTo("learner_app");
+                    assertThat(environment.getProperty("spring.flyway.user")).isEqualTo("learner_owner");
+                    assertThat(environment.getProperty("spring.flyway.password")).isEqualTo("nitrogen");
+                });
+    }
+
+    @Test
+    void devProfileRunsFlywayWithMigrationRoleWhenProvided() {
+        contextRunner
+                .withPropertyValues(
+                        "spring.profiles.active=web,dev",
+                        "NITROGEN_ENVIRONMENT=dev",
+                        "NITROGEN_DB_URL=jdbc:postgresql://dev-db.example:5432/learner_db?sslmode=require",
+                        "NITROGEN_DB_USER=learner_app",
+                        "NITROGEN_DB_PASSWORD=example-app-password",
+                        "NITROGEN_DB_MIGRATION_USER=learner_owner",
+                        "NITROGEN_DB_MIGRATION_PASSWORD=example-owner-password",
+                        "NITROGEN_RABBIT_HOST=dev-rabbit.example",
+                        "NITROGEN_RABBIT_PORT=5671",
+                        "NITROGEN_RABBIT_USER=nitrogen_app",
+                        "NITROGEN_RABBIT_PASSWORD=example-rabbit-password")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+
+                    Environment environment = context.getEnvironment();
+                    DataSourceProperties datasource = bind(environment, "spring.datasource", DataSourceProperties.class);
+
+                    assertThat(datasource.getUsername()).isEqualTo("learner_app");
+                    assertThat(environment.getProperty("spring.flyway.user")).isEqualTo("learner_owner");
+                    assertThat(environment.getProperty("spring.flyway.password")).isEqualTo("example-owner-password");
+                });
+    }
+
+    @Test
     void devProfileBindsDatabaseAndRabbitFromEnvironmentContract() {
         contextRunner
                 .withPropertyValues(
@@ -101,6 +149,9 @@ class EnvironmentProfileConfigurationTest {
                     assertThat(rabbit.getUsername()).isEqualTo("nitrogen_app");
                     assertThat(rabbit.getPassword()).isEqualTo("example-rabbit-password");
                     assertThat(environment.getProperty("spring.flyway.enabled", Boolean.class)).isTrue();
+                    // Chưa tách role migration thì Flyway dùng chung credential datasource.
+                    assertThat(environment.getProperty("spring.flyway.user")).isEqualTo("nitrogen_app");
+                    assertThat(environment.getProperty("spring.flyway.password")).isEqualTo("example-db-password");
                 });
     }
 

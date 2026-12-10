@@ -1,15 +1,16 @@
 name: nitrogen-local
 
 # Local: một PostgreSQL container chứa database riêng cho từng service (learner_db,
-# authoring_db, delivery_db, notification_db — tạo bởi scripts/postgres-init), một
-# RabbitMQ dùng chung, và các service learner, authoring, delivery, notification (ADR 0004).
-# Mỗi service chỉ được cấu hình URL tới database của chính nó.
+# authoring_db, delivery_db, notification_db, keycloak_db — tạo bởi scripts/postgres-init),
+# một RabbitMQ dùng chung, và các service learner, authoring, delivery, notification (ADR 0004).
+# Mỗi service chỉ được cấu hình URL tới database của chính nó, chạy bằng role
+# <service>_app (chỉ DML); Flyway chạy bằng <service>_owner (NIT-156).
 
 x-service-environment: &service-environment
   SPRING_PROFILES_ACTIVE: web,local
   NITROGEN_ENVIRONMENT: local
-  NITROGEN_DB_USER: ${NITROGEN_DB_USER:-nitrogen}
-  NITROGEN_DB_PASSWORD: ${NITROGEN_DB_PASSWORD:-nitrogen}
+  NITROGEN_DB_PASSWORD: ${NITROGEN_SERVICE_DB_PASSWORD:-nitrogen}
+  NITROGEN_DB_MIGRATION_PASSWORD: ${NITROGEN_SERVICE_DB_PASSWORD:-nitrogen}
   NITROGEN_DB_POOL_SIZE: ${NITROGEN_DB_POOL_SIZE:-5}
   NITROGEN_RABBIT_HOST: rabbitmq
   NITROGEN_RABBIT_PORT: "5672"
@@ -27,9 +28,12 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${NITROGEN_DB_NAME:-nitrogen}
-      POSTGRES_USER: ${NITROGEN_DB_USER:-nitrogen}
-      POSTGRES_PASSWORD: ${NITROGEN_DB_PASSWORD:-nitrogen}
+      # Superuser chỉ dùng cho init script và quản trị; service không dùng nó.
+      POSTGRES_DB: ${NITROGEN_POSTGRES_DB:-nitrogen}
+      POSTGRES_USER: ${NITROGEN_POSTGRES_USER:-nitrogen}
+      POSTGRES_PASSWORD: ${NITROGEN_POSTGRES_PASSWORD:-nitrogen}
+      # Mật khẩu của các role <service>_owner/_app và keycloak_owner (init script).
+      NITROGEN_SERVICE_DB_PASSWORD: ${NITROGEN_SERVICE_DB_PASSWORD:-nitrogen}
     ports:
       - "127.0.0.1:5432:5432"
     healthcheck:
@@ -39,8 +43,8 @@ services:
       retries: 24
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      # Chỉ chạy khi volume còn rỗng. Volume tạo từ trước bản tách service thì
-      # chạy ./scripts/local-reset.sh --yes một lần để có đủ database của từng service.
+      # Chỉ chạy khi volume còn rỗng. Volume tạo từ trước NIT-156 (chưa có role
+      # owner/app) thì chạy ./scripts/local-reset.sh --yes một lần.
       - ./scripts/postgres-init:/docker-entrypoint-initdb.d:ro
     networks:
       - nitrogen-local
@@ -75,6 +79,8 @@ services:
     environment:
       <<: *service-environment
       NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/learner_db
+      NITROGEN_DB_USER: learner_app
+      NITROGEN_DB_MIGRATION_USER: learner_owner
       NITROGEN_WEB_PORT: "8081"
     ports:
       - "127.0.0.1:8081:8081"
@@ -103,6 +109,8 @@ services:
     environment:
       <<: *service-environment
       NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/authoring_db
+      NITROGEN_DB_USER: authoring_app
+      NITROGEN_DB_MIGRATION_USER: authoring_owner
       NITROGEN_WEB_PORT: "8082"
     ports:
       - "127.0.0.1:8082:8082"
@@ -131,6 +139,8 @@ services:
     environment:
       <<: *service-environment
       NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/delivery_db
+      NITROGEN_DB_USER: delivery_app
+      NITROGEN_DB_MIGRATION_USER: delivery_owner
       NITROGEN_WEB_PORT: "8083"
     ports:
       - "127.0.0.1:8083:8083"
@@ -159,6 +169,8 @@ services:
     environment:
       <<: *service-environment
       NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/notification_db
+      NITROGEN_DB_USER: notification_app
+      NITROGEN_DB_MIGRATION_USER: notification_owner
       NITROGEN_WEB_PORT: "8084"
     ports:
       - "127.0.0.1:8084:8084"

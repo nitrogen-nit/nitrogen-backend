@@ -64,9 +64,11 @@ Các biến này không có giá trị mặc định ngoài `local` và phải �
 |---|---|---|---|---|
 | `SPRING_PROFILES_ACTIVE` | Biến | `web,dev` | Biến GitHub Environment; env của service khi chạy | Bật Spring profile |
 | `NITROGEN_ENVIRONMENT` | Biến | `dev` | Biến GitHub Environment; AWS SSM `/nitrogen/dev/environment`; env runtime trên Hetzner | Banner, tag metric, log, resource OpenTelemetry |
-| `NITROGEN_DB_URL` | Biến | `jdbc:postgresql://db.example:5432/nitrogen?sslmode=require` | Biến GitHub Environment; AWS SSM `/nitrogen/dev/db/url`; env runtime trên Hetzner | Spring datasource |
-| `NITROGEN_DB_USER` | Biến | `nitrogen_app` | Biến GitHub Environment; AWS SSM `/nitrogen/dev/db/user`; env runtime trên Hetzner | Spring datasource |
+| `NITROGEN_DB_URL` | Biến | `jdbc:postgresql://db.example:5432/learner_db?sslmode=require` | Biến GitHub Environment; AWS SSM `/nitrogen/dev/db/url`; env runtime trên Hetzner | Spring datasource |
+| `NITROGEN_DB_USER` | Biến | `learner_app` | Biến GitHub Environment; AWS SSM `/nitrogen/dev/db/user`; env runtime trên Hetzner | Spring datasource (role app, chỉ DML) |
 | `NITROGEN_DB_PASSWORD` | Secret | — | AWS Secrets Manager hoặc SSM SecureString `/nitrogen/dev/db/password`; secret trên host Hetzner | Spring datasource |
+| `NITROGEN_DB_MIGRATION_USER` | Biến | `learner_owner` | Biến GitHub Environment; env của step migration | Flyway (role owner, DDL). Không đặt thì dùng `NITROGEN_DB_USER` |
+| `NITROGEN_DB_MIGRATION_PASSWORD` | Secret | — | Secret của step migration | Flyway. Không đặt thì dùng `NITROGEN_DB_PASSWORD` |
 | `NITROGEN_RABBIT_HOST` | Biến | `rabbitmq.internal` | Biến GitHub Environment; AWS SSM `/nitrogen/dev/rabbit/host`; env runtime trên Hetzner | Spring AMQP |
 | `NITROGEN_RABBIT_PORT` | Biến | `5672` | Biến GitHub Environment; AWS SSM `/nitrogen/dev/rabbit/port`; env runtime trên Hetzner | Spring AMQP |
 | `NITROGEN_RABBIT_USER` | Biến | `nitrogen_app` | Biến GitHub Environment; AWS SSM `/nitrogen/dev/rabbit/user`; env runtime trên Hetzner | Spring AMQP |
@@ -105,7 +107,9 @@ ngoài máy developer, vì giá trị mặc định là `http://localhost:4318/v
 
 | Tên | Ví dụ | Dùng bởi |
 |---|---|---|
-| `NITROGEN_DB_NAME` | `nitrogen` | Khởi tạo PostgreSQL trong Docker Compose |
+| `NITROGEN_POSTGRES_DB`, `NITROGEN_POSTGRES_USER`, `NITROGEN_POSTGRES_PASSWORD` | `nitrogen` | Superuser của container PostgreSQL trong Docker Compose (init script, quản trị) |
+| `NITROGEN_SERVICE_DB_PASSWORD` | `nitrogen` | Mật khẩu chung của role `<service>_owner`, `<service>_app`, `keycloak_owner` (init script, service local) |
+| `NITROGEN_<ROLE>_PASSWORD` | `NITROGEN_LEARNER_APP_PASSWORD` | Ghi đè mật khẩu một role trong init script |
 | `NITROGEN_WEB_SCHEME` | `http` | URL khởi động do `WebStartupReporter` ghi log; `open-browser-when-ready.sh` |
 | `NITROGEN_WEB_HOST` | `localhost` | Như trên |
 | `NITROGEN_RABBIT_MANAGEMENT_PORT` | `15672` | Cổng host của RabbitMQ Management UI |
@@ -144,7 +148,7 @@ web server đã chạy.
 
 ## Cô lập theo service
 
-Compose local dùng một container PostgreSQL và cùng một user khởi tạo cho mọi database. Đây không phải cô lập credential như production. Ở môi trường dùng chung, cấp user runtime và user migration riêng cho từng service. Không export một `NITROGEN_DB_URL` chung cho mọi tiến trình service local.
+Compose local dùng một container PostgreSQL nhưng mỗi service có database và hai role riêng do `scripts/postgres-init` tạo: `<service>_owner` sở hữu database và chạy Flyway, `<service>_app` chỉ có `SELECT/INSERT/UPDATE/DELETE` qua default privileges của owner. Role app không chạy được DDL; không role nào connect được database của service khác (`REVOKE ALL ON DATABASE ... FROM PUBLIC`). `DatabaseRoleTest` của từng service kiểm các quyền này trên PostgreSQL thật. Ở môi trường dùng chung, cấp theo cùng mô hình: `NITROGEN_DB_USER` là role app, `NITROGEN_DB_MIGRATION_USER` là role owner, mật khẩu riêng cho từng role. Không export một `NITROGEN_DB_URL` chung cho mọi tiến trình service local.
 
 Khi chạy trực tiếp bằng JVM hoặc IDE, working directory quyết định việc import `.env.local` tuỳ chọn. Kiểm tra các giá trị cũ của `NITROGEN_DB_URL` hoặc `NITROGEN_WEB_PORT` không ghi đè mặc định của từng service.
 

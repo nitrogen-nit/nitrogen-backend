@@ -49,16 +49,19 @@ Các giá trị mặc định dùng cho môi trường local:
 ```dotenv
 SPRING_PROFILES_ACTIVE=web,local
 NITROGEN_ENVIRONMENT=local
-NITROGEN_DB_NAME=nitrogen
-NITROGEN_DB_USER=nitrogen
-NITROGEN_DB_PASSWORD=nitrogen
+NITROGEN_POSTGRES_DB=nitrogen
+NITROGEN_POSTGRES_USER=nitrogen
+NITROGEN_POSTGRES_PASSWORD=nitrogen
+NITROGEN_SERVICE_DB_PASSWORD=nitrogen
 NITROGEN_RABBIT_HOST=localhost
 NITROGEN_RABBIT_PORT=5672
 NITROGEN_RABBIT_USER=nitrogen
 NITROGEN_RABBIT_PASSWORD=nitrogen
 ```
 
-`.env.local` không đặt `NITROGEN_DB_URL` hay `NITROGEN_WEB_PORT`: hai giá trị này khác nhau theo service và lấy mặc định từ `application.yml` của service (`nitrogen.service.database`, `nitrogen.service.web-port`).
+`NITROGEN_POSTGRES_*` là superuser của container PostgreSQL, chỉ dùng cho init script và quản trị. Service không dùng superuser: mỗi service chạy bằng role `<service>_app` (chỉ đọc/ghi dữ liệu) và Flyway chạy bằng `<service>_owner` (tạo/sửa schema). `NITROGEN_SERVICE_DB_PASSWORD` là mật khẩu chung của các role đó khi chạy local.
+
+`.env.local` không đặt `NITROGEN_DB_URL`, `NITROGEN_DB_USER`, `NITROGEN_DB_MIGRATION_USER` hay `NITROGEN_WEB_PORT`: các giá trị này khác nhau theo service và lấy mặc định từ `application.yml` của service (`nitrogen.service.name`, `nitrogen.service.database`, `nitrogen.service.web-port`). File `.env.local` tạo trước NIT-156 còn dòng `NITROGEN_DB_USER=nitrogen` thì xoá dòng đó, nếu không service chạy trên máy sẽ dùng superuser.
 
 Đây là một phần của file mẫu, không thay thế toàn bộ file. Credentials mẫu chỉ dành cho local. Nếu file cũ đang trỏ tới RDS, cập nhật URL và credentials về PostgreSQL Docker trước khi chạy backend trên máy.
 
@@ -70,7 +73,17 @@ NITROGEN_RABBIT_PASSWORD=nitrogen
 
 Script tạo `.env.local` nếu chưa có, khởi động PostgreSQL/RabbitMQ, build và chạy các service, rồi kiểm tra health endpoint và lịch sử Flyway trong database của từng service. Chạy lại lệnh này sau khi đổi code để rebuild container.
 
-PostgreSQL tạo database cho từng service qua `scripts/postgres-init` **chỉ khi volume còn rỗng**. Volume có từ trước bản tách service không tự chạy lại init script. Nếu cần giữ dữ liệu, sao lưu và tạo/migrate từng database. Chỉ dùng `./scripts/local-reset.sh --yes` cho dữ liệu local có thể bỏ.
+PostgreSQL chạy `scripts/postgres-init/01-create-service-databases.sh` **chỉ khi volume còn rỗng**. Script tạo:
+
+| Database | Role owner (Flyway, DDL) | Role app (runtime, chỉ DML) |
+|---|---|---|
+| `learner_db` | `learner_owner` | `learner_app` |
+| `authoring_db` | `authoring_owner` | `authoring_app` |
+| `delivery_db` | `delivery_owner` | `delivery_app` |
+| `notification_db` | `notification_owner` | `notification_app` |
+| `keycloak_db` | `keycloak_owner` | — |
+
+Role app không chạy được DDL và không role nào của service connect được database của service khác. Volume có từ trước NIT-156 không có các role này nên Flyway sẽ báo lỗi đăng nhập `<service>_owner`. Nếu cần giữ dữ liệu, sao lưu rồi tạo lại database theo script. Chỉ dùng `./scripts/local-reset.sh --yes` cho dữ liệu local có thể bỏ.
 
 Các địa chỉ mặc định:
 
@@ -154,9 +167,9 @@ Tạo data source PostgreSQL và nhập giá trị tương ứng trong `.env.loc
 | Host | `localhost` |
 | Port | `5432` |
 | Database | `learner_db`, `authoring_db`, `delivery_db`, `notification_db` |
-| User | `nitrogen` |
+| User | `nitrogen` (superuser, xem mọi database); `<service>_app` để xem đúng quyền của service |
 | Password | `nitrogen` |
-| JDBC URL | `jdbc:postgresql://localhost:5432/nitrogen_<service>` |
+| JDBC URL | `jdbc:postgresql://localhost:5432/<service>_db` |
 
 Chọn **Test Connection**, sau đó chọn các schema nghiệp vụ và `flyway_history` để hiển thị bảng. Không cần cài PostgreSQL trực tiếp trên máy.
 
@@ -250,7 +263,7 @@ Các biến thường cần điều chỉnh:
 
 | Nhóm | Biến |
 |---|---|
-| Database | `NITROGEN_DB_URL`, `NITROGEN_DB_USER`, `NITROGEN_DB_PASSWORD`, `NITROGEN_DB_POOL_SIZE` |
+| Database | `NITROGEN_DB_URL`, `NITROGEN_DB_USER`, `NITROGEN_DB_PASSWORD`, `NITROGEN_DB_MIGRATION_USER`, `NITROGEN_DB_MIGRATION_PASSWORD`, `NITROGEN_DB_POOL_SIZE` |
 | RabbitMQ | `NITROGEN_RABBIT_HOST`, `NITROGEN_RABBIT_PORT`, `NITROGEN_RABBIT_USER`, `NITROGEN_RABBIT_PASSWORD` |
 | HTTP local | `NITROGEN_WEB_PORT`, `NITROGEN_RABBIT_MANAGEMENT_PORT` |
 | Logs / version | `NITROGEN_LOG_LEVEL`, `NITROGEN_APPLICATION_VERSION`, `NITROGEN_ENVIRONMENT` |
