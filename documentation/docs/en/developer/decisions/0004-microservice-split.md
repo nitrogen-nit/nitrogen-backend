@@ -108,7 +108,8 @@ Modulith still verifies module boundaries inside each service.
 - One image per service: `ghcr.io/nitrogen-nit/nitrogen-backend/<service>`, built from
   one `Dockerfile` with `--build-arg SERVICE=<service>`.
 - Local Compose runs one container per service on ports 8081–8084 against one
-  PostgreSQL container holding one database per service (`scripts/postgres-init`). Existing local volumes do not automatically rerun database init scripts.
+  PostgreSQL container holding one database per service (`scripts/postgres-init`), each with its own
+  `<service>_owner` (Flyway) and `<service>_app` (runtime, no DDL) roles (NIT-156). Existing local volumes do not automatically rerun database init scripts.
   Preserve needed data and provision/migrate the databases explicitly; reset is
   only an option for disposable local data.
 - `V202608301000__practice_attempt_runtime.sql` was edited to drop the FK. This

@@ -103,7 +103,8 @@ vẫn kiểm ranh giới module bên trong từng service.
 - Mỗi service một image: `ghcr.io/nitrogen-nit/nitrogen-backend/<service>`, build từ một
   `Dockerfile` với `--build-arg SERVICE=<service>`.
 - Compose local chạy một container cho mỗi service trên cổng 8081–8084, dùng một
-  container PostgreSQL chứa database của từng service (`scripts/postgres-init`). Volume local
+  container PostgreSQL chứa database của từng service (`scripts/postgres-init`). Mỗi database
+  có role `<service>_owner` (Flyway) và `<service>_app` (runtime, không DDL) riêng (NIT-156). Volume local
   có sẵn không tự chạy lại script khởi tạo database. Hãy giữ dữ liệu cần thiết rồi
   tạo và migrate database một cách tường minh; reset chỉ là lựa chọn khi dữ liệu
   local không cần giữ.

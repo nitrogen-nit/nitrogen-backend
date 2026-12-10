@@ -48,16 +48,19 @@ Default values for the local environment:
 ```dotenv
 SPRING_PROFILES_ACTIVE=web,local
 NITROGEN_ENVIRONMENT=local
-NITROGEN_DB_NAME=nitrogen
-NITROGEN_DB_USER=nitrogen
-NITROGEN_DB_PASSWORD=nitrogen
+NITROGEN_POSTGRES_DB=nitrogen
+NITROGEN_POSTGRES_USER=nitrogen
+NITROGEN_POSTGRES_PASSWORD=nitrogen
+NITROGEN_SERVICE_DB_PASSWORD=nitrogen
 NITROGEN_RABBIT_HOST=localhost
 NITROGEN_RABBIT_PORT=5672
 NITROGEN_RABBIT_USER=nitrogen
 NITROGEN_RABBIT_PASSWORD=nitrogen
 ```
 
-`.env.local` does not set `NITROGEN_DB_URL` or `NITROGEN_WEB_PORT`: both differ per service and default to the service's `application.yml` (`nitrogen.service.database`, `nitrogen.service.web-port`).
+`NITROGEN_POSTGRES_*` is the PostgreSQL container superuser, used only by the init script and for administration. Services never use it: each service runs as `<service>_app` (read/write data only) and Flyway runs as `<service>_owner` (creates and changes schemas). `NITROGEN_SERVICE_DB_PASSWORD` is the shared local password for those roles.
+
+`.env.local` does not set `NITROGEN_DB_URL`, `NITROGEN_DB_USER`, `NITROGEN_DB_MIGRATION_USER` or `NITROGEN_WEB_PORT`: they differ per service and default to the service's `application.yml` (`nitrogen.service.name`, `nitrogen.service.database`, `nitrogen.service.web-port`). If a `.env.local` created before NIT-156 still has `NITROGEN_DB_USER=nitrogen`, remove that line, otherwise services run on the host would use the superuser.
 
 This is an excerpt of the example file, not a replacement for it. The sample credentials are for local use only. If an old file points to RDS, change the URL and credentials back to the Docker PostgreSQL before running the backend on the host.
 
@@ -69,7 +72,17 @@ This is an excerpt of the example file, not a replacement for it. The sample cre
 
 The script creates `.env.local` if missing, starts PostgreSQL/RabbitMQ, builds and runs the services, then checks the health endpoints and the Flyway history in each service's database. Run it again after changing code to rebuild the containers.
 
-PostgreSQL creates one database per service through `scripts/postgres-init` **only when the volume is empty**. A volume created before the service split does not rerun the init script. If you need to keep the data, back it up and create/migrate each database. Use `./scripts/local-reset.sh --yes` only for local data you can throw away.
+PostgreSQL runs `scripts/postgres-init/01-create-service-databases.sh` **only when the volume is empty**. It creates:
+
+| Database | Owner role (Flyway, DDL) | App role (runtime, DML only) |
+|---|---|---|
+| `learner_db` | `learner_owner` | `learner_app` |
+| `authoring_db` | `authoring_owner` | `authoring_app` |
+| `delivery_db` | `delivery_owner` | `delivery_app` |
+| `notification_db` | `notification_owner` | `notification_app` |
+| `keycloak_db` | `keycloak_owner` | — |
+
+The app role cannot run DDL, and no service role can connect to another service's database. A volume created before NIT-156 has none of these roles, so Flyway fails to log in as `<service>_owner`. If you need to keep the data, back it up and recreate the databases with the script. Use `./scripts/local-reset.sh --yes` only for local data you can throw away.
 
 Default addresses:
 
@@ -153,9 +166,9 @@ Create a PostgreSQL data source with the values from `.env.local`:
 | Host | `localhost` |
 | Port | `5432` |
 | Database | `learner_db`, `authoring_db`, `delivery_db`, `notification_db` |
-| User | `nitrogen` |
+| User | `nitrogen` (superuser, sees every database); `<service>_app` to see exactly what the service can do |
 | Password | `nitrogen` |
-| JDBC URL | `jdbc:postgresql://localhost:5432/nitrogen_<service>` |
+| JDBC URL | `jdbc:postgresql://localhost:5432/<service>_db` |
 
 Click **Test Connection**, then select the business schemas and `flyway_history` to show their tables. PostgreSQL does not need to be installed on the host.
 
@@ -249,7 +262,7 @@ Variables you commonly adjust:
 
 | Group | Variables |
 |---|---|
-| Database | `NITROGEN_DB_URL`, `NITROGEN_DB_USER`, `NITROGEN_DB_PASSWORD`, `NITROGEN_DB_POOL_SIZE` |
+| Database | `NITROGEN_DB_URL`, `NITROGEN_DB_USER`, `NITROGEN_DB_PASSWORD`, `NITROGEN_DB_MIGRATION_USER`, `NITROGEN_DB_MIGRATION_PASSWORD`, `NITROGEN_DB_POOL_SIZE` |
 | RabbitMQ | `NITROGEN_RABBIT_HOST`, `NITROGEN_RABBIT_PORT`, `NITROGEN_RABBIT_USER`, `NITROGEN_RABBIT_PASSWORD` |
 | Local HTTP | `NITROGEN_WEB_PORT`, `NITROGEN_RABBIT_MANAGEMENT_PORT` |
 | Logs / version | `NITROGEN_LOG_LEVEL`, `NITROGEN_APPLICATION_VERSION`, `NITROGEN_ENVIRONMENT` |

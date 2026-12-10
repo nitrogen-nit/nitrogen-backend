@@ -64,9 +64,11 @@ These have no default outside `local` and must be set for `dev` and `prod`.
 |---|---|---|---|---|
 | `SPRING_PROFILES_ACTIVE` | Variable | `web,dev` | GitHub Environment variable; runtime service env | Spring profile activation |
 | `NITROGEN_ENVIRONMENT` | Variable | `dev` | GitHub Environment variable; AWS SSM `/nitrogen/dev/environment`; Hetzner runtime env | Banner, metrics tag, logs, OpenTelemetry resource |
-| `NITROGEN_DB_URL` | Variable | `jdbc:postgresql://db.example:5432/nitrogen?sslmode=require` | GitHub Environment variable; AWS SSM `/nitrogen/dev/db/url`; Hetzner runtime env | Spring datasource |
-| `NITROGEN_DB_USER` | Variable | `nitrogen_app` | GitHub Environment variable; AWS SSM `/nitrogen/dev/db/user`; Hetzner runtime env | Spring datasource |
+| `NITROGEN_DB_URL` | Variable | `jdbc:postgresql://db.example:5432/learner_db?sslmode=require` | GitHub Environment variable; AWS SSM `/nitrogen/dev/db/url`; Hetzner runtime env | Spring datasource |
+| `NITROGEN_DB_USER` | Variable | `learner_app` | GitHub Environment variable; AWS SSM `/nitrogen/dev/db/user`; Hetzner runtime env | Spring datasource (app role, DML only) |
 | `NITROGEN_DB_PASSWORD` | Secret | — | AWS Secrets Manager or SSM SecureString `/nitrogen/dev/db/password`; Hetzner host secret | Spring datasource |
+| `NITROGEN_DB_MIGRATION_USER` | Variable | `learner_owner` | GitHub Environment variable; migration step env | Flyway (owner role, DDL). Falls back to `NITROGEN_DB_USER` |
+| `NITROGEN_DB_MIGRATION_PASSWORD` | Secret | — | Migration step secret | Flyway. Falls back to `NITROGEN_DB_PASSWORD` |
 | `NITROGEN_RABBIT_HOST` | Variable | `rabbitmq.internal` | GitHub Environment variable; AWS SSM `/nitrogen/dev/rabbit/host`; Hetzner runtime env | Spring AMQP |
 | `NITROGEN_RABBIT_PORT` | Variable | `5672` | GitHub Environment variable; AWS SSM `/nitrogen/dev/rabbit/port`; Hetzner runtime env | Spring AMQP |
 | `NITROGEN_RABBIT_USER` | Variable | `nitrogen_app` | GitHub Environment variable; AWS SSM `/nitrogen/dev/rabbit/user`; Hetzner runtime env | Spring AMQP |
@@ -105,7 +107,9 @@ Outbox settings are described in [Messaging]({{ '/en/developer/architecture/mess
 
 | Name | Example | Used by |
 |---|---|---|
-| `NITROGEN_DB_NAME` | `nitrogen` | Docker Compose PostgreSQL bootstrap |
+| `NITROGEN_POSTGRES_DB`, `NITROGEN_POSTGRES_USER`, `NITROGEN_POSTGRES_PASSWORD` | `nitrogen` | Docker Compose PostgreSQL superuser (init script, administration) |
+| `NITROGEN_SERVICE_DB_PASSWORD` | `nitrogen` | Shared password of the `<service>_owner`, `<service>_app` and `keycloak_owner` roles (init script, local services) |
+| `NITROGEN_<ROLE>_PASSWORD` | `NITROGEN_LEARNER_APP_PASSWORD` | Overrides one role's password in the init script |
 | `NITROGEN_WEB_SCHEME` | `http` | Startup URL logged by `WebStartupReporter`; `open-browser-when-ready.sh` |
 | `NITROGEN_WEB_HOST` | `localhost` | Same as above |
 | `NITROGEN_RABBIT_MANAGEMENT_PORT` | `15672` | RabbitMQ Management UI host port |
@@ -145,7 +149,7 @@ URL once the web server is up.
 
 ## Per-service isolation
 
-Local Compose uses one PostgreSQL container and the same bootstrap user for all databases. This is not production credential isolation. Provision a distinct runtime user and migration user per service in shared environments. Never export one NITROGEN_DB_URL for all local service processes.
+Local Compose uses one PostgreSQL container, but each service has its own database and two roles created by `scripts/postgres-init`: `<service>_owner` owns the database and runs Flyway, `<service>_app` only gets `SELECT/INSERT/UPDATE/DELETE` through the owner's default privileges. The app role cannot run DDL, and no role can connect to another service's database (`REVOKE ALL ON DATABASE ... FROM PUBLIC`). Each service's `DatabaseRoleTest` checks these grants on a real PostgreSQL. Shared environments follow the same model: `NITROGEN_DB_USER` is the app role, `NITROGEN_DB_MIGRATION_USER` the owner role, each with its own password. Never export one NITROGEN_DB_URL for all local service processes.
 
 For direct JVM/IDE launches, working directory controls optional .env.local import. Check that old NITROGEN_DB_URL or NITROGEN_WEB_PORT values do not override each service default.
 
