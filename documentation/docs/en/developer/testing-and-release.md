@@ -8,7 +8,7 @@ ref: developer/testing-and-release
 
 # Testing and release
 
-Commands run from the `nitrogen-backend` root. This guide describes the existing jobs and artifacts; it does not claim the tests were run as part of this documentation change.
+Commands run from the `nitrogen-backend` root.
 
 ## Tests and code quality
 

@@ -39,7 +39,7 @@ nitrogen-backend/
 │   └── README.md                  # Build và bảo trì website
 ├── scripts/                       # Local workflow và PostgreSQL init
 ├── compose.local.yml
-└── Dockerfile                     # --build-arg SERVICE=<name>-service
+└── Dockerfile                     # --build-arg SERVICE=<service>; CI dùng --target prebuilt
 ```
 
 Java 21, Spring Boot 4.1.1, Maven Wrapper, PostgreSQL, Flyway và RabbitMQ. Spring Modulith/ArchUnit kiểm ranh giới module bên trong từng service. Mỗi database có integration/outbox riêng từ thư viện platform; không có dependency Maven giữa service.

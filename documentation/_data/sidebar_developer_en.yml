@@ -10,7 +10,7 @@
       url: /en/developer/glossary.html
 - title: "Developer · Architecture"
   items:
-    - title: "Microservice architecture"
+    - title: "System design"
       url: /en/developer/architecture/overview.html
     - title: "Service / module ownership"
       url: /en/developer/architecture/module-ownership.html

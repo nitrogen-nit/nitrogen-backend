@@ -6,26 +6,59 @@ import vn.nitrogen.common.error.BusinessException;
 import vn.nitrogen.common.error.ErrorCode;
 
 /**
- * Lấy user id của người gọi từ {@link Authentication} đã xác thực.
+ * Lấy người gọi từ {@link Authentication} đã xác thực, cho code không nhận được
+ * {@code @AuthenticationPrincipal NitrogenPrincipal} trực tiếp.
  *
- * <p>Mọi service ngoài Identity tin vào access token thay vì gọi Identity để hỏi
- * "user này còn tồn tại không" (ADR 0004). Với JWT resource server,
- * {@link Authentication#getName()} là claim {@code sub}, và Identity phát token với
- * {@code sub} là {@code identity.users.id}.
+ * <p>Request của người dùng đi qua JWT resource server mang
+ * {@link NitrogenAuthenticationToken}: principal là {@link NitrogenPrincipal},
+ * {@code getName()} là {@code userId} do {@link AccountResolver} trả về sau khi đã kiểm trạng
+ * thái tài khoản. Request của service mang {@link NitrogenServicePrincipal}, không có user id:
+ * cả {@link #principal} và {@link #id} đều ném {@code UNAUTHENTICATED}.
  */
 public final class AuthenticatedUser {
 
     private AuthenticatedUser() {
     }
 
+    /**
+     * Principal đầy đủ (userId + role).
+     *
+     * @throws BusinessException {@code UNAUTHENTICATED} khi chưa xác thực, hoặc khi
+     *         {@link Authentication} không đến từ {@link NitrogenJwtAuthenticationConverter}
+     */
+    public static NitrogenPrincipal principal(Authentication authentication) {
+        requireAuthenticated(authentication);
+        if (authentication.getPrincipal() instanceof NitrogenPrincipal principal) {
+            return principal;
+        }
+        throw unauthenticated("Request is not authenticated with a Nitrogen access token.");
+    }
+
+    /**
+     * User id của người gọi.
+     *
+     * <p>Với {@link NitrogenAuthenticationToken} trả {@link NitrogenPrincipal#userId()}.
+     * {@link Authentication} khác (ví dụ test dựng token theo cách cũ) được chấp nhận khi
+     * {@code getName()} là một UUID, để code đang gọi hàm này không phải sửa.
+     *
+     * @throws BusinessException {@code UNAUTHENTICATED} khi chưa xác thực hoặc không đọc
+     *         được user id
+     */
     public static UUID id(Authentication authentication) {
-        if (authentication == null || !authentication.isAuthenticated()) {
-            throw unauthenticated("Authentication is required.");
+        requireAuthenticated(authentication);
+        if (authentication.getPrincipal() instanceof NitrogenPrincipal principal) {
+            return principal.userId();
         }
         try {
             return UUID.fromString(authentication.getName());
         } catch (IllegalArgumentException ex) {
             throw unauthenticated("Token subject is not a user id.");
+        }
+    }
+
+    private static void requireAuthenticated(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw unauthenticated("Authentication is required.");
         }
     }
 

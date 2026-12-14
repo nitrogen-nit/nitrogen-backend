@@ -8,9 +8,10 @@ ensure_docker
 ensure_curl
 load_env_file
 
-POSTGRES_USER="${NITROGEN_DB_USER:-nitrogen}"
-POSTGRES_DB="${NITROGEN_DB_NAME:-nitrogen}"
-POSTGRES_PASSWORD="${NITROGEN_DB_PASSWORD:-nitrogen}"
+# Superuser của container (kiểm Flyway history ở mọi database).
+POSTGRES_USER="${NITROGEN_POSTGRES_USER:-nitrogen}"
+POSTGRES_DB="${NITROGEN_POSTGRES_DB:-nitrogen}"
+POSTGRES_PASSWORD="${NITROGEN_POSTGRES_PASSWORD:-nitrogen}"
 
 postgres_ready() {
   compose exec -T postgres pg_isready -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" >/dev/null

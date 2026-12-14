@@ -43,7 +43,7 @@ Trong `developer/`, mỗi loại nội dung có chỗ riêng:
 | Loại | Nơi đặt | Ví dụ |
 |---|---|---|
 | Hướng dẫn làm một việc | Gốc `developer/` | Setup, quy trình phát triển |
-| Giải thích cấu trúc | `architecture/` | Kiến trúc microservice, messaging |
+| Giải thích cấu trúc | `architecture/` | Thiết kế hệ thống, messaging |
 | Tham chiếu một service hoặc module | `services/` | identity (learner), practice (delivery) |
 | Quy tắc phải tuân theo | `guidelines/` | Coding conventions, review checklist |
 | Quyết định và lý do | `decisions/` | ADR |
@@ -72,8 +72,9 @@ Anchor của heading sinh ra từ nội dung heading, và mục lục bên phả
 
 Người đọc phải phân biệt được cái đã chạy và cái mới là thiết kế. Đây là lỗi tài liệu tốn kém nhất: một luồng chưa có endpoint được mô tả như đã xong sẽ khiến người tích hợp mất công tìm.
 
-- Trang mô tả một service hoặc tính năng mở đầu bằng khối `> **Trạng thái:** ...` (bản tiếng Anh: `> **Status:** ...`) nói rõ phần nào đã có code.
-- Thuật ngữ hoặc tính năng chưa có code đánh dấu *(dự kiến)* (bản tiếng Anh: *(planned)*).
+- Trang trong `developer/` mô tả hành vi của code trên nhánh chính, viết như sự thật: không ghi mã task Jira, không kể tiến độ ("chưa làm", "sẽ thêm ở NIT-xxx"). Tiến độ thuộc về Jira; kế hoạch và thiết kế chưa có code thuộc về task hoặc ADR.
+- Tính năng chưa có code thì không mô tả như đã có; nếu cần nhắc tới, nói rõ hành vi hiện tại của code (ví dụ "không API nào chuyển attempt sang trạng thái khác").
+- Thuật ngữ miền chưa có code trong bảng thuật ngữ đánh dấu *(dự kiến)* (bản tiếng Anh: *(planned)*).
 - Giới hạn bảo mật đặt trong khối `> **Giới hạn bảo mật:** ...` ngay cạnh API liên quan, không dồn xuống cuối trang.
 - Khi trích số liệu (cổng, tên database, số bảng), lấy từ code và nói nguồn, ví dụ "theo `application.yml` của từng service".
 
@@ -85,7 +86,9 @@ Người đọc phải phân biệt được cái đã chạy và cái mới là
 
 ## Sơ đồ và hình ảnh
 
-Sơ đồ viết bằng Mermaid trong khối ` ```mermaid `; `assets/site.js` render theo theme. Sơ đồ dạng văn bản review được trong diff và sửa được cùng code, còn ảnh xuất từ công cụ vẽ thì không. Nhãn trong sơ đồ dịch theo ngôn ngữ của trang.
+Sơ đồ tuần tự viết bằng Mermaid trong khối ` ```mermaid `; `assets/site.js` render theo theme. Sơ đồ kiến trúc (thành phần, triển khai, dữ liệu) là file SVG sinh bằng `documentation/scripts/architecture-diagrams.py`: sửa script rồi chạy lại, không sửa tay file SVG. Cả hai dạng đều là văn bản, review được trong diff. Nhãn trong sơ đồ dịch theo ngôn ngữ của trang.
+
+Quy ước vẽ sơ đồ kiến trúc: khung chữ nhật góc vuông; đường nối chỉ gồm đoạn ngang và dọc, không cong, không đi vòng qua hộp khác, không tạo vòng lặp; nét đứt cho phụ thuộc lỏng (JWKS, tham chiếu UUID); stereotype UML trong `«»`; mỗi hình có chú thích in nghiêng ngay bên dưới.
 
 Ảnh phục vụ một trang đặt trong thư mục `assets/` gần trang đó; tài nguyên giao diện website ở `documentation/assets/`. Ảnh chụp màn hình phải lấy từ ứng dụng thật với dữ liệu hợp lý, không dùng ảnh dựng lại hay ảnh do AI tạo. Chỉ thêm ảnh khi nó giúp người đọc làm được việc.
 

@@ -25,15 +25,4 @@ Tài liệu phát triển và vận hành cho cấu trúc Maven multi-module hi�
 | Cấu hình và vận hành | [Environment và secrets]({{ '/admin/environment-and-secrets.html' | relative_url }}), [observability]({{ '/admin/observability.html' | relative_url }}) |
 | Xử lý sự cố | [Xử lý sự cố]({{ '/admin/troubleshooting.html' | relative_url }}) |
 
-## Trạng thái đã đối chiếu mã nguồn
-
-| Thành phần | Hiện trạng |
-|---|---|
-| Bố cục | Bốn ứng dụng Spring Boot (learner, authoring, delivery, notification) dưới services/, ba thư viện dưới libs/, parent POM ở gốc |
-| Module identity (learner) | Có đăng ký và xác minh email; có schema tài khoản/role/OAuth/token; chưa phát access token, chưa có endpoint login/refresh/reset password |
-| Module practice (delivery) | Tạo và liệt kê attempt của caller từ UUID subject; GET theo attemptId hiện chưa ràng buộc chủ sở hữu |
-| authoring; progress/flashcard trong learner; notification | Mới có schema; chưa có code nghiệp vụ |
-| Messaging | Outbox/publisher và idempotent consumer dùng chung mã thư viện, dữ liệu integration riêng trong từng database |
-| Security | JWT resource server bật khi có JwtDecoder; CSRF vẫn bật ngoài public POST; role, audience contract và chính sách thu hồi/quyền tài nguyên cần hoàn thiện |
-
 Danh sách và trạng thái ADR nằm ở [quyết định kiến trúc]({{ '/developer/decisions/index.html' | relative_url }}). Quyết định đang áp dụng là [ADR 0004]({{ '/developer/decisions/0004-microservice-split.html' | relative_url }}). ADR monolith đã được gỡ; các quy tắc module còn giá trị nằm trong [ownership]({{ '/developer/architecture/module-ownership.html' | relative_url }}), [coding conventions]({{ '/developer/guidelines/coding-conventions.html' | relative_url }}) và ADR 0002–0003.

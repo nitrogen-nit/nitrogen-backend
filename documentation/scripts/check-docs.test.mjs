@@ -96,3 +96,12 @@ test('ignores links inside code blocks', (t) => {
     fs.appendFileSync(path.join(root, 'documentation/docs/en/index.md'), "```markdown\n[Vi]({{ '/' | relative_url }})\n[Gone]({{ '/gone.html' | relative_url }})\n```\n");
     assert.deepEqual(checkDocs(root).problems, []);
 });
+
+test('accepts links to existing static files and reports missing ones', (t) => {
+    const { root, write } = fixture(t);
+    write('documentation/docs/vi/assets/diagram.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    fs.appendFileSync(path.join(root, 'documentation/index.md'), "![Sơ đồ]({{ '/docs/vi/assets/diagram.svg' | relative_url }})\n");
+    assert.deepEqual(checkDocs(root).problems, []);
+    fs.appendFileSync(path.join(root, 'documentation/index.md'), "![Thiếu]({{ '/docs/vi/assets/missing.svg' | relative_url }})\n");
+    assert.match(checkDocs(root).problems.join('\n'), /Missing linked file \/docs\/vi\/assets\/missing\.svg/);
+});

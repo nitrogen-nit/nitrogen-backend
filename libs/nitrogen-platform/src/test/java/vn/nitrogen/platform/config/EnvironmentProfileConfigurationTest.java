@@ -1,6 +1,7 @@
 package vn.nitrogen.platform.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -15,6 +16,7 @@ import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.core.env.Environment;
+import vn.nitrogen.platform.security.NitrogenJwtProperties;
 
 @Tag("unit")
 class EnvironmentProfileConfigurationTest {
@@ -67,6 +69,54 @@ class EnvironmentProfileConfigurationTest {
     }
 
     @Test
+    void localProfileSplitsRuntimeAndMigrationDatabaseRolesPerService() {
+        contextRunner
+                .withPropertyValues(
+                        "spring.profiles.active=web,local",
+                        "nitrogen.service.name=learner",
+                        "nitrogen.service.database=learner_db")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+
+                    Environment environment = context.getEnvironment();
+                    DataSourceProperties datasource = bind(environment, "spring.datasource", DataSourceProperties.class);
+
+                    // Role tạo bởi scripts/postgres-init: app chỉ DML, owner chạy DDL (NIT-156).
+                    assertThat(datasource.getUrl()).isEqualTo("jdbc:postgresql://localhost:5432/learner_db");
+                    assertThat(datasource.getUsername()).isEqualTo("learner_app");
+                    assertThat(environment.getProperty("spring.flyway.user")).isEqualTo("learner_owner");
+                    assertThat(environment.getProperty("spring.flyway.password")).isEqualTo("nitrogen");
+                });
+    }
+
+    @Test
+    void devProfileRunsFlywayWithMigrationRoleWhenProvided() {
+        contextRunner
+                .withPropertyValues(
+                        "spring.profiles.active=web,dev",
+                        "NITROGEN_ENVIRONMENT=dev",
+                        "NITROGEN_DB_URL=jdbc:postgresql://dev-db.example:5432/learner_db?sslmode=require",
+                        "NITROGEN_DB_USER=learner_app",
+                        "NITROGEN_DB_PASSWORD=example-app-password",
+                        "NITROGEN_DB_MIGRATION_USER=learner_owner",
+                        "NITROGEN_DB_MIGRATION_PASSWORD=example-owner-password",
+                        "NITROGEN_RABBIT_HOST=dev-rabbit.example",
+                        "NITROGEN_RABBIT_PORT=5671",
+                        "NITROGEN_RABBIT_USER=nitrogen_app",
+                        "NITROGEN_RABBIT_PASSWORD=example-rabbit-password")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+
+                    Environment environment = context.getEnvironment();
+                    DataSourceProperties datasource = bind(environment, "spring.datasource", DataSourceProperties.class);
+
+                    assertThat(datasource.getUsername()).isEqualTo("learner_app");
+                    assertThat(environment.getProperty("spring.flyway.user")).isEqualTo("learner_owner");
+                    assertThat(environment.getProperty("spring.flyway.password")).isEqualTo("example-owner-password");
+                });
+    }
+
+    @Test
     void devProfileBindsDatabaseAndRabbitFromEnvironmentContract() {
         contextRunner
                 .withPropertyValues(
@@ -101,6 +151,9 @@ class EnvironmentProfileConfigurationTest {
                     assertThat(rabbit.getUsername()).isEqualTo("nitrogen_app");
                     assertThat(rabbit.getPassword()).isEqualTo("example-rabbit-password");
                     assertThat(environment.getProperty("spring.flyway.enabled", Boolean.class)).isTrue();
+                    // Chưa tách role migration thì Flyway dùng chung credential datasource.
+                    assertThat(environment.getProperty("spring.flyway.user")).isEqualTo("nitrogen_app");
+                    assertThat(environment.getProperty("spring.flyway.password")).isEqualTo("example-db-password");
                 });
     }
 
@@ -125,6 +178,49 @@ class EnvironmentProfileConfigurationTest {
                     assertThat(environment.getProperty("spring.flyway.enabled", Boolean.class)).isFalse();
                     assertThat(environment.getProperty("spring.jpa.hibernate.ddl-auto")).isEqualTo("validate");
                 });
+    }
+
+    @Test
+    void devProfileBindsJwtResourceServerFromEnvironment() {
+        contextRunner
+                .withPropertyValues(
+                        "spring.profiles.active=web,dev",
+                        "NITROGEN_ENVIRONMENT=dev",
+                        "NITROGEN_JWT_ISSUER_URI=https://auth.example/realms/nitrogen",
+                        "NITROGEN_JWT_JWK_SET_URI=https://auth.example/realms/nitrogen/protocol/openid-connect/certs")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+
+                    NitrogenJwtProperties jwt = bind(context.getEnvironment(), "nitrogen.security.jwt", NitrogenJwtProperties.class);
+                    assertThat(jwt.issuerUri()).isEqualTo("https://auth.example/realms/nitrogen");
+                    assertThat(jwt.jwkSetUri()).endsWith("/protocol/openid-connect/certs");
+                    assertThat(jwt.audience()).isEqualTo("nitrogen-api");
+                    assertThat(jwt.tokenType()).isEqualTo("Bearer");
+                    assertThat(jwt.userIdClaim()).isEqualTo("sub");
+                });
+    }
+
+    @Test
+    void sharedProfilesRequireJwtIssuer() {
+        for (String profile : List.of("dev", "prod")) {
+            contextRunner
+                    .withPropertyValues("spring.profiles.active=web," + profile, "NITROGEN_ENVIRONMENT=" + profile)
+                    .run(context -> assertThatThrownBy(
+                                    () -> context.getEnvironment().getProperty("nitrogen.security.jwt.issuer-uri"))
+                            .as("%s phải bắt buộc NITROGEN_JWT_ISSUER_URI", profile)
+                            .isInstanceOf(IllegalArgumentException.class));
+        }
+    }
+
+    @Test
+    void localProfileHasNoJwtResourceServer() {
+        contextRunner
+                .withPropertyValues(
+                        "spring.profiles.active=web,local",
+                        "nitrogen.service.name=learner",
+                        "nitrogen.service.database=learner_db")
+                .run(context -> assertThat(context.getEnvironment()
+                        .containsProperty("nitrogen.security.jwt.issuer-uri")).isFalse());
     }
 
     @Test

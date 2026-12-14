@@ -234,12 +234,16 @@ spring:
       on-profile: local
   datasource:
     url: ${NITROGEN_DB_URL:jdbc:postgresql://localhost:5432/${nitrogen.service.database}}
-    username: ${NITROGEN_DB_USER:nitrogen}
-    password: ${NITROGEN_DB_PASSWORD:nitrogen}
+    # Role tạo bởi scripts/postgres-init (NIT-156): runtime dùng <service>_app
+    # (chỉ DML), Flyway dùng <service>_owner (DDL).
+    username: ${NITROGEN_DB_USER:${nitrogen.service.name}_app}
+    password: ${NITROGEN_DB_PASSWORD:${NITROGEN_SERVICE_DB_PASSWORD:nitrogen}}
     hikari:
       maximum-pool-size: ${NITROGEN_DB_POOL_SIZE:5}
   flyway:
     enabled: true
+    user: ${NITROGEN_DB_MIGRATION_USER:${nitrogen.service.name}_owner}
+    password: ${NITROGEN_DB_MIGRATION_PASSWORD:${NITROGEN_SERVICE_DB_PASSWORD:nitrogen}}
   rabbitmq:
     host: ${NITROGEN_RABBIT_HOST:localhost}
     port: ${NITROGEN_RABBIT_PORT:5672}
@@ -280,9 +284,26 @@ spring:
       on-profile: dev
   flyway:
     enabled: true
+    # Flyway chạy bằng role owner của database (DDL); datasource dùng role app
+    # (chỉ DML). Thiếu biến riêng thì dùng chung credential datasource.
+    user: ${NITROGEN_DB_MIGRATION_USER:${NITROGEN_DB_USER}}
+    password: ${NITROGEN_DB_MIGRATION_PASSWORD:${NITROGEN_DB_PASSWORD}}
   jpa:
     hibernate:
       ddl-auto: validate
+
+nitrogen:
+  security:
+    jwt:
+      issuer-uri: ${NITROGEN_JWT_ISSUER_URI}
+      jwk-set-uri: ${NITROGEN_JWT_JWK_SET_URI}
+      audience: ${NITROGEN_JWT_AUDIENCE:nitrogen-api}
+      token-type: ${NITROGEN_JWT_TOKEN_TYPE:Bearer}
+      user-id-claim: ${NITROGEN_JWT_USER_ID_CLAIM:sub}
+      # Client (azp) được gửi token người dùng / gọi với tư cách service; phân cách bằng dấu phẩy.
+      user-clients: ${NITROGEN_JWT_USER_CLIENTS:nitrogen-web}
+      service-clients: ${NITROGEN_JWT_SERVICE_CLIENTS:delivery-service}
+      allow-claim-account-resolver: true
 
 management:
   endpoint:
@@ -319,9 +340,24 @@ spring:
     # §16.2.4 — migration là step CI/CD riêng. Nhiều replica rollout cùng lúc
     # không được tranh nhau chạy migration.
     enabled: false
+    # Step migration (bật lại spring.flyway.enabled) chạy bằng role owner.
+    user: ${NITROGEN_DB_MIGRATION_USER:${NITROGEN_DB_USER}}
+    password: ${NITROGEN_DB_MIGRATION_PASSWORD:${NITROGEN_DB_PASSWORD}}
   jpa:
     hibernate:
       ddl-auto: validate
+
+nitrogen:
+  security:
+    jwt:
+      issuer-uri: ${NITROGEN_JWT_ISSUER_URI}
+      jwk-set-uri: ${NITROGEN_JWT_JWK_SET_URI}
+      audience: ${NITROGEN_JWT_AUDIENCE:nitrogen-api}
+      token-type: ${NITROGEN_JWT_TOKEN_TYPE:Bearer}
+      user-id-claim: ${NITROGEN_JWT_USER_ID_CLAIM:sub}
+      # Thiếu hai danh sách này thì mọi token bị 401. Không bật allow-claim-account-resolver ở prod.
+      user-clients: ${NITROGEN_JWT_USER_CLIENTS:nitrogen-web}
+      service-clients: ${NITROGEN_JWT_SERVICE_CLIENTS:delivery-service}
 
 management:
   opentelemetry:

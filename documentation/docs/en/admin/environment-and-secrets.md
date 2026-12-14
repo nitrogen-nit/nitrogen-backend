@@ -64,9 +64,18 @@ These have no default outside `local` and must be set for `dev` and `prod`.
 |---|---|---|---|---|
 | `SPRING_PROFILES_ACTIVE` | Variable | `web,dev` | GitHub Environment variable; runtime service env | Spring profile activation |
 | `NITROGEN_ENVIRONMENT` | Variable | `dev` | GitHub Environment variable; AWS SSM `/nitrogen/dev/environment`; Hetzner runtime env | Banner, metrics tag, logs, OpenTelemetry resource |
-| `NITROGEN_DB_URL` | Variable | `jdbc:postgresql://db.example:5432/nitrogen?sslmode=require` | GitHub Environment variable; AWS SSM `/nitrogen/dev/db/url`; Hetzner runtime env | Spring datasource |
-| `NITROGEN_DB_USER` | Variable | `nitrogen_app` | GitHub Environment variable; AWS SSM `/nitrogen/dev/db/user`; Hetzner runtime env | Spring datasource |
+| `NITROGEN_DB_URL` | Variable | `jdbc:postgresql://db.example:5432/learner_db?sslmode=require` | GitHub Environment variable; AWS SSM `/nitrogen/dev/db/url`; Hetzner runtime env | Spring datasource |
+| `NITROGEN_DB_USER` | Variable | `learner_app` | GitHub Environment variable; AWS SSM `/nitrogen/dev/db/user`; Hetzner runtime env | Spring datasource (app role, DML only) |
 | `NITROGEN_DB_PASSWORD` | Secret | — | AWS Secrets Manager or SSM SecureString `/nitrogen/dev/db/password`; Hetzner host secret | Spring datasource |
+| `NITROGEN_DB_MIGRATION_USER` | Variable | `learner_owner` | GitHub Environment variable; migration step env | Flyway (owner role, DDL). Falls back to `NITROGEN_DB_USER` |
+| `NITROGEN_DB_MIGRATION_PASSWORD` | Secret | — | Migration step secret | Flyway. Falls back to `NITROGEN_DB_PASSWORD` |
+| `NITROGEN_JWT_ISSUER_URI` | Variable | `https://auth.example/realms/nitrogen` | GitHub Environment variable; Hetzner runtime env | Accepted `iss` claim. Required in dev/prod |
+| `NITROGEN_JWT_JWK_SET_URI` | Variable | `https://auth.example/realms/nitrogen/protocol/openid-connect/certs` | GitHub Environment variable; Hetzner runtime env | Public keys for signature checks. Required in dev/prod |
+| `NITROGEN_JWT_AUDIENCE` | Variable | `nitrogen-api` | GitHub Environment variable | Value the `aud` claim must contain. Defaults to `nitrogen-api` |
+| `NITROGEN_JWT_TOKEN_TYPE` | Variable | `Bearer` | — | Accepted `typ` claim; empty skips the check. Defaults to `Bearer` |
+| `NITROGEN_JWT_USER_ID_CLAIM` | Variable | `sub` | — | Claim holding the user id (UUID). Used only by `ClaimAccountResolver` (dev/test, when `allow-claim-account-resolver=true`) |
+| `NITROGEN_JWT_USER_CLIENTS` | Variable | `nitrogen-web` | GitHub Environment variable | Clients (`azp`) allowed to send user tokens, comma-separated. Defaults to `nitrogen-web` |
+| `NITROGEN_JWT_SERVICE_CLIENTS` | Variable | `delivery-service` | GitHub Environment variable | Clients (`azp`) allowed to call as a service, comma-separated. Defaults to `delivery-service` |
 | `NITROGEN_RABBIT_HOST` | Variable | `rabbitmq.internal` | GitHub Environment variable; AWS SSM `/nitrogen/dev/rabbit/host`; Hetzner runtime env | Spring AMQP |
 | `NITROGEN_RABBIT_PORT` | Variable | `5672` | GitHub Environment variable; AWS SSM `/nitrogen/dev/rabbit/port`; Hetzner runtime env | Spring AMQP |
 | `NITROGEN_RABBIT_USER` | Variable | `nitrogen_app` | GitHub Environment variable; AWS SSM `/nitrogen/dev/rabbit/user`; Hetzner runtime env | Spring AMQP |
@@ -86,7 +95,7 @@ enabled outside a laptop: its default is `http://localhost:4318/v1/traces`.
 | `NITROGEN_TRACING_ENABLED` | `false` | `false` | `true` | `true` | Micrometer/OpenTelemetry tracing |
 | `NITROGEN_TRACING_SAMPLING_PROBABILITY` | `0.0` | `0.0` | `1.0` | `0.1` | Trace sampling |
 | `NITROGEN_OTLP_ENDPOINT` | `http://localhost:4318/v1/traces` | same | collector URL | collector URL | OTLP trace export |
-| `NITROGEN_WEB_PORT` | per service, `8081`–`8084` | per service, `8081`–`8084` | — | — | JVM web server port; Compose currently fixes mappings to 8081–8084 |
+| `NITROGEN_WEB_PORT` | per service, `8081`–`8084` | per service, `8081`–`8084` | — | — | JVM web server port; Compose fixes the mappings to 8081–8084 |
 | `NITROGEN_WORKER_PORT` | per service, `9081`–`9084` | — | — | — | `worker` server port |
 | `NITROGEN_RABBIT_PREFETCH` | `10` | | | | Worker listener prefetch |
 | `NITROGEN_RABBIT_CONCURRENCY` | `2` | | | | Worker listener consumers |
@@ -105,10 +114,16 @@ Outbox settings are described in [Messaging]({{ '/en/developer/architecture/mess
 
 | Name | Example | Used by |
 |---|---|---|
-| `NITROGEN_DB_NAME` | `nitrogen` | Docker Compose PostgreSQL bootstrap |
+| `NITROGEN_POSTGRES_DB`, `NITROGEN_POSTGRES_USER`, `NITROGEN_POSTGRES_PASSWORD` | `nitrogen` | Docker Compose PostgreSQL superuser (init script, administration) |
+| `NITROGEN_SERVICE_DB_PASSWORD` | `nitrogen` | Shared password of the `<service>_owner`, `<service>_app` and `keycloak_owner` roles (init script, local services) |
+| `NITROGEN_<ROLE>_PASSWORD` | `NITROGEN_LEARNER_APP_PASSWORD` | Overrides one role's password in the init script |
 | `NITROGEN_WEB_SCHEME` | `http` | Startup URL logged by `WebStartupReporter`; `open-browser-when-ready.sh` |
 | `NITROGEN_WEB_HOST` | `localhost` | Same as above |
 | `NITROGEN_RABBIT_MANAGEMENT_PORT` | `15672` | RabbitMQ Management UI host port |
+| `NITROGEN_KEYCLOAK_VERSION` | `26.5.6` | Keycloak image tag in `compose.local.yml` |
+| `NITROGEN_KEYCLOAK_OWNER_PASSWORD` | `NITROGEN_SERVICE_DB_PASSWORD`, then `nitrogen` | Password of the `keycloak_owner` role Keycloak uses to reach `keycloak_db` |
+| `NITROGEN_KEYCLOAK_ADMIN_USERNAME` | empty | Local Keycloak bootstrap admin user (`KC_BOOTSTRAP_ADMIN_USERNAME`) |
+| `NITROGEN_KEYCLOAK_ADMIN_PASSWORD` | empty | Local Keycloak bootstrap admin password |
 | `NITROGEN_HIBERNATE_SQL_LOG_LEVEL` | `WARN` | `org.hibernate.SQL` level under `local` |
 | `NITROGEN_DOCKER_OTLP_ENDPOINT` | `http://host.docker.internal:4318/v1/traces` | OTLP endpoint for the Compose backend container |
 
@@ -145,7 +160,7 @@ URL once the web server is up.
 
 ## Per-service isolation
 
-Local Compose uses one PostgreSQL container and the same bootstrap user for all databases. This is not production credential isolation. Provision a distinct runtime user and migration user per service in shared environments. Never export one NITROGEN_DB_URL for all local service processes.
+Local Compose uses one PostgreSQL container, but each service has its own database and two roles created by `scripts/postgres-init`: `<service>_owner` owns the database and runs Flyway, `<service>_app` only gets `SELECT/INSERT/UPDATE/DELETE` through the owner's default privileges. The app role cannot run DDL, and no role can connect to another service's database (`REVOKE ALL ON DATABASE ... FROM PUBLIC`). Each service's `DatabaseRoleTest` checks these grants on a real PostgreSQL. Shared environments follow the same model: `NITROGEN_DB_USER` is the app role, `NITROGEN_DB_MIGRATION_USER` the owner role, each with its own password. Never export one NITROGEN_DB_URL for all local service processes.
 
 For direct JVM/IDE launches, working directory controls optional .env.local import. Check that old NITROGEN_DB_URL or NITROGEN_WEB_PORT values do not override each service default.
 

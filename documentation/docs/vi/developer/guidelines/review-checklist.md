@@ -79,6 +79,8 @@ Dùng checklist này cho pull request thêm hành vi backend, persistence, REST 
 
 - [ ] Endpoint đọc theo id và endpoint ghi kiểm tra chủ sở hữu hoặc quyền cần thiết.
 - [ ] Issuer, audience, dạng subject và ánh xạ role/scope của JWT có test.
+- [ ] Mỗi endpoint gắn đúng một annotation quyền; quyền trên bản ghi kiểm bằng `AccessPolicy`.
+- [ ] Code lấy người gọi qua `@AuthenticationPrincipal NitrogenPrincipal` hoặc `AuthenticatedUser`, không lấy user id từ body hay path.
 - [ ] Credential dạng cookie/bearer và hành vi CSRF khớp với filter chain thực tế.
 - [ ] Endpoint yêu cầu đúng xác thực và phân quyền.
 - [ ] Response lỗi không lộ stack trace, SQL hay chi tiết hạ tầng.

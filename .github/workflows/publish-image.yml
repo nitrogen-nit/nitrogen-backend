@@ -55,7 +55,21 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
+
+      # Mỗi job có cache riêng: cache chung của setup-java chỉ được lưu bởi job xong
+      # đầu tiên nên thiếu plugin của các job khác, làm các job song song cùng tải từ
+      # Maven Central và bị giới hạn 429.
+      - name: Cache Maven repository and wrapper
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ github.job }}-${{ matrix.service }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: |
+            maven-${{ github.job }}-${{ matrix.service }}-
+            maven-
+            setup-java-Linux-x64-maven-
 
       - name: Build executable JAR and dependency SBOM
         run: ./mvnw $MAVEN_ARGS -pl "services/$SERVICE" -am package -DskipTests
@@ -70,6 +84,9 @@ jobs:
           test -n "$jar_source"
           jar_name="${SERVICE}-${git_sha}.jar"
           cp "$jar_source" "$service_target/$jar_name"
+          # Dockerfile --target prebuilt chép đúng JAR này vào image.
+          mkdir -p "dist/${SERVICE}"
+          cp "$jar_source" "dist/${SERVICE}/app.jar"
 
           version="sha-$git_sha"
           tags="${IMAGE_NAME}:sha-${git_sha}"
@@ -95,6 +112,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
+          target: prebuilt
           load: true
           build-args: |
             SERVICE=${{ matrix.service }}

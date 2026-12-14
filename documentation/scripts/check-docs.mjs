@@ -87,9 +87,15 @@ export function checkDocs(repository) {
         // Liên kết trong khối code là ví dụ minh hoạ, không phải điều hướng thật.
         const text = raw.replace(/^```[\s\S]*?^```/gm, '');
         for (const match of text.matchAll(/\]\(\{\{ '([^']+)' \| relative_url \}\}(?:#[^)]*)?\)/g)) {
+            links++;
+            // Ảnh và file tĩnh khác: Jekyll giữ nguyên đường dẫn nguồn, nên kiểm file có tồn tại.
+            const isAsset = !match[1].endsWith('/') && !match[1].endsWith('.html');
+            if (isAsset) {
+                if (!fs.existsSync(path.join(documentation, match[1]))) problems.push(`Missing linked file ${match[1]} in ${file}`);
+                continue;
+            }
             if (!routes.has(match[1])) problems.push(`Missing linked page ${match[1]} in ${file}`);
             else if (lang && languageOf.get(match[1]) !== lang) problems.push(`Cross-language link ${match[1]} in ${file}`);
-            links++;
         }
         for (const match of text.matchAll(/\]\((?!https?:|mailto:|#|\{\{)([^)]+)\)/g)) {
             if (!fs.existsSync(path.resolve(path.dirname(file), match[1].split('#')[0]))) problems.push(`Missing relative link ${match[1]} in ${file}`);
