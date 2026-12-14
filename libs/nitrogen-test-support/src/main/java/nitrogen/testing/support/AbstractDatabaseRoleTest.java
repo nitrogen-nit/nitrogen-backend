@@ -27,7 +27,7 @@ import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
 /**
- * Quyền database của một service (NIT-156): database và role tạo bởi
+ * Quyền database của một service: database và role tạo bởi
  * {@code scripts/postgres-init/01-create-service-databases.sh}.
  *
  * <ul>
@@ -53,21 +53,28 @@ public abstract class AbstractDatabaseRoleTest {
     /** SQLState {@code insufficient_privilege} của PostgreSQL. */
     private static final String INSUFFICIENT_PRIVILEGE = "42501";
 
-    private PostgreSQLContainer<?> postgres;
+    /** Script init phải chạy được trong container: chế độ rwxr-xr-x. */
+    private static final int INIT_SCRIPT_MODE = 0_755;
+
+    /**
+     * Khởi tạo ngay tại field (không trong method) để vòng đời rõ ràng: start trong
+     * {@link #startDatabaseAndMigrateAsOwner()}, stop trong {@link #stopDatabase()}.
+     */
+    private final PostgreSQLContainer<?> postgres =
+            new PostgreSQLContainer<>(DockerImageName.parse("postgres:18-alpine"))
+                    .withDatabaseName("nitrogen")
+                    .withUsername("nitrogen")
+                    .withPassword("nitrogen")
+                    .withEnv("NITROGEN_SERVICE_DB_PASSWORD", ROLE_PASSWORD)
+                    .withCopyFileToContainer(
+                            MountableFile.forHostPath(initScript(), INIT_SCRIPT_MODE),
+                            "/docker-entrypoint-initdb.d/01-create-service-databases.sh");
 
     /** Tên service trong {@link NitrogenModules#SERVICE_MODULES}, ví dụ {@code "delivery"}. */
     protected abstract String serviceName();
 
     @BeforeAll
     void startDatabaseAndMigrateAsOwner() throws Exception {
-        postgres = new PostgreSQLContainer<>(DockerImageName.parse("postgres:18-alpine"))
-                .withDatabaseName("nitrogen")
-                .withUsername("nitrogen")
-                .withPassword("nitrogen")
-                .withEnv("NITROGEN_SERVICE_DB_PASSWORD", ROLE_PASSWORD)
-                .withCopyFileToContainer(
-                        MountableFile.forHostPath(initScript(), 0755),
-                        "/docker-entrypoint-initdb.d/01-create-service-databases.sh");
         postgres.start();
 
         MigrateResult result = Flyway.configure()
@@ -94,9 +101,7 @@ public abstract class AbstractDatabaseRoleTest {
 
     @AfterAll
     void stopDatabase() {
-        if (postgres != null) {
-            postgres.stop();
-        }
+        postgres.stop();
     }
 
     @Test
