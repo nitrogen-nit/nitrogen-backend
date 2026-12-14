@@ -33,13 +33,21 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
 
-      - name: Cache Maven wrapper distribution
+      # Mỗi job có cache riêng: cache chung của setup-java chỉ được lưu bởi job xong
+      # đầu tiên nên thiếu plugin của các job khác, làm các job song song cùng tải từ
+      # Maven Central và bị giới hạn 429.
+      - name: Cache Maven repository and wrapper
         uses: actions/cache@v4
         with:
-          path: ~/.m2/wrapper
-          key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: |
+            maven-${{ github.job }}-
+            maven-
+            setup-java-Linux-x64-maven-
 
       - name: Check formatting and static analysis
         run: ./mvnw $MAVEN_ARGS -DskipTests compile spotless:check spotbugs:check
@@ -54,13 +62,18 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
 
-      - name: Cache Maven wrapper distribution
+      - name: Cache Maven repository and wrapper
         uses: actions/cache@v4
         with:
-          path: ~/.m2/wrapper
-          key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: |
+            maven-${{ github.job }}-
+            maven-
+            setup-java-Linux-x64-maven-
 
       - name: Run unit tests
         run: ./mvnw $MAVEN_ARGS test -Punit
@@ -83,13 +96,18 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
 
-      - name: Cache Maven wrapper distribution
+      - name: Cache Maven repository and wrapper
         uses: actions/cache@v4
         with:
-          path: ~/.m2/wrapper
-          key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: |
+            maven-${{ github.job }}-
+            maven-
+            setup-java-Linux-x64-maven-
 
       - name: Run architecture tests
         run: ./mvnw $MAVEN_ARGS test -Parchitecture
@@ -114,13 +132,18 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
 
-      - name: Cache Maven wrapper distribution
+      - name: Cache Maven repository and wrapper
         uses: actions/cache@v4
         with:
-          path: ~/.m2/wrapper
-          key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: |
+            maven-${{ github.job }}-
+            maven-
+            setup-java-Linux-x64-maven-
 
       - name: Run integration tests
         run: ./mvnw $MAVEN_ARGS test -Pintegration
@@ -143,13 +166,18 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
 
-      - name: Cache Maven wrapper distribution
+      - name: Cache Maven repository and wrapper
         uses: actions/cache@v4
         with:
-          path: ~/.m2/wrapper
-          key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: |
+            maven-${{ github.job }}-
+            maven-
+            setup-java-Linux-x64-maven-
 
       - name: Run observability contract tests
         # Mỗi module chỉ có một phần trong danh sách; failIfNoSpecifiedTests=false để
@@ -177,13 +205,18 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
 
-      - name: Cache Maven wrapper distribution
+      - name: Cache Maven repository and wrapper
         uses: actions/cache@v4
         with:
-          path: ~/.m2/wrapper
-          key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: |
+            maven-${{ github.job }}-
+            maven-
+            setup-java-Linux-x64-maven-
 
       - name: Run Flyway migration tests on clean PostgreSQL
         run: ./mvnw $MAVEN_ARGS test -Pmigration
@@ -213,13 +246,18 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
 
-      - name: Cache Maven wrapper distribution
+      - name: Cache Maven repository and wrapper
         uses: actions/cache@v4
         with:
-          path: ~/.m2/wrapper
-          key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: |
+            maven-${{ github.job }}-
+            maven-
+            setup-java-Linux-x64-maven-
 
       - name: Build executable JARs and SBOMs
         run: ./mvnw $MAVEN_ARGS package -DskipTests
@@ -273,13 +311,18 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
 
-      - name: Cache Maven wrapper distribution
+      - name: Cache Maven repository and wrapper
         uses: actions/cache@v4
         with:
-          path: ~/.m2/wrapper
-          key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: |
+            maven-${{ github.job }}-
+            maven-
+            setup-java-Linux-x64-maven-
 
       - name: Run all tests and check coverage thresholds
         run: ./mvnw $MAVEN_ARGS verify
@@ -320,13 +363,18 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
 
-      - name: Cache Maven wrapper distribution
+      - name: Cache Maven repository and wrapper
         uses: actions/cache@v4
         with:
-          path: ~/.m2/wrapper
-          key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: |
+            maven-${{ github.job }}-
+            maven-
+            setup-java-Linux-x64-maven-
 
       - name: Verify SonarQube configuration
         run: |
