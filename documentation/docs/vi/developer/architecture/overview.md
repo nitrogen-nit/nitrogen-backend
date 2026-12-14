@@ -1,54 +1,96 @@
 ---
 permalink: /developer/architecture/overview.html
 layout: default
-title: "Kiến trúc microservice"
-last_reviewed: 2026-12-09
+title: "Thiết kế hệ thống"
+last_reviewed: 2026-12-15
 lang: vi
 ref: developer/architecture/overview
 ---
 
-# Kiến trúc microservice
+# Thiết kế hệ thống
 
-## Cấu trúc hiện tại
+Nitrogen gồm bốn service Spring Boot trong một Maven multi-module repository, mỗi service có database riêng, giao tiếp với nhau qua HTTP và event trên RabbitMQ. Keycloak đảm nhận đăng nhập.
 
-| Service / Maven module | Database local | HTTP web / worker | Nghiệp vụ |
-|---|---|---|---|
-| services/learner | learner_db | 8081 / 9081 | identity, administration, progress, flashcard |
-| services/authoring | authoring_db | 8082 / 9082 | curriculum, chemistry, content, assessment, examination, simulation |
-| services/delivery | delivery_db | 8083 / 9083 | practice |
-| services/notification | notification_db | 8084 / 9084 | email |
+## Yêu cầu kiến trúc
 
-Các cổng và tên database đến từ application.yml của từng service. Compose hiện khởi động vai trò web; worker là vai trò riêng, không tự chạy khi web hoạt động.
+- **Dữ liệu tách theo service:** service chỉ đọc và ghi database của mình; dữ liệu của service khác đi qua API hoặc event.
+- **Triển khai độc lập:** mỗi service một image, build và chạy riêng.
+- **Bảo mật không phụ thuộc mạng nội bộ:** mọi service tự kiểm access token và phân quyền, kể cả khi request đã qua gateway.
+- **Không mất event:** event được ghi cùng transaction nghiệp vụ và giao ít nhất một lần; consumer chịu được message trùng.
+- **Vận hành gọn cho nhóm nhỏ:** chạy được trên một máy bằng Docker Compose, dùng chung code kỹ thuật qua thư viện.
 
-```mermaid
-flowchart LR
-  Client[Web / mobile / Swagger] --> ID[learner :8081]
-  Client --> AU[authoring :8082]
-  Client --> PR[delivery :8083]
-  ID --> IDDB[(learner_db)]
-  AU --> AUDB[(authoring_db)]
-  PR --> PRDB[(delivery_db)]
-  NT[notification :8084] --> NTDB[(notification_db)]
-  ID --- MQ[(RabbitMQ)]
-  AU --- MQ
-  PR --- MQ
-  NT --- MQ
-```
+## Thiết kế tổng thể
 
-Đây là cấu trúc ứng dụng và hạ tầng được khai báo; broker kết nối không có nghĩa mọi event nghiệp vụ đã có producer/consumer. notification chỉ nhận event từ RabbitMQ, không nhận request từ client. Theo kế hoạch v3 còn thiếu Keycloak (NIT-175) và Nginx làm cửa vào (NIT-163); repo chưa khai báo các thành phần này.
+![Sơ đồ thành phần: client, Keycloak, bốn service, PostgreSQL và RabbitMQ]({{ '/docs/vi/developer/architecture/assets/system-components.svg' | relative_url }})
 
-## Thư viện dùng chung
+*Sơ đồ thành phần (UML component diagram)*
 
-- nitrogen-common: base entity, UUIDv7, error model và web exception handler.
-- nitrogen-platform: security, messaging, observability, scheduling, module integration và nitrogen-defaults.yml.
-- nitrogen-test-support: Testcontainers, test profile, ArchUnit/Flyway rules trong package nitrogen.testing.
+| Thành phần | Trách nhiệm | Giao tiếp |
+|---|---|---|
+| `learner` (:8081) | Tài khoản, audit và security event, tiến độ, flashcard | REST, event |
+| `authoring` (:8082) | Chương trình, dữ liệu hoá học, nội dung, ngân hàng câu hỏi, đề thi, mô phỏng | REST, event |
+| `delivery` (:8083) | Lượt làm bài, câu trả lời, chấm điểm | REST, event |
+| `notification` (:8084) | Gửi email theo event; không nhận request từ client | Event |
+| Keycloak | Đăng nhập, MFA, phát access token | OIDC, JWKS |
+| PostgreSQL | Một database cho mỗi service và cho Keycloak | JDBC |
+| RabbitMQ | Chuyển event giữa service | AMQP |
 
-Service không có Maven dependency vào service khác. Các facade api chỉ dùng trong cùng JVM; giao tiếp giữa service phải qua HTTP/event contract. Shared library chia sẻ mã kỹ thuật; không tạo một integration database chung.
+### Lý do
 
-## Database và migration
+| Quyết định | Vì sao | Đánh đổi |
+|---|---|---|
+| Mỗi service một database | Không service nào phụ thuộc schema của service khác | Không có khoá ngoại xuyên service; nhất quán theo kiểu eventual |
+| Event qua transactional outbox | Event không mất khi broker lỗi, không phát event của transaction đã rollback | Event đến trễ vài giây; consumer phải idempotent |
+| Kiểm JWT cục bộ bằng JWKS | Không gọi Keycloak ở mỗi request | Quyền trong token có thể cũ tới khi token hết hạn |
+| `AccountResolver` ánh xạ `(iss, sub)` sang `users.id` | Giữ UUID nghiệp vụ độc lập với Keycloak, chặn được tài khoản bị khoá | Thêm một lần tra cứu cho mỗi request của người dùng |
+| Thư viện `nitrogen-platform` dùng chung | Security, outbox, observability giống nhau ở mọi service | Đổi thư viện phải build lại mọi service |
 
-Mỗi service có database và flyway_history riêng; migration integration nằm trong thư viện platform và được nạp ở từng database. Local Compose hiện dùng chung PostgreSQL user cho mọi database: đây là tiện ích local, chưa phải cô lập quyền production. Production cần credential và quyền migration riêng.
+Chi tiết quyết định ở [ADR 0004]({{ '/developer/decisions/0004-microservice-split.html' | relative_url }}).
 
-Practice không còn FK tới identity.users và không gọi IdentityQueryApi. Contract hiện yêu cầu subject token là UUID userId. Cần chốt issuer, audience, trạng thái tài khoản và ownership trước khi dùng API với dữ liệu thật; xem [bảo mật hiện tại]({{ '/developer/security/authentication-and-authorization.html' | relative_url }}).
+## Triển khai
 
-Xem [ownership]({{ '/developer/architecture/module-ownership.html' | relative_url }}), [ADR 0004]({{ '/developer/decisions/0004-microservice-split.html' | relative_url }}), [messaging]({{ '/developer/architecture/messaging.html' | relative_url }}) và [setup]({{ '/developer/setup.html' | relative_url }}).
+![Sơ đồ triển khai local bằng Docker Compose]({{ '/docs/vi/developer/architecture/assets/deployment-local.svg' | relative_url }})
+
+*Triển khai local (UML deployment diagram)*
+
+- `compose.local.yml` chạy các container trong network `nitrogen-local`; cổng chỉ mở trên `127.0.0.1`.
+- Image của service build từ một `Dockerfile` với `--build-arg SERVICE=<service>`, đẩy lên `ghcr.io/nitrogen-nit/nitrogen-backend/<service>`.
+- Mỗi service có hai vai trò: `web` (HTTP, outbox publisher) và `worker` (listener RabbitMQ). Compose chạy vai trò `web`.
+- Lệnh chạy và cấu hình ở [setup]({{ '/developer/setup.html' | relative_url }}).
+
+## Mô hình dữ liệu
+
+![Mô hình dữ liệu: mỗi service một database]({{ '/docs/vi/developer/architecture/assets/data-model.svg' | relative_url }})
+
+*Database và schema theo service (nét đứt: tham chiếu logic bằng UUID)*
+
+- Mỗi module sở hữu một schema; migration của service chỉ tạo schema của module thuộc service đó.
+- Schema `integration` (`outbox_events`, `processed_messages`) có trong mọi database, do thư viện platform tạo.
+- Tham chiếu sang service khác là cột UUID không có khoá ngoại, ví dụ `practice_attempts.user_id`.
+
+Danh sách bảng theo module ở [module ownership]({{ '/developer/architecture/module-ownership.html' | relative_url }}).
+
+## Kiến trúc bên trong service
+
+![Các tầng bên trong một service và thư viện nitrogen-platform]({{ '/docs/vi/developer/architecture/assets/service-layers.svg' | relative_url }})
+
+*Các tầng của một service (UML component diagram)*
+
+- `web`: controller, DTO, annotation quyền. Không chứa logic nghiệp vụ.
+- `service`: transaction, kiểm quyền trên bản ghi (`AccessPolicy`), ghi outbox.
+- `repository` + `domain`: Spring Data JPA và entity.
+- Module trong cùng service gọi nhau qua facade `api`; Spring Modulith kiểm ranh giới module.
+
+## Luồng event
+
+![Luồng event từ outbox tới consumer]({{ '/docs/vi/developer/architecture/assets/event-flow.svg' | relative_url }})
+
+*Đường đi của một event*
+
+Service ghi event vào `outbox_events` trong cùng transaction nghiệp vụ. `OutboxPublisher` đọc outbox và publish vào `nitrogen.events.v1`; consumer dùng `processed_messages` để bỏ qua message trùng. Message bị reject đi vào dead-letter. Chi tiết ở [messaging]({{ '/developer/architecture/messaging.html' | relative_url }}).
+
+## Các luồng khác
+
+- Request có token và service gọi service: [authentication và authorization]({{ '/developer/security/authentication-and-authorization.html' | relative_url }}).
+- Đăng ký và xác minh email: [Identity]({{ '/developer/services/identity.html' | relative_url }}).
+- Mở lượt làm bài: [Practice]({{ '/developer/services/practice.html' | relative_url }}).

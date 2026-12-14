@@ -1,6 +1,7 @@
 package vn.nitrogen.platform.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -15,6 +16,7 @@ import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.core.env.Environment;
+import vn.nitrogen.platform.security.NitrogenJwtProperties;
 
 @Tag("unit")
 class EnvironmentProfileConfigurationTest {
@@ -176,6 +178,49 @@ class EnvironmentProfileConfigurationTest {
                     assertThat(environment.getProperty("spring.flyway.enabled", Boolean.class)).isFalse();
                     assertThat(environment.getProperty("spring.jpa.hibernate.ddl-auto")).isEqualTo("validate");
                 });
+    }
+
+    @Test
+    void devProfileBindsJwtResourceServerFromEnvironment() {
+        contextRunner
+                .withPropertyValues(
+                        "spring.profiles.active=web,dev",
+                        "NITROGEN_ENVIRONMENT=dev",
+                        "NITROGEN_JWT_ISSUER_URI=https://auth.example/realms/nitrogen",
+                        "NITROGEN_JWT_JWK_SET_URI=https://auth.example/realms/nitrogen/protocol/openid-connect/certs")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+
+                    NitrogenJwtProperties jwt = bind(context.getEnvironment(), "nitrogen.security.jwt", NitrogenJwtProperties.class);
+                    assertThat(jwt.issuerUri()).isEqualTo("https://auth.example/realms/nitrogen");
+                    assertThat(jwt.jwkSetUri()).endsWith("/protocol/openid-connect/certs");
+                    assertThat(jwt.audience()).isEqualTo("nitrogen-api");
+                    assertThat(jwt.tokenType()).isEqualTo("Bearer");
+                    assertThat(jwt.userIdClaim()).isEqualTo("sub");
+                });
+    }
+
+    @Test
+    void sharedProfilesRequireJwtIssuer() {
+        for (String profile : List.of("dev", "prod")) {
+            contextRunner
+                    .withPropertyValues("spring.profiles.active=web," + profile, "NITROGEN_ENVIRONMENT=" + profile)
+                    .run(context -> assertThatThrownBy(
+                                    () -> context.getEnvironment().getProperty("nitrogen.security.jwt.issuer-uri"))
+                            .as("%s phải bắt buộc NITROGEN_JWT_ISSUER_URI", profile)
+                            .isInstanceOf(IllegalArgumentException.class));
+        }
+    }
+
+    @Test
+    void localProfileHasNoJwtResourceServer() {
+        contextRunner
+                .withPropertyValues(
+                        "spring.profiles.active=web,local",
+                        "nitrogen.service.name=learner",
+                        "nitrogen.service.database=learner_db")
+                .run(context -> assertThat(context.getEnvironment()
+                        .containsProperty("nitrogen.security.jwt.issuer-uri")).isFalse());
     }
 
     @Test

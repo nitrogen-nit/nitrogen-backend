@@ -34,6 +34,11 @@ business noun in kebab-case and never repeats a module name inside the service.
 Local databases are now `learner_db`, `authoring_db` and `delivery_db`. Module
 boundaries and the rules below are unchanged.
 
+Amended 2026-12-15: rule 5 changes from "trust the `sub` claim" to mapping `(iss, sub)`
+through `AccountResolver`, because Keycloak's `sub` is not `users.id` and a valid token does
+not show that the account is still active. Details in
+[authentication and authorization]({{ '/en/developer/security/authentication-and-authorization.html' | relative_url }}).
+
 ## Context
 
 Nitrogen was one Spring Boot application with 12 business modules, each owning
@@ -64,7 +69,7 @@ The repository becomes a Maven multi-module build:
 | `services/delivery` | `practice` |
 | `services/notification` | `email` |
 
-Keycloak (NIT-175) comes later under the same rules. The `notification` module is called `email` so it does not repeat the service name.
+Keycloak runs as a separate infrastructure component with its own `keycloak_db` database. The `notification` module is called `email` so it does not repeat the service name.
 
 Rules:
 
@@ -83,8 +88,9 @@ Rules:
    `identity`, which is its only caller today. Other services that need audit
    later either get their own audit table or publish events learner consumes;
    that is a separate decision.
-5. **delivery trusts the token.** The user id comes from the `sub` claim of the
-   authenticated request (`AuthenticatedUser.id(...)` in platform). The practice
+5. **Services do not call learner to identify the caller.** The authenticated
+   request's user id is read through `AuthenticatedUser.id(...)` in platform;
+   `AccountResolver` maps the token's `(iss, sub)` to `users.id` and the account status. The practice
    module no longer asks identity whether the user exists, `StartPracticeAttemptRequest`
    no longer carries `userId`, `GET /api/v1/practice-attempts` lists the
    caller's own attempts, and the `fk_attempt_user` foreign key is removed.
@@ -109,7 +115,7 @@ Modulith still verifies module boundaries inside each service.
   one `Dockerfile` with `--build-arg SERVICE=<service>`.
 - Local Compose runs one container per service on ports 8081–8084 against one
   PostgreSQL container holding one database per service (`scripts/postgres-init`), each with its own
-  `<service>_owner` (Flyway) and `<service>_app` (runtime, no DDL) roles (NIT-156). Existing local volumes do not automatically rerun database init scripts.
+  `<service>_owner` (Flyway) and `<service>_app` (runtime, no DDL) roles. Existing local volumes do not automatically rerun database init scripts.
   Preserve needed data and provision/migrate the databases explicitly; reset is
   only an option for disposable local data.
 - `V202608301000__practice_attempt_runtime.sql` was edited to drop the FK. This
@@ -118,15 +124,12 @@ Modulith still verifies module boundaries inside each service.
   copying the practice schema into `delivery_db` and dropping
   `fk_attempt_user` there; Flyway will report a checksum mismatch on the old
   shared database, which is expected and should not be repaired in place.
-- delivery needs a trusted issuer satisfying the UUID subject contract and
-  `spring.security.oauth2.resourceserver.jwt.*` configuration. Keycloak is not deployed yet (NIT-175), so nothing issues
-  tokens; deploying an external issuer requires an explicit
-  identity mapping/subject decision. The
-  JWT resource server switches on automatically when a `JwtDecoder` exists.
+- Keycloak issues tokens; each service enables the JWT resource server when
+  `nitrogen.security.jwt.issuer-uri` is set and validates tokens against the JWKS.
 - Coverage thresholds now apply per Maven module.
-- The current GET attempt-by-id endpoint lacks ownership checks. Role/authority
-  policies, audience validation and CSRF behavior for bearer writes remain
-  follow-up work; service extraction does not establish those guarantees.
+- Splitting services does not by itself add ownership checks, role-based
+  authorization or audience validation; each service applies them through the
+  platform library.
 
 ## Alternatives considered
 

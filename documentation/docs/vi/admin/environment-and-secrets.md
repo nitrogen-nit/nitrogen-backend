@@ -69,6 +69,13 @@ Các biến này không có giá trị mặc định ngoài `local` và phải �
 | `NITROGEN_DB_PASSWORD` | Secret | — | AWS Secrets Manager hoặc SSM SecureString `/nitrogen/dev/db/password`; secret trên host Hetzner | Spring datasource |
 | `NITROGEN_DB_MIGRATION_USER` | Biến | `learner_owner` | Biến GitHub Environment; env của step migration | Flyway (role owner, DDL). Không đặt thì dùng `NITROGEN_DB_USER` |
 | `NITROGEN_DB_MIGRATION_PASSWORD` | Secret | — | Secret của step migration | Flyway. Không đặt thì dùng `NITROGEN_DB_PASSWORD` |
+| `NITROGEN_JWT_ISSUER_URI` | Biến | `https://auth.example/realms/nitrogen` | Biến GitHub Environment; env runtime trên Hetzner | Claim `iss` chấp nhận. Bắt buộc ở dev/prod |
+| `NITROGEN_JWT_JWK_SET_URI` | Biến | `https://auth.example/realms/nitrogen/protocol/openid-connect/certs` | Biến GitHub Environment; env runtime trên Hetzner | Khoá công khai kiểm chữ ký. Bắt buộc ở dev/prod |
+| `NITROGEN_JWT_AUDIENCE` | Biến | `nitrogen-api` | Biến GitHub Environment | Giá trị phải có trong claim `aud`. Mặc định `nitrogen-api` |
+| `NITROGEN_JWT_TOKEN_TYPE` | Biến | `Bearer` | — | Claim `typ` chấp nhận; rỗng = bỏ kiểm. Mặc định `Bearer` |
+| `NITROGEN_JWT_USER_ID_CLAIM` | Biến | `sub` | — | Claim chứa user id (UUID). Chỉ `ClaimAccountResolver` dùng (dev/test, khi `allow-claim-account-resolver=true`) |
+| `NITROGEN_JWT_USER_CLIENTS` | Biến | `nitrogen-web` | Biến GitHub Environment | Client (`azp`) được gửi token người dùng, phân cách bằng dấu phẩy. Mặc định `nitrogen-web` |
+| `NITROGEN_JWT_SERVICE_CLIENTS` | Biến | `delivery-service` | Biến GitHub Environment | Client (`azp`) được gọi với tư cách service, phân cách bằng dấu phẩy. Mặc định `delivery-service` |
 | `NITROGEN_RABBIT_HOST` | Biến | `rabbitmq.internal` | Biến GitHub Environment; AWS SSM `/nitrogen/dev/rabbit/host`; env runtime trên Hetzner | Spring AMQP |
 | `NITROGEN_RABBIT_PORT` | Biến | `5672` | Biến GitHub Environment; AWS SSM `/nitrogen/dev/rabbit/port`; env runtime trên Hetzner | Spring AMQP |
 | `NITROGEN_RABBIT_USER` | Biến | `nitrogen_app` | Biến GitHub Environment; AWS SSM `/nitrogen/dev/rabbit/user`; env runtime trên Hetzner | Spring AMQP |
@@ -88,7 +95,7 @@ ngoài máy developer, vì giá trị mặc định là `http://localhost:4318/v
 | `NITROGEN_TRACING_ENABLED` | `false` | `false` | `true` | `true` | Tracing Micrometer/OpenTelemetry |
 | `NITROGEN_TRACING_SAMPLING_PROBABILITY` | `0.0` | `0.0` | `1.0` | `0.1` | Tỉ lệ lấy mẫu trace |
 | `NITROGEN_OTLP_ENDPOINT` | `http://localhost:4318/v1/traces` | như mặc định | URL collector | URL collector | Xuất trace qua OTLP |
-| `NITROGEN_WEB_PORT` | theo service, `8081`–`8084` | theo service, `8081`–`8084` | — | — | Cổng web server của JVM; Compose hiện cố định ánh xạ 8081–8084 |
+| `NITROGEN_WEB_PORT` | theo service, `8081`–`8084` | theo service, `8081`–`8084` | — | — | Cổng web server của JVM; Compose cố định ánh xạ 8081–8084 |
 | `NITROGEN_WORKER_PORT` | theo service, `9081`–`9084` | — | — | — | Cổng server của `worker` |
 | `NITROGEN_RABBIT_PREFETCH` | `10` | | | | Prefetch của listener trong worker |
 | `NITROGEN_RABBIT_CONCURRENCY` | `2` | | | | Số consumer của listener trong worker |
@@ -113,6 +120,10 @@ ngoài máy developer, vì giá trị mặc định là `http://localhost:4318/v
 | `NITROGEN_WEB_SCHEME` | `http` | URL khởi động do `WebStartupReporter` ghi log; `open-browser-when-ready.sh` |
 | `NITROGEN_WEB_HOST` | `localhost` | Như trên |
 | `NITROGEN_RABBIT_MANAGEMENT_PORT` | `15672` | Cổng host của RabbitMQ Management UI |
+| `NITROGEN_KEYCLOAK_VERSION` | `26.5.6` | Tag image Keycloak trong `compose.local.yml` |
+| `NITROGEN_KEYCLOAK_OWNER_PASSWORD` | `NITROGEN_SERVICE_DB_PASSWORD`, rồi `nitrogen` | Mật khẩu role `keycloak_owner` mà Keycloak dùng để kết nối `keycloak_db` |
+| `NITROGEN_KEYCLOAK_ADMIN_USERNAME` | rỗng | Tài khoản admin bootstrap của Keycloak local (`KC_BOOTSTRAP_ADMIN_USERNAME`) |
+| `NITROGEN_KEYCLOAK_ADMIN_PASSWORD` | rỗng | Mật khẩu admin bootstrap của Keycloak local |
 | `NITROGEN_HIBERNATE_SQL_LOG_LEVEL` | `WARN` | Mức log `org.hibernate.SQL` ở `local` |
 | `NITROGEN_DOCKER_OTLP_ENDPOINT` | `http://host.docker.internal:4318/v1/traces` | Endpoint OTLP cho container backend trong Compose |
 

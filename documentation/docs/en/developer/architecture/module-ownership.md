@@ -16,20 +16,20 @@ repositories, services and REST surface. Other modules may call only `api`,
 
 ## Services, modules and schemas
 
-| Service | Database (local) | Module | Schema | Current owned tables |
+| Service | Database (local) | Module | Schema | Tables |
 |---|---|---|---|---|
 | `learner` | `learner_db` | `identity` | `identity` | `users`, `user_roles`, `oauth_accounts`, `refresh_tokens`, `password_reset_tokens`, `email_verification_tokens` |
 | | | `administration` | `administration` | `audit_logs`, `security_events` |
-| | | `progress` | `progress` | Schema reserved; no runtime table yet |
-| | | `flashcard` | `flashcard` | Schema reserved; no runtime table yet |
-| `authoring` | `authoring_db` | `curriculum` | `curriculum` | Schema reserved; no runtime table yet |
-| | | `chemistry` | `chemistry` | Schema reserved; no runtime table yet |
-| | | `content` | `content` | Schema reserved; no runtime table yet |
-| | | `assessment` | `assessment` | Schema reserved; no runtime table yet |
-| | | `examination` | `examination` | Schema reserved; no runtime table yet |
-| | | `simulation` | `simulation` | Schema reserved; no runtime table yet |
+| | | `progress` | `progress` | Schema only, no tables |
+| | | `flashcard` | `flashcard` | Schema only, no tables |
+| `authoring` | `authoring_db` | `curriculum` | `curriculum` | Schema only, no tables |
+| | | `chemistry` | `chemistry` | Schema only, no tables |
+| | | `content` | `content` | Schema only, no tables |
+| | | `assessment` | `assessment` | Schema only, no tables |
+| | | `examination` | `examination` | Schema only, no tables |
+| | | `simulation` | `simulation` | Schema only, no tables |
 | `delivery` | `delivery_db` | `practice` | `practice` | `practice_attempts`, `attempt_items`, `exercise_responses`, `grading_runs`, `attempt_topic_results` |
-| `notification` | `notification_db` | `email` | `email` | Schema reserved; no runtime table yet |
+| `notification` | `notification_db` | `email` | `email` | Schema only, no tables |
 | every service | its own | `integration` | `integration` | `outbox_events`, `processed_messages` (one set per database) |
 
 The mapping lives in `NitrogenModules.SERVICE_MODULES` (`libs/nitrogen-test-support`).
@@ -46,13 +46,13 @@ Each module owns its domain, repository, service and web packages. Only api, dto
 - Version numbers are unique across the whole repository.
 - A migration writes only to its owner schema.
 - A migration never references a schema of another service: that schema is in another database.
-- References between schemas of the same service are allowed only when reviewed and listed in that service's `FlywayMigrationOwnershipTest`. None are approved today.
+- References between schemas of the same service are allowed only when reviewed and listed in that service's `FlywayMigrationOwnershipTest`. None are approved.
 
 Cross-service references must not use database foreign keys or joins; JPA object associations across modules are not allowed either. Cross-service references are bare `UUID` columns, marked in Java with `@ModuleReference("<module>")`.
 
 | Owner | Logical reference | How it is kept consistent |
 |---|---|---|
-| `practice.practice_attempts.user_id` | `identity.users(id)` | UUID parsed from token subject by AuthenticatedUser; no FK or per-request user-status lookup |
+| `practice.practice_attempts.user_id` | `identity.users(id)` | UUID read through `AuthenticatedUser`, mapped by `AccountResolver` from the token's `(iss, sub)`; no foreign key |
 
 ## Module dependencies
 

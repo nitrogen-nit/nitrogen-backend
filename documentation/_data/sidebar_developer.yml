@@ -10,7 +10,7 @@
       url: /developer/glossary.html
 - title: "Developer · Kiến trúc"
   items:
-    - title: "Kiến trúc microservice"
+    - title: "Thiết kế hệ thống"
       url: /developer/architecture/overview.html
     - title: "Quyền sở hữu service/module"
       url: /developer/architecture/module-ownership.html

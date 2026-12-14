@@ -12,22 +12,13 @@ Tài liệu này mô tả đường đi của một event từ transaction nghi�
 
 ## Ranh giới service
 
-Mã integration/messaging nằm trong libs/nitrogen-platform, nhưng mỗi service giữ outbox_events và processed_messages trong database riêng. Publisher chỉ đọc outbox của service đang chạy. Profile web bật publisher, profile worker bật listener; local Compose hiện khởi động web, không tự chạy consumer worker. services/ hiện chưa có RabbitListener production; ví dụ consumer phía dưới là cách triển khai, không phải listener đang hoạt động.
+Mã integration/messaging nằm trong libs/nitrogen-platform, nhưng mỗi service giữ outbox_events và processed_messages trong database riêng. Publisher chỉ đọc outbox của service đang chạy. Profile web bật publisher, profile worker bật listener; local Compose chỉ khởi động web, nên không có consumer worker nào tự chạy. Ví dụ consumer phía dưới là cách viết một listener.
 
 ## Tổng quan
 
-```mermaid
-flowchart LR
-    subgraph TX[Transaction nghiệp vụ]
-        S[Service module] --> D[(Bảng của module)]
-        S --> O[(integration.outbox_events<br/>PENDING)]
-    end
-    O --> P[OutboxPublisher<br/>profile web]
-    P -->|publisher confirm| X[["nitrogen.events.v1<br/>topic exchange"]]
-    X --> Q[Queue của consumer]
-    Q --> C[RabbitIdempotentConsumer<br/>profile worker]
-    C --> PM[(integration.processed_messages)]
-```
+![Luồng event từ outbox tới consumer]({{ '/docs/vi/developer/architecture/assets/event-flow.svg' | relative_url }})
+
+*Đường đi của một event*
 
 - Module ghi dữ liệu và outbox row trong **cùng một transaction** qua `OutboxApi.append` (`Propagation.MANDATORY`: gọi ngoài transaction là lỗi).
 - Không module nào gọi RabbitMQ trực tiếp từ trong transaction.
@@ -68,16 +59,11 @@ Envelope là contract xuyên phiên bản: khi rolling deploy, message do bản 
 
 Bảng `integration.outbox_events`; vòng đời một row:
 
-```mermaid
-stateDiagram-v2
-    [*] --> PENDING: OutboxApi.append (trong transaction nghiệp vụ)
-    PENDING --> PENDING: claim (locked_by, locked_until)
-    PENDING --> PUBLISHED: broker ack
-    PENDING --> PENDING: lỗi, retry_count + 1, next_retry_at lùi theo backoff
-    PENDING --> FAILED: hết số lần retry
-    PUBLISHED --> [*]
-    FAILED --> [*]
-```
+| Trạng thái | Khi nào | Tiếp theo |
+|---|---|---|
+| `PENDING` | `OutboxApi.append` trong transaction nghiệp vụ; hoặc publish lỗi và còn lượt retry (`retry_count + 1`, lùi `next_retry_at`) | Publisher claim (`locked_by`, `locked_until`) rồi publish |
+| `PUBLISHED` | Broker ack | Kết thúc |
+| `FAILED` | Hết số lần retry | Kết thúc; xử lý tay |
 
 `OutboxApi.findFailed(limit)` trả các row `FAILED` cho màn hình vận hành.
 
@@ -85,13 +71,23 @@ stateDiagram-v2
 
 `OutboxPublisher` chạy ở profile `web` (scheduler chỉ bật ở `web`, xem `SchedulingConfig`), theo chu kỳ `publish-interval`. Spring AMQP bật `publisher-confirm-type: correlated`, `publisher-returns` và `template.mandatory`.
 
-1. **Claim:** `claimPending` chọn tối đa `batch-size` row có `status = 'PENDING'`, `next_retry_at <= now` và chưa bị giữ (`locked_until` null hoặc đã hết hạn), theo thứ tự `occurred_at`, bằng `FOR UPDATE SKIP LOCKED`; ghi `locked_by = worker id`, `locked_until = now + lease-duration`, rồi **commit**.
-2. **Publish ngoài transaction:** gửi envelope vào `nitrogen.events.v1` với publisher confirm và mandatory return, chờ tối đa `confirm-timeout`.
-3. **Ghi kết quả:** chỉ worker đang giữ lease mới cập nhật được row:
-   - ack và không bị trả về → `PUBLISHED`;
-   - nack, bị trả về, timeout hoặc exception → tăng `retry_count`, lùi `next_retry_at` theo exponential backoff; đủ `max-retries` → `FAILED`.
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P as OutboxPublisher
+    participant DB as outbox_events
+    participant MQ as RabbitMQ
+    P->>DB: Claim PENDING (FOR UPDATE SKIP LOCKED), ghi lease, commit
+    P->>MQ: Publish envelope (confirm + mandatory)
+    alt ack
+        P->>DB: PUBLISHED
+    else nack, return, timeout, lỗi
+        P->>DB: retry_count + 1, lùi next_retry_at, hết lượt thì FAILED
+    end
+```
 
-Nhiều replica chạy song song an toàn: `SKIP LOCKED` và lease ngăn hai worker cùng claim một row; replica chết giữa chừng thì lease hết hạn và row được worker khác claim lại.
+- Publish nằm ngoài transaction; chỉ worker đang giữ lease mới cập nhật được row.
+- Nhiều replica chạy song song an toàn nhờ `SKIP LOCKED` và lease; replica chết thì lease hết hạn và row được claim lại.
 
 Mã lỗi ghi vào `last_error_code`:
 
@@ -145,7 +141,7 @@ sequenceDiagram
 - Khoá dedup là `(consumer_name, message_id)`, nên nhiều consumer khác nhau cùng nhận một message vẫn xử lý độc lập.
 - Envelope thiếu field bắt buộc ném `InvalidMessageEnvelopeException` trước khi chạm DB.
 
-Ví dụ minh hoạ; hiện chưa có consumer nghiệp vụ nào trong codebase:
+Ví dụ minh hoạ:
 
 ```java
 @RabbitListener(queues = "progress.user-registered.v1", ackMode = "MANUAL")
@@ -169,4 +165,4 @@ void onUserRegistered(MessageEnvelope envelope, Channel channel,
 
 ## Dọn dẹp `processed_messages`
 
-Bảng có index `ix_processed_messages_processed_at` để dọn theo thời gian; job dọn dẹp chưa được hiện thực.
+Bảng có index `ix_processed_messages_processed_at` để dọn theo thời gian; không có job nào tự xoá dòng cũ.

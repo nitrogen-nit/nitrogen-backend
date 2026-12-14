@@ -12,20 +12,20 @@ Nitrogen gồm các service learner, authoring, delivery và notification ([ADR 
 
 ## Service, module và schema
 
-| Service | Database (local) | Module | Schema | Bảng hiện có |
+| Service | Database (local) | Module | Schema | Bảng |
 |---|---|---|---|---|
 | `learner` | `learner_db` | `identity` | `identity` | `users`, `user_roles`, `oauth_accounts`, `refresh_tokens`, `password_reset_tokens`, `email_verification_tokens` |
 | | | `administration` | `administration` | `audit_logs`, `security_events` |
-| | | `progress` | `progress` | Mới giữ chỗ schema, chưa có bảng |
-| | | `flashcard` | `flashcard` | Mới giữ chỗ schema, chưa có bảng |
-| `authoring` | `authoring_db` | `curriculum` | `curriculum` | Mới giữ chỗ schema, chưa có bảng |
-| | | `chemistry` | `chemistry` | Mới giữ chỗ schema, chưa có bảng |
-| | | `content` | `content` | Mới giữ chỗ schema, chưa có bảng |
-| | | `assessment` | `assessment` | Mới giữ chỗ schema, chưa có bảng |
-| | | `examination` | `examination` | Mới giữ chỗ schema, chưa có bảng |
-| | | `simulation` | `simulation` | Mới giữ chỗ schema, chưa có bảng |
+| | | `progress` | `progress` | Chỉ có schema, không có bảng |
+| | | `flashcard` | `flashcard` | Chỉ có schema, không có bảng |
+| `authoring` | `authoring_db` | `curriculum` | `curriculum` | Chỉ có schema, không có bảng |
+| | | `chemistry` | `chemistry` | Chỉ có schema, không có bảng |
+| | | `content` | `content` | Chỉ có schema, không có bảng |
+| | | `assessment` | `assessment` | Chỉ có schema, không có bảng |
+| | | `examination` | `examination` | Chỉ có schema, không có bảng |
+| | | `simulation` | `simulation` | Chỉ có schema, không có bảng |
 | `delivery` | `delivery_db` | `practice` | `practice` | `practice_attempts`, `attempt_items`, `exercise_responses`, `grading_runs`, `attempt_topic_results` |
-| `notification` | `notification_db` | `email` | `email` | Mới giữ chỗ schema, chưa có bảng |
+| `notification` | `notification_db` | `email` | `email` | Chỉ có schema, không có bảng |
 | mọi service | database của chính nó | `integration` | `integration` | `outbox_events`, `processed_messages` (mỗi database một bộ) |
 
 Ánh xạ này nằm trong `NitrogenModules.SERVICE_MODULES` (`libs/nitrogen-test-support`).
@@ -42,13 +42,13 @@ Mỗi module sở hữu các package domain, repository, service và web của m
 - Version là duy nhất trong toàn bộ repository.
 - Migration chỉ ghi vào schema của module sở hữu.
 - Migration không bao giờ tham chiếu schema của service khác: schema đó nằm ở database khác.
-- Tham chiếu giữa các schema trong cùng service chỉ được phép khi đã review và được liệt kê trong `FlywayMigrationOwnershipTest` của service. Hiện chưa có tham chiếu nào được duyệt.
+- Tham chiếu giữa các schema trong cùng service chỉ được phép khi đã review và được liệt kê trong `FlywayMigrationOwnershipTest` của service. Không có tham chiếu nào được duyệt.
 
 Tham chiếu giữa service không được dùng khoá ngoại hay join database; association đối tượng JPA giữa module cũng bị cấm. Tham chiếu giữa service là cột `UUID` trần, đánh dấu trong Java bằng `@ModuleReference("<module>")`.
 
 | Bên sở hữu | Tham chiếu logic | Cách giữ nhất quán |
 |---|---|---|
-| `practice.practice_attempts.user_id` | `identity.users(id)` | UUID lấy từ subject của token qua `AuthenticatedUser`; không có khoá ngoại, không tra trạng thái user ở mỗi request |
+| `practice.practice_attempts.user_id` | `identity.users(id)` | UUID đọc qua `AuthenticatedUser`, do `AccountResolver` ánh xạ từ `(iss, sub)` của token; không có khoá ngoại |
 
 ## Phụ thuộc giữa module
 

@@ -60,7 +60,7 @@ NITROGEN_RABBIT_PASSWORD=nitrogen
 
 `NITROGEN_POSTGRES_*` is the PostgreSQL container superuser, used only by the init script and for administration. Services never use it: each service runs as `<service>_app` (read/write data only) and Flyway runs as `<service>_owner` (creates and changes schemas). `NITROGEN_SERVICE_DB_PASSWORD` is the shared local password for those roles.
 
-`.env.local` does not set `NITROGEN_DB_URL`, `NITROGEN_DB_USER`, `NITROGEN_DB_MIGRATION_USER` or `NITROGEN_WEB_PORT`: they differ per service and default to the service's `application.yml` (`nitrogen.service.name`, `nitrogen.service.database`, `nitrogen.service.web-port`). If a `.env.local` created before NIT-156 still has `NITROGEN_DB_USER=nitrogen`, remove that line, otherwise services run on the host would use the superuser.
+`.env.local` does not set `NITROGEN_DB_URL`, `NITROGEN_DB_USER`, `NITROGEN_DB_MIGRATION_USER` or `NITROGEN_WEB_PORT`: they differ per service and default to the service's `application.yml` (`nitrogen.service.name`, `nitrogen.service.database`, `nitrogen.service.web-port`). If an older `.env.local` still has `NITROGEN_DB_USER=nitrogen`, remove that line, otherwise services run on the host would use the superuser.
 
 This is an excerpt of the example file, not a replacement for it. The sample credentials are for local use only. If an old file points to RDS, change the URL and credentials back to the Docker PostgreSQL before running the backend on the host.
 
@@ -82,7 +82,7 @@ PostgreSQL runs `scripts/postgres-init/01-create-service-databases.sh` **only wh
 | `notification_db` | `notification_owner` | `notification_app` |
 | `keycloak_db` | `keycloak_owner` | — |
 
-The app role cannot run DDL, and no service role can connect to another service's database. A volume created before NIT-156 has none of these roles, so Flyway fails to log in as `<service>_owner`. If you need to keep the data, back it up and recreate the databases with the script. Use `./scripts/local-reset.sh --yes` only for local data you can throw away.
+The app role cannot run DDL, and no service role can connect to another service's database. A volume created before these roles existed does not have them, so Flyway fails to log in as `<service>_owner`. If you need to keep the data, back it up and recreate the databases with the script. Use `./scripts/local-reset.sh --yes` only for local data you can throw away.
 
 Default addresses:
 
@@ -94,6 +94,8 @@ Default addresses:
 | `notification` | 8084 | http://localhost:8084/swagger-ui.html | `notification_db` |
 
 OpenAPI JSON and readiness use the same port: `/v3/api-docs`, `/actuator/health/readiness`. RabbitMQ Management is at http://localhost:15672 with the sample account `nitrogen` / `nitrogen`. PostgreSQL is at `localhost:5432`.
+
+Keycloak is not part of `local-up.sh`; start it separately with `docker compose -f compose.local.yml --env-file .env.local up -d keycloak`. It runs at http://localhost:8180; the `nitrogen` realm is imported from `infra/keycloak/realms/` on first start, and the admin account comes from `NITROGEN_KEYCLOAK_ADMIN_USERNAME` / `NITROGEN_KEYCLOAK_ADMIN_PASSWORD`.
 
 ### Option B: backend on the host, infrastructure in Docker
 
@@ -232,7 +234,7 @@ The health endpoints return JSON with `"status":"UP"` when the matching componen
 
 Replace `8081` with the port of the service you are checking. Open [Swagger UI of learner](http://localhost:8081/swagger-ui.html) to browse endpoints, requests and responses. The contract is stored in [`contracts/openapi/nitrogen-api.yaml`](https://github.com/nitrogen-nit/nitrogen-backend/blob/main/contracts/openapi/nitrogen-api.yaml).
 
-**Current authentication limits:** the shared `SecurityConfig` opens the health/info/prometheus and Swagger/OpenAPI endpoints; every other request requires authentication. The JWT resource server is enabled only when the service is configured with `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI` (or `..._JWK_SET_URI`); Identity does not issue access tokens yet, and HTTP Basic and form login are disabled. So `/` or `/health` can return `401`; use `/actuator/health` to check the application. Being able to open Swagger does not mean "Try it out" can call the business APIs.
+**Authentication when running locally:** the shared `SecurityConfig` opens health/info/prometheus and Swagger/OpenAPI; every other request needs an access token. The `local` profile does not declare `nitrogen.security.jwt.issuer-uri`, so there is no resource server and every business API returns `401`; HTTP Basic and form login are disabled. Use `/actuator/health` to check the application. To call the API with real tokens, run Keycloak and pass the `nitrogen.security.jwt.*` settings described in [authentication and authorization]({{ '/en/developer/security/authentication-and-authorization.html' | relative_url }}).
 
 Classes in the `api` package are internal Java facades between modules; HTTP endpoints live in the `web` package. Not every module API appears in Swagger.
 

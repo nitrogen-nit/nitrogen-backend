@@ -292,6 +292,19 @@ spring:
     hibernate:
       ddl-auto: validate
 
+nitrogen:
+  security:
+    jwt:
+      issuer-uri: ${NITROGEN_JWT_ISSUER_URI}
+      jwk-set-uri: ${NITROGEN_JWT_JWK_SET_URI}
+      audience: ${NITROGEN_JWT_AUDIENCE:nitrogen-api}
+      token-type: ${NITROGEN_JWT_TOKEN_TYPE:Bearer}
+      user-id-claim: ${NITROGEN_JWT_USER_ID_CLAIM:sub}
+      # Client (azp) được gửi token người dùng / gọi với tư cách service; phân cách bằng dấu phẩy.
+      user-clients: ${NITROGEN_JWT_USER_CLIENTS:nitrogen-web}
+      service-clients: ${NITROGEN_JWT_SERVICE_CLIENTS:delivery-service}
+      allow-claim-account-resolver: true
+
 management:
   endpoint:
     health:
@@ -333,6 +346,18 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
+
+nitrogen:
+  security:
+    jwt:
+      issuer-uri: ${NITROGEN_JWT_ISSUER_URI}
+      jwk-set-uri: ${NITROGEN_JWT_JWK_SET_URI}
+      audience: ${NITROGEN_JWT_AUDIENCE:nitrogen-api}
+      token-type: ${NITROGEN_JWT_TOKEN_TYPE:Bearer}
+      user-id-claim: ${NITROGEN_JWT_USER_ID_CLAIM:sub}
+      # Thiếu hai danh sách này thì mọi token bị 401. Không bật allow-claim-account-resolver ở prod.
+      user-clients: ${NITROGEN_JWT_USER_CLIENTS:nitrogen-web}
+      service-clients: ${NITROGEN_JWT_SERVICE_CLIENTS:delivery-service}
 
 management:
   opentelemetry:

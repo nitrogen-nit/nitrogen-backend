@@ -167,6 +167,8 @@ async function renderDiagrams() {
     theme: currentTheme() === "dark" ? "dark" : "neutral",
     fontFamily: getComputedStyle(document.body).fontFamily,
     securityLevel: "strict",
+    // Đường nối vuông góc, không cong (quy ước vẽ sơ đồ trong guidelines/documentation).
+    flowchart: { curve: "step" },
   });
 
   for (const [index, container] of diagrams.entries()) {

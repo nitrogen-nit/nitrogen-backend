@@ -9,7 +9,7 @@ ref: developer/testing-and-release
 
 # Kiểm thử và phát hành
 
-Các lệnh chạy từ gốc nitrogen-backend. Hướng dẫn phản ánh job và artifact hiện có, không xác nhận các test đã được chạy trong lần chỉnh tài liệu này.
+Các lệnh chạy từ gốc nitrogen-backend.
 
 ## Kiểm thử và chất lượng code
 
