@@ -1,5 +1,7 @@
 package vn.nitrogen.platform.security;
 
+import java.io.Serial;
+import java.io.Serializable;
 import java.util.Set;
 import java.util.UUID;
 
@@ -7,6 +9,9 @@ import java.util.UUID;
  * Người dùng đã xác thực. Đọc trong controller bằng
  * {@code @AuthenticationPrincipal NitrogenPrincipal}, ngoài controller bằng
  * {@link AuthenticatedUser#principal}.
+ *
+ * <p>Serializable vì {@link NitrogenAuthenticationToken} (một {@code Authentication}) giữ nó
+ * làm field.
  *
  * <p>{@code userId} là nguồn duy nhất để biết "ai đang gọi" — không lấy từ request
  * body hay path.
@@ -17,7 +22,11 @@ import java.util.UUID;
  * @param roles   role Nitrogen viết hoa, không tiền tố: {@code STUDENT}, {@code TEACHER},
  *                {@code ADMIN}
  */
-public record NitrogenPrincipal(UUID userId, String issuer, String subject, Set<String> roles) {
+public record NitrogenPrincipal(UUID userId, String issuer, String subject, Set<String> roles)
+        implements Serializable {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     public NitrogenPrincipal {
         roles = Set.copyOf(roles);
