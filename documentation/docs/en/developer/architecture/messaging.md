@@ -12,22 +12,13 @@ This page follows an event from the business transaction to the consumer: Rabbit
 
 ## Service boundary
 
-The integration/messaging code lives in `libs/nitrogen-platform`, but each service keeps `outbox_events` and `processed_messages` in its own database. The publisher reads only the outbox of the running service. The `web` profile enables the publisher and the `worker` profile enables listeners; local Compose starts only `web`, so no consumer worker runs on its own. There is no production `RabbitListener` under `services/` yet; the consumer example below shows how to implement one, not a running listener.
+The integration/messaging code lives in `libs/nitrogen-platform`, but each service keeps `outbox_events` and `processed_messages` in its own database. The publisher reads only the outbox of the running service. The `web` profile enables the publisher and the `worker` profile enables listeners; local Compose starts only `web`, so no consumer worker runs on its own. The consumer example below shows how to write a listener.
 
 ## Overview
 
-```mermaid
-flowchart LR
-    subgraph TX[Business transaction]
-        S[Module service] --> D[(Module tables)]
-        S --> O[(integration.outbox_events<br/>PENDING)]
-    end
-    O --> P[OutboxPublisher<br/>web profile]
-    P -->|publisher confirm| X[["nitrogen.events.v1<br/>topic exchange"]]
-    X --> Q[Consumer queue]
-    Q --> C[RabbitIdempotentConsumer<br/>worker profile]
-    C --> PM[(integration.processed_messages)]
-```
+![Event flow from the outbox to the consumer]({{ '/docs/en/developer/architecture/assets/event-flow.svg' | relative_url }})
+
+*Path of one event*
 
 - A module writes its data and the outbox row in **the same transaction** through `OutboxApi.append` (`Propagation.MANDATORY`: calling it outside a transaction is an error).
 - No module calls RabbitMQ directly from inside a transaction.
@@ -68,16 +59,11 @@ The envelope is a contract across versions: during a rolling deploy, a message s
 
 Table `integration.outbox_events`; the life cycle of a row:
 
-```mermaid
-stateDiagram-v2
-    [*] --> PENDING: OutboxApi.append (inside the business transaction)
-    PENDING --> PENDING: claim (locked_by, locked_until)
-    PENDING --> PUBLISHED: broker ack
-    PENDING --> PENDING: error, retry_count + 1, next_retry_at backed off
-    PENDING --> FAILED: retries exhausted
-    PUBLISHED --> [*]
-    FAILED --> [*]
-```
+| State | When | Next |
+|---|---|---|
+| `PENDING` | `OutboxApi.append` inside the business transaction; or a failed publish with retries left (`retry_count + 1`, `next_retry_at` backed off) | The publisher claims it (`locked_by`, `locked_until`) and publishes |
+| `PUBLISHED` | Broker ack | Done |
+| `FAILED` | Retries exhausted | Done; handled manually |
 
 `OutboxApi.findFailed(limit)` returns `FAILED` rows for an operations screen.
 
@@ -85,13 +71,23 @@ stateDiagram-v2
 
 `OutboxPublisher` runs in the `web` profile (the scheduler is enabled only in `web`, see `SchedulingConfig`), every `publish-interval`. Spring AMQP enables `publisher-confirm-type: correlated`, `publisher-returns` and `template.mandatory`.
 
-1. **Claim:** `claimPending` selects up to `batch-size` rows with `status = 'PENDING'`, `next_retry_at <= now` and no active hold (`locked_until` null or expired), ordered by `occurred_at`, using `FOR UPDATE SKIP LOCKED`; it writes `locked_by = worker id`, `locked_until = now + lease-duration`, then **commits**.
-2. **Publish outside the transaction:** send the envelope to `nitrogen.events.v1` with publisher confirm and mandatory return, waiting up to `confirm-timeout`.
-3. **Record the outcome:** only the worker that holds the lease can update the row:
-   - ack and not returned → `PUBLISHED`;
-   - nack, returned, timeout or exception → increment `retry_count`, push `next_retry_at` back with exponential backoff; after `max-retries` → `FAILED`.
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P as OutboxPublisher
+    participant DB as outbox_events
+    participant MQ as RabbitMQ
+    P->>DB: Claim PENDING (FOR UPDATE SKIP LOCKED), write lease, commit
+    P->>MQ: Publish envelope (confirm + mandatory)
+    alt ack
+        P->>DB: PUBLISHED
+    else nack, return, timeout, error
+        P->>DB: retry_count + 1, push back next_retry_at, FAILED when out of retries
+    end
+```
 
-Several replicas can run in parallel safely: `SKIP LOCKED` and the lease stop two workers from claiming the same row; if a replica dies midway, its lease expires and another worker claims the row again.
+- Publishing happens outside the transaction; only the worker holding the lease can update the row.
+- Several replicas run safely in parallel thanks to `SKIP LOCKED` and the lease; when a replica dies, its lease expires and the row is claimed again.
 
 Error codes written to `last_error_code`:
 
@@ -145,7 +141,7 @@ sequenceDiagram
 - The dedup key is `(consumer_name, message_id)`, so different consumers receiving the same message process it independently.
 - An envelope missing a required field throws `InvalidMessageEnvelopeException` before touching the database.
 
-Illustrative example; there is no business consumer in the codebase yet:
+Illustrative example:
 
 ```java
 @RabbitListener(queues = "progress.user-registered.v1", ackMode = "MANUAL")
@@ -169,4 +165,4 @@ void onUserRegistered(MessageEnvelope envelope, Channel channel,
 
 ## Cleaning up `processed_messages`
 
-The table has an `ix_processed_messages_processed_at` index for time-based cleanup; the cleanup job is not implemented yet.
+The table has an `ix_processed_messages_processed_at` index for time-based cleanup; no job deletes old rows automatically.

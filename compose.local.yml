@@ -142,6 +142,21 @@ services:
       NITROGEN_DB_USER: delivery_app
       NITROGEN_DB_MIGRATION_USER: delivery_owner
       NITROGEN_WEB_PORT: "8083"
+      SPRING_APPLICATION_JSON: >-
+        {
+          "nitrogen": {
+            "security": {
+              "jwt": {
+                "issuer-uri": "http://localhost:8180/realms/nitrogen",
+                "jwk-set-uri": "http://keycloak:8080/realms/nitrogen/protocol/openid-connect/certs",
+                "audience": "nitrogen-api",
+                "user-clients": ["nitrogen-web"],
+                "service-clients": ["delivery-service"],
+                "allow-claim-account-resolver": true
+              }
+            }
+          }
+        }
     ports:
       - "127.0.0.1:8083:8083"
     depends_on:
@@ -185,6 +200,27 @@ services:
       timeout: 5s
       retries: 30
       start_period: 30s
+    networks:
+      - nitrogen-local
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:${NITROGEN_KEYCLOAK_VERSION:-26.5.6}
+    command: [ "start-dev", "--import-realm" ]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak_db
+      KC_DB_USERNAME: keycloak_owner
+      KC_DB_PASSWORD: ${NITROGEN_KEYCLOAK_OWNER_PASSWORD:-${NITROGEN_SERVICE_DB_PASSWORD:-nitrogen}}
+      KC_HOSTNAME: http://localhost:8180
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${NITROGEN_KEYCLOAK_ADMIN_USERNAME:-}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${NITROGEN_KEYCLOAK_ADMIN_PASSWORD:-}
+    ports:
+      - "127.0.0.1:8180:8080"
+    volumes:
+      - ./infra/keycloak/realms:/opt/keycloak/data/import:ro
     networks:
       - nitrogen-local
 

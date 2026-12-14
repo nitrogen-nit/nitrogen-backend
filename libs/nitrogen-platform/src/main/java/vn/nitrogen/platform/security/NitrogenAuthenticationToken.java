@@ -8,6 +8,9 @@ import org.springframework.security.oauth2.jwt.Jwt;
 /**
  * Authentication cho request mang bearer JWT đã được liên kết với user.
  *
+ * <p>Chỉ dùng cho user principal; token của service dùng
+ * {@code UsernamePasswordAuthenticationToken} với {@link NitrogenServicePrincipal}.
+ *
  * <p>{@link #getName()} là {@code userId}, nên cột audit
  * ({@code JpaAuditingConfig}) ghi id Nitrogen chứ không ghi {@code sub}.
  */

@@ -80,6 +80,8 @@ REST endpoints, messaging or module dependencies.
 
 - [ ] Read-by-id and write endpoints check ownership/required privileges.
 - [ ] JWT issuer, audience, subject shape and role/scope mapping are tested.
+- [ ] Every endpoint carries exactly one permission annotation; per-record permissions use `AccessPolicy`.
+- [ ] Code gets the caller through `@AuthenticationPrincipal NitrogenPrincipal` or `AuthenticatedUser`, never a user id from the body or path.
 - [ ] Cookie/bearer credentials and CSRF behavior match the actual filter chain.
 - [ ] Endpoints require the correct authentication and authorization.
 - [ ] Error responses do not expose stack traces, SQL or infrastructure detail.

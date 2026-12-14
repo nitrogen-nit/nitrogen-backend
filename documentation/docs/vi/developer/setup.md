@@ -61,7 +61,7 @@ NITROGEN_RABBIT_PASSWORD=nitrogen
 
 `NITROGEN_POSTGRES_*` là superuser của container PostgreSQL, chỉ dùng cho init script và quản trị. Service không dùng superuser: mỗi service chạy bằng role `<service>_app` (chỉ đọc/ghi dữ liệu) và Flyway chạy bằng `<service>_owner` (tạo/sửa schema). `NITROGEN_SERVICE_DB_PASSWORD` là mật khẩu chung của các role đó khi chạy local.
 
-`.env.local` không đặt `NITROGEN_DB_URL`, `NITROGEN_DB_USER`, `NITROGEN_DB_MIGRATION_USER` hay `NITROGEN_WEB_PORT`: các giá trị này khác nhau theo service và lấy mặc định từ `application.yml` của service (`nitrogen.service.name`, `nitrogen.service.database`, `nitrogen.service.web-port`). File `.env.local` tạo trước NIT-156 còn dòng `NITROGEN_DB_USER=nitrogen` thì xoá dòng đó, nếu không service chạy trên máy sẽ dùng superuser.
+`.env.local` không đặt `NITROGEN_DB_URL`, `NITROGEN_DB_USER`, `NITROGEN_DB_MIGRATION_USER` hay `NITROGEN_WEB_PORT`: các giá trị này khác nhau theo service và lấy mặc định từ `application.yml` của service (`nitrogen.service.name`, `nitrogen.service.database`, `nitrogen.service.web-port`). File `.env.local` cũ còn dòng `NITROGEN_DB_USER=nitrogen` thì xoá dòng đó, nếu không service chạy trên máy sẽ dùng superuser.
 
 Đây là một phần của file mẫu, không thay thế toàn bộ file. Credentials mẫu chỉ dành cho local. Nếu file cũ đang trỏ tới RDS, cập nhật URL và credentials về PostgreSQL Docker trước khi chạy backend trên máy.
 
@@ -83,7 +83,7 @@ PostgreSQL chạy `scripts/postgres-init/01-create-service-databases.sh` **chỉ
 | `notification_db` | `notification_owner` | `notification_app` |
 | `keycloak_db` | `keycloak_owner` | — |
 
-Role app không chạy được DDL và không role nào của service connect được database của service khác. Volume có từ trước NIT-156 không có các role này nên Flyway sẽ báo lỗi đăng nhập `<service>_owner`. Nếu cần giữ dữ liệu, sao lưu rồi tạo lại database theo script. Chỉ dùng `./scripts/local-reset.sh --yes` cho dữ liệu local có thể bỏ.
+Role app không chạy được DDL và không role nào của service connect được database của service khác. Volume tạo trước khi có các role này không chứa chúng, nên Flyway sẽ báo lỗi đăng nhập `<service>_owner`. Nếu cần giữ dữ liệu, sao lưu rồi tạo lại database theo script. Chỉ dùng `./scripts/local-reset.sh --yes` cho dữ liệu local có thể bỏ.
 
 Các địa chỉ mặc định:
 
@@ -95,6 +95,8 @@ Các địa chỉ mặc định:
 | `notification` | 8084 | http://localhost:8084/swagger-ui.html | `notification_db` |
 
 OpenAPI JSON và readiness theo cùng cổng: `/v3/api-docs`, `/actuator/health/readiness`. RabbitMQ Management ở http://localhost:15672, tài khoản mẫu `nitrogen` / `nitrogen`. PostgreSQL ở `localhost:5432`.
+
+Keycloak không nằm trong `local-up.sh`; khởi động riêng bằng `docker compose -f compose.local.yml --env-file .env.local up -d keycloak`. Keycloak chạy ở http://localhost:8180, realm `nitrogen` được nạp từ `infra/keycloak/realms/` ở lần khởi động đầu, tài khoản admin lấy từ `NITROGEN_KEYCLOAK_ADMIN_USERNAME` / `NITROGEN_KEYCLOAK_ADMIN_PASSWORD`.
 
 ### Cách B: chạy backend trên máy, hạ tầng bằng Docker
 
@@ -229,11 +231,11 @@ curl -fsS http://localhost:8081/actuator/health/readiness
 curl -fsS http://localhost:8081/v3/api-docs
 ```
 
-Health endpoint trả JSON có `"status":"UP"` khi các thành phần tương ứng sẵn sàng. Readiness hiện kiểm tra trạng thái ứng dụng và database; dùng smoke test để kiểm tra thêm RabbitMQ.
+Health endpoint trả JSON có `"status":"UP"` khi các thành phần tương ứng sẵn sàng. Readiness kiểm tra trạng thái ứng dụng và database; dùng smoke test để kiểm tra thêm RabbitMQ.
 
 Thay `8081` bằng cổng của service cần kiểm tra. Mở [Swagger UI của learner](http://localhost:8081/swagger-ui.html) để xem endpoint, request và response. Contract được lưu tại [`contracts/openapi/nitrogen-api.yaml`](https://github.com/nitrogen-nit/nitrogen-backend/blob/main/contracts/openapi/nitrogen-api.yaml).
 
-**Giới hạn xác thực hiện tại:** `SecurityConfig` (dùng chung) mở các endpoint health/info/prometheus và Swagger/OpenAPI; các request còn lại yêu cầu xác thực. JWT resource server chỉ bật khi service được cấu hình `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI` (hoặc `..._JWK_SET_URI`), và Identity chưa phát access token, HTTP Basic và form login đang tắt. Vì vậy `/` hoặc `/health` có thể trả `401`; dùng `/actuator/health` để kiểm tra ứng dụng. Việc mở được Swagger chưa đảm bảo gọi được API nghiệp vụ bằng “Try it out”.
+**Xác thực khi chạy local:** `SecurityConfig` (dùng chung) mở health/info/prometheus và Swagger/OpenAPI; các request còn lại cần access token. Profile `local` không khai báo `nitrogen.security.jwt.issuer-uri` nên không có resource server và mọi API nghiệp vụ trả `401`; HTTP Basic và form login đều tắt. Dùng `/actuator/health` để kiểm tra ứng dụng. Để gọi API bằng token thật, chạy Keycloak và truyền cấu hình `nitrogen.security.jwt.*` như trong [authentication và authorization]({{ '/developer/security/authentication-and-authorization.html' | relative_url }}).
 
 Các lớp trong package `api` là facade Java nội bộ giữa module; endpoint HTTP thuộc package `web`. Không phải mọi module API đều xuất hiện trên Swagger.
 

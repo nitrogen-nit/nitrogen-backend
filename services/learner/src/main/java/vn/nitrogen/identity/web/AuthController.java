@@ -15,9 +15,14 @@ import vn.nitrogen.identity.dto.RegistrationAcceptedResponse;
 import vn.nitrogen.identity.dto.VerifyEmailRequest;
 import vn.nitrogen.identity.service.EmailVerificationService;
 import vn.nitrogen.identity.service.UserRegistrationService;
+import vn.nitrogen.platform.security.access.PublicEndpoint;
 
 /**
  * Endpoint xác thực công khai — gọi được khi chưa đăng nhập.
+ *
+ * <p>Hai endpoint gắn {@link PublicEndpoint}; URL của chúng phải có trong
+ * {@code nitrogen.security.public-post-endpoints} (application.yml của learner) thì
+ * filter chain mới cho request ẩn danh đi qua.
  *
  * <p>Đăng ký trả {@code 202}: tài khoản chưa dùng được cho tới khi xác minh
  * email, và phản hồi không được cho biết email đã tồn tại hay chưa.
@@ -35,6 +40,7 @@ public class AuthController {
         this.emailVerifications = emailVerifications;
     }
 
+    @PublicEndpoint
     @PostMapping("/registrations")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public RegistrationAcceptedResponse register(
@@ -46,6 +52,7 @@ public class AuthController {
                 httpRequest.getHeader(HttpHeaders.USER_AGENT));
     }
 
+    @PublicEndpoint
     @PostMapping("/email-verifications")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void verifyEmail(

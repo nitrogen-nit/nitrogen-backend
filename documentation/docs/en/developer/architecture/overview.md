@@ -1,54 +1,96 @@
 ---
 permalink: /en/developer/architecture/overview.html
 layout: default
-title: "Microservice architecture"
-last_reviewed: 2026-12-09
+title: "System design"
+last_reviewed: 2026-12-15
 lang: en
 ref: developer/architecture/overview
 ---
 
-# Microservice architecture
+# System design
 
-## Current structure
+Nitrogen consists of four Spring Boot services in one Maven multi-module repository. Each service owns its database, and services talk to each other over HTTP and events on RabbitMQ. Keycloak handles sign-in.
 
-| Service / Maven module | Local database | HTTP web / worker | Business modules |
-|---|---|---|---|
-| services/learner | learner_db | 8081 / 9081 | identity, administration, progress, flashcard |
-| services/authoring | authoring_db | 8082 / 9082 | curriculum, chemistry, content, assessment, examination, simulation |
-| services/delivery | delivery_db | 8083 / 9083 | practice |
-| services/notification | notification_db | 8084 / 9084 | email |
+## Architectural drivers
 
-Ports and database names come from each service's `application.yml`. Compose currently starts the web role; the worker is a separate role and does not run on its own while web is up.
+- **Data separated by service:** a service reads and writes only its own database; other services' data comes through an API or an event.
+- **Independent deployment:** one image per service, built and run separately.
+- **Security that does not rely on the internal network:** every service validates access tokens and checks permissions itself, even after a gateway.
+- **No lost events:** events are written in the business transaction and delivered at least once; consumers tolerate duplicates.
+- **Lean operations for a small team:** runs on one machine with Docker Compose and shares technical code through libraries.
 
-```mermaid
-flowchart LR
-  Client[Web / mobile / Swagger] --> ID[learner :8081]
-  Client --> AU[authoring :8082]
-  Client --> PR[delivery :8083]
-  ID --> IDDB[(learner_db)]
-  AU --> AUDB[(authoring_db)]
-  PR --> PRDB[(delivery_db)]
-  NT[notification :8084] --> NTDB[(notification_db)]
-  ID --- MQ[(RabbitMQ)]
-  AU --- MQ
-  PR --- MQ
-  NT --- MQ
-```
+## Top-level design
 
-This is the declared application and infrastructure structure; a broker connection does not mean every business event already has a producer and consumer. notification only consumes events from RabbitMQ; clients do not call it. Plan v3 still adds Keycloak (NIT-175) and Nginx as the entry point (NIT-163); the repository does not declare them yet.
+![Component diagram: client, Keycloak, four services, PostgreSQL and RabbitMQ]({{ '/docs/en/developer/architecture/assets/system-components.svg' | relative_url }})
 
-## Shared libraries
+*Component diagram (UML component diagram)*
 
-- nitrogen-common: base entity, UUIDv7, error model and web exception handler.
-- nitrogen-platform: security, messaging, observability, scheduling, module integration and `nitrogen-defaults.yml`.
-- nitrogen-test-support: Testcontainers, test profile, ArchUnit/Flyway rules in the `nitrogen.testing` package.
+| Component | Responsibility | Interfaces |
+|---|---|---|
+| `learner` (:8081) | Accounts, audit and security events, progress, flashcards | REST, events |
+| `authoring` (:8082) | Curriculum, chemistry data, content, question bank, exams, simulations | REST, events |
+| `delivery` (:8083) | Attempts, answers, grading | REST, events |
+| `notification` (:8084) | Sends email in response to events; takes no client requests | Events |
+| Keycloak | Sign-in, MFA, issuing access tokens | OIDC, JWKS |
+| PostgreSQL | One database per service and one for Keycloak | JDBC |
+| RabbitMQ | Moves events between services | AMQP |
 
-A service has no Maven dependency on another service. The `api` facades work only inside the same JVM; communication between services must go through HTTP/event contracts. The shared libraries share technical code; they do not create a shared integration database.
+### Rationale
 
-## Database and migrations
+| Decision | Why | Trade-off |
+|---|---|---|
+| One database per service | No service depends on another service's schema | No cross-service foreign keys; eventual consistency |
+| Events through a transactional outbox | Events survive broker failures and rolled-back transactions publish nothing | Events arrive a few seconds late; consumers must be idempotent |
+| Local JWT validation against the JWKS | No call to Keycloak per request | Permissions in a token can be stale until it expires |
+| `AccountResolver` maps `(iss, sub)` to `users.id` | Keeps the business UUID independent of Keycloak and blocks locked accounts | One extra lookup per user request |
+| Shared `nitrogen-platform` library | Security, outbox and observability behave the same in every service | A library change means rebuilding every service |
 
-Each service has its own database and `flyway_history`; the integration migrations live in the platform library and are loaded into every database. Local Compose currently uses one PostgreSQL user for all databases: a local convenience, not production permission isolation. Production needs separate credentials and migration permissions per service.
+The decision record is [ADR 0004]({{ '/en/developer/decisions/0004-microservice-split.html' | relative_url }}).
 
-Practice no longer has a foreign key to `identity.users` and no longer calls `IdentityQueryApi`. The current contract requires the token subject to be the UUID `userId`. Settle the issuer, audience, account status and ownership before using the API with real data; see [current security]({{ '/en/developer/security/authentication-and-authorization.html' | relative_url }}).
+## Deployment
 
-See [ownership]({{ '/en/developer/architecture/module-ownership.html' | relative_url }}), [ADR 0004]({{ '/en/developer/decisions/0004-microservice-split.html' | relative_url }}), [messaging]({{ '/en/developer/architecture/messaging.html' | relative_url }}) and [setup]({{ '/en/developer/setup.html' | relative_url }}).
+![Local deployment with Docker Compose]({{ '/docs/en/developer/architecture/assets/deployment-local.svg' | relative_url }})
+
+*Local deployment (UML deployment diagram)*
+
+- `compose.local.yml` runs the containers in the `nitrogen-local` network; ports are bound to `127.0.0.1` only.
+- Service images are built from one `Dockerfile` with `--build-arg SERVICE=<service>` and pushed to `ghcr.io/nitrogen-nit/nitrogen-backend/<service>`.
+- Each service has two roles: `web` (HTTP, outbox publisher) and `worker` (RabbitMQ listeners). Compose runs the `web` role.
+- Commands and configuration are in [setup]({{ '/en/developer/setup.html' | relative_url }}).
+
+## Data model
+
+![Data model: one database per service]({{ '/docs/en/developer/architecture/assets/data-model.svg' | relative_url }})
+
+*Databases and schemas by service (dashed: logical references by UUID)*
+
+- Each module owns one schema; a service's migrations create only the schemas of its own modules.
+- The `integration` schema (`outbox_events`, `processed_messages`) exists in every database and is created by the platform library.
+- References to another service are UUID columns without foreign keys, for example `practice_attempts.user_id`.
+
+The tables per module are listed in [module ownership]({{ '/en/developer/architecture/module-ownership.html' | relative_url }}).
+
+## Inside a service
+
+![The layers of one service and the nitrogen-platform library]({{ '/docs/en/developer/architecture/assets/service-layers.svg' | relative_url }})
+
+*Layers of a service (UML component diagram)*
+
+- `web`: controllers, DTOs, permission annotations. No business logic.
+- `service`: transactions, per-record permission checks (`AccessPolicy`), outbox writes.
+- `repository` + `domain`: Spring Data JPA and entities.
+- Modules in the same service call each other through `api` facades; Spring Modulith checks module boundaries.
+
+## Event flow
+
+![Event flow from the outbox to the consumer]({{ '/docs/en/developer/architecture/assets/event-flow.svg' | relative_url }})
+
+*Path of one event*
+
+A service writes the event to `outbox_events` in the business transaction. `OutboxPublisher` reads the outbox and publishes to `nitrogen.events.v1`; the consumer uses `processed_messages` to skip duplicates. Rejected messages go to the dead letter. Details are in [messaging]({{ '/en/developer/architecture/messaging.html' | relative_url }}).
+
+## Other flows
+
+- Requests with a token and service-to-service calls: [authentication and authorization]({{ '/en/developer/security/authentication-and-authorization.html' | relative_url }}).
+- Registration and email verification: [Identity]({{ '/en/developer/services/identity.html' | relative_url }}).
+- Starting an attempt: [Practice]({{ '/en/developer/services/practice.html' | relative_url }}).

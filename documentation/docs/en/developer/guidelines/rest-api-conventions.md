@@ -72,10 +72,10 @@ code must not drift away from that contract.
 ## Security
 
 - Every endpoint requires authentication by default; anonymous requests get `401`, not `403`.
-- Public endpoints are listed explicitly in `platform/security/SecurityConfig`; today `POST /api/v1/auth/registrations`, `POST /api/v1/auth/email-verifications`, `GET /actuator/health/**`, `/actuator/info`, `/actuator/prometheus` and OpenAPI/Swagger UI. CSRF protection is skipped only for the two public auth endpoints.
-- JWT resource server activates when a JwtDecoder is configured. Role/resource authorization is incomplete; see [current authentication and authorization]({{ '/en/developer/security/authentication-and-authorization.html' | relative_url }}).
-- CSRF remains enabled outside public POST endpoints, including bearer business POSTs. Do not document bearer writes as working without a deliberate CSRF policy.
-- Public management/Swagger matchers describe current code, not a production access-control guarantee.
+- Public endpoints are listed explicitly in `platform/security/SecurityConfig`: `POST /api/v1/auth/registrations`, `POST /api/v1/auth/email-verifications`, `GET /actuator/health/**`, `/actuator/info`, `/actuator/prometheus` and OpenAPI/Swagger UI. The matching methods carry `@PublicEndpoint`.
+- JWT resource server activates when `nitrogen.security.jwt.issuer-uri` is set. Every endpoint carries exactly one permission annotation (`@PublicEndpoint`, `@AuthenticatedEndpoint`, `@TeacherEndpoint`, `@AdminEndpoint`, `@InternalAccountReadEndpoint`); per-record permissions use `AccessPolicy`; see [authentication and authorization]({{ '/en/developer/security/authentication-and-authorization.html' | relative_url }}).
+- CSRF is disabled because the API authenticates only through the `Authorization: Bearer` header. Any future cookie-based path (BFF, session) must re-enable CSRF.
+- Opening management and Swagger in the filter chain does not replace access control at the production gateway.
 
 ## Enforcement
 

@@ -1,12 +1,5 @@
 package vn.nitrogen.platform.security;
 
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
 import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -17,14 +10,6 @@ import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.sun.net.httpserver.HttpServer;
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
-import java.time.Instant;
-import java.util.Date;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -36,8 +21,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.mock.web.MockServletContext;
-import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -46,7 +31,20 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
-import org.junit.jupiter.api.Disabled;
+
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * Signed JWTs through the real security filter and a local HTTP JWKS endpoint.
@@ -54,13 +52,14 @@ import org.junit.jupiter.api.Disabled;
  * <p>Issuer-agnostic: the same checks apply to Spring Authorization Server and Keycloak.
  */
 @Tag("unit")
-@Disabled("NIT-152: bật lại sau Bước 5.2 (CSRF + NitrogenJwtAuthenticationConverter)")
 class OidcResourceServerTest {
 
     private static final String ISSUER = "https://sso.nitrogen.example/realms/nitrogen";
     private static final String AUDIENCE = "nitrogen-api";
+    private static final String USER_CLIENT = "nitrogen-web";
     private static final String LINKED_SUBJECT = "linked-subject";
     private static final String UNLINKED_SUBJECT = "unlinked-subject";
+    private static final String UNAVAILABLE_SUBJECT = "unavailable-subject";
     private static final UUID LINKED_USER_ID = UUID.fromString("7f0c8f8e-1c2d-4a51-9b0e-3a7d2b6c9e01");
     private static HttpServer jwks;
     private static RSAKey signingKey;
@@ -97,10 +96,10 @@ class OidcResourceServerTest {
         context.setServletContext(new MockServletContext());
         context.getEnvironment().setActiveProfiles("oidc");
         context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("test", Map.of(
-                "nitrogen.security.oidc.enabled", "true",
-                "nitrogen.security.oidc.issuer-uri", ISSUER,
-                "nitrogen.security.oidc.jwk-set-uri", "http://127.0.0.1:" + jwks.getAddress().getPort() + "/certs",
-                "nitrogen.security.oidc.audience", AUDIENCE)));
+                "nitrogen.security.jwt.issuer-uri", ISSUER,
+                "nitrogen.security.jwt.jwk-set-uri", "http://127.0.0.1:" + jwks.getAddress().getPort() + "/certs",
+                "nitrogen.security.jwt.audience", AUDIENCE,
+                "nitrogen.security.jwt.user-clients[0]", USER_CLIENT)));
         context.register(WebConfig.class);
         context.refresh();
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
@@ -203,12 +202,6 @@ class OidcResourceServerTest {
                 .andExpect(status().isForbidden());
     }
 
-    @Test
-    void rejectsBlankConfiguration() {
-        assertThatThrownBy(() -> new OidcJwtConfig().oidcJwtDecoder(ISSUER, "", AUDIENCE))
-                .isInstanceOf(IllegalArgumentException.class);
-    }
-
     private void request(String token, int expectedStatus) throws Exception {
         mvc.perform(get("/protected-test").header("Authorization", "Bearer " + token))
                 .andExpect(status().is(expectedStatus));
@@ -228,6 +221,9 @@ class OidcResourceServerTest {
             List<String> roles) throws Exception {
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
                 .issuer(issuer).audience(audience).subject(subject).claim("scope", scope)
+                .claim("typ", "Bearer")
+                .claim("azp", USER_CLIENT)
+                .claim("nitrogen_principal_type", "user")
                 .claim(NitrogenJwtAuthenticationConverter.ROLES_CLAIM, roles)
                 .issueTime(Date.from(Instant.now().minusSeconds(300)))
                 .expirationTime(expiresAt == null ? null : Date.from(expiresAt))
@@ -241,18 +237,36 @@ class OidcResourceServerTest {
     @Configuration
     @EnableWebMvc
     @EnableWebSecurity
-    @Import({SecurityConfig.class, OidcJwtConfig.class, ProtectedController.class})
+    @Import({SecurityConfig.class, JwtDecoderConfig.class, ProtectedController.class})
     static class WebConfig {
 
-        /** Chỉ cùng issuer và LINKED_SUBJECT mới là user ACTIVE đã liên kết. */
         @Bean
         AccountResolver accountResolver() {
-            return (issuer, subject) -> ISSUER.equals(issuer) && LINKED_SUBJECT.equals(subject)
-                    ? Optional.of(LINKED_USER_ID)
-                    : Optional.empty();
+            return jwt -> {
+                if (!ISSUER.equals(jwt.getClaimAsString("iss"))) {
+                    return new AccountResolver.Unknown();
+                }
+
+                return switch (jwt.getSubject()) {
+                    case LINKED_SUBJECT -> new AccountResolver.Active(LINKED_USER_ID);
+                    case UNAVAILABLE_SUBJECT -> new AccountResolver.Unavailable();
+                    case null, default -> new AccountResolver.Unknown();
+                };
+            };
         }
     }
 
+    @Test
+    void returns503WhenAccountLookupIsUnavailable() throws Exception {
+        String bearer = token(
+                ISSUER,
+                AUDIENCE,
+                Instant.now().plusSeconds(300),
+                UNAVAILABLE_SUBJECT,
+                signingKey);
+
+        request(bearer, 503);
+    }
     @RestController
     static class ProtectedController {
         @GetMapping("/protected-test")

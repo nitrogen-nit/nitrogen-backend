@@ -70,10 +70,10 @@ Nitrogen mở REST API qua tầng `web` của từng module nghiệp vụ. Contr
 ## Bảo mật
 
 - Mọi endpoint mặc định cần xác thực; request ẩn danh nhận `401`, không phải `403`.
-- Endpoint công khai được liệt kê tường minh trong `platform/security/SecurityConfig`; hiện gồm `POST /api/v1/auth/registrations`, `POST /api/v1/auth/email-verifications`, `GET /actuator/health/**`, `/actuator/info`, `/actuator/prometheus` và OpenAPI/Swagger UI. Chỉ hai endpoint auth công khai được bỏ qua CSRF.
-- JWT resource server bật khi có cấu hình `JwtDecoder`. Phân quyền theo role và theo resource chưa hoàn thiện; xem [authentication và authorization hiện tại]({{ '/developer/security/authentication-and-authorization.html' | relative_url }}).
-- CSRF vẫn bật ngoài các POST công khai, kể cả POST nghiệp vụ dùng bearer token. Không ghi trong tài liệu rằng thao tác ghi bằng bearer token đã chạy được khi chưa có chính sách CSRF chủ đích.
-- Matcher công khai cho management và Swagger mô tả code hiện tại, không phải bảo đảm kiểm soát truy cập cho production.
+- Endpoint công khai được liệt kê tường minh trong `platform/security/SecurityConfig`, gồm `POST /api/v1/auth/registrations`, `POST /api/v1/auth/email-verifications`, `GET /actuator/health/**`, `/actuator/info`, `/actuator/prometheus` và OpenAPI/Swagger UI. Method tương ứng gắn `@PublicEndpoint`.
+- JWT resource server bật khi có `nitrogen.security.jwt.issuer-uri`. Mỗi endpoint gắn đúng một annotation quyền (`@PublicEndpoint`, `@AuthenticatedEndpoint`, `@TeacherEndpoint`, `@AdminEndpoint`, `@InternalAccountReadEndpoint`); quyền trên bản ghi kiểm bằng `AccessPolicy`; xem [authentication và authorization]({{ '/developer/security/authentication-and-authorization.html' | relative_url }}).
+- CSRF tắt vì API chỉ xác thực bằng header `Authorization: Bearer`. Đường xác thực bằng cookie (BFF, session) trong tương lai phải bật lại CSRF.
+- Việc filter chain mở management và Swagger không thay cho kiểm soát truy cập ở gateway production.
 
 ## Kiểm soát
 

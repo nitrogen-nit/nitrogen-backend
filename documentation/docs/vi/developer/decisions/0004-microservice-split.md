@@ -33,6 +33,11 @@ image; tên là một danh từ nghiệp vụ, kebab-case, không trùng tên mo
 Database local đổi thành `learner_db`, `authoring_db`, `delivery_db`, `notification_db`. Ranh giới
 module và các quy tắc dưới đây không đổi.
 
+Sửa đổi 15/12/2026: quy tắc 5 đổi từ "tin claim `sub`" sang ánh xạ `(iss, sub)` qua
+`AccountResolver`, vì `sub` của Keycloak không phải `users.id` và token hợp lệ không cho
+biết tài khoản còn hoạt động. Chi tiết ở
+[authentication và authorization]({{ '/developer/security/authentication-and-authorization.html' | relative_url }}).
+
 ## Bối cảnh
 
 Nitrogen từng là một ứng dụng Spring Boot với 12 module nghiệp vụ, mỗi module sở
@@ -61,7 +66,7 @@ Repository trở thành Maven multi-module:
 | `services/delivery` | `practice` |
 | `services/notification` | `email` |
 
-Keycloak (NIT-175) sẽ được thêm sau, theo cùng quy tắc. Module của `notification` tên là `email` để không trùng tên service.
+Keycloak chạy như thành phần hạ tầng riêng, với database `keycloak_db`. Module của `notification` tên là `email` để không trùng tên service.
 
 Quy tắc:
 
@@ -79,8 +84,9 @@ Quy tắc:
    `identity`, nơi duy nhất gọi nó hiện nay. Service khác cần audit sau này thì
    hoặc có bảng audit riêng, hoặc publish event để learner tiêu thụ; đó là một
    quyết định riêng.
-5. **delivery tin vào token.** User id lấy từ claim `sub` của request đã xác thực
-   (`AuthenticatedUser.id(...)` trong platform). Module practice không còn hỏi identity
+5. **Service không gọi learner để biết người gọi.** User id của request đã xác thực
+   đọc qua `AuthenticatedUser.id(...)` trong platform; `AccountResolver` ánh xạ
+   `(iss, sub)` của token thành `users.id` và trạng thái tài khoản. Module practice không còn hỏi identity
    user có tồn tại hay không, `StartPracticeAttemptRequest` không còn trường
    `userId`, `GET /api/v1/practice-attempts` liệt kê attempt của chính người gọi,
    và khoá ngoại `fk_attempt_user` bị gỡ. `@ModuleReference("identity")` trên
@@ -104,7 +110,7 @@ vẫn kiểm ranh giới module bên trong từng service.
   `Dockerfile` với `--build-arg SERVICE=<service>`.
 - Compose local chạy một container cho mỗi service trên cổng 8081–8084, dùng một
   container PostgreSQL chứa database của từng service (`scripts/postgres-init`). Mỗi database
-  có role `<service>_owner` (Flyway) và `<service>_app` (runtime, không DDL) riêng (NIT-156). Volume local
+  có role `<service>_owner` (Flyway) và `<service>_app` (runtime, không DDL) riêng. Volume local
   có sẵn không tự chạy lại script khởi tạo database. Hãy giữ dữ liệu cần thiết rồi
   tạo và migrate database một cách tường minh; reset chỉ là lựa chọn khi dữ liệu
   local không cần giữ.
@@ -113,14 +119,11 @@ vẫn kiểm ranh giới module bên trong từng service.
   đã chạy phiên bản cũ phải được migrate bằng cách chép schema practice sang
   `delivery_db` rồi bỏ `fk_attempt_user` ở đó; Flyway sẽ báo lệch checksum
   trên database dùng chung cũ, điều này là dự kiến và không được sửa tại chỗ.
-- delivery cần một issuer tin cậy thoả hợp đồng subject là UUID và cấu hình
-  `spring.security.oauth2.resourceserver.jwt.*`. Keycloak chưa được triển khai (NIT-175) nên chưa có nơi phát token; dùng
-  một issuer bên ngoài đòi hỏi quyết định rõ về ánh xạ định danh và subject. JWT
-  resource server tự bật khi có bean `JwtDecoder`.
+- Keycloak phát token; mỗi service bật JWT resource server khi có
+  `nitrogen.security.jwt.issuer-uri` và tự kiểm token bằng JWKS.
 - Ngưỡng coverage giờ áp dụng theo từng Maven module.
-- Endpoint GET attempt theo id hiện chưa kiểm tra chủ sở hữu. Chính sách role/
-  authority, kiểm tra audience và hành vi CSRF cho thao tác ghi dùng bearer token
-  vẫn là việc cần làm tiếp; việc tách service không tự đem lại các bảo đảm đó.
+- Tách service không tự đem lại kiểm tra chủ sở hữu, phân quyền theo role hay
+  kiểm audience; mỗi service phải áp dụng chúng qua thư viện platform.
 
 ## Phương án đã cân nhắc
 

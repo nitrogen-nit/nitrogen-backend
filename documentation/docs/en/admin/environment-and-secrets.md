@@ -69,6 +69,13 @@ These have no default outside `local` and must be set for `dev` and `prod`.
 | `NITROGEN_DB_PASSWORD` | Secret | — | AWS Secrets Manager or SSM SecureString `/nitrogen/dev/db/password`; Hetzner host secret | Spring datasource |
 | `NITROGEN_DB_MIGRATION_USER` | Variable | `learner_owner` | GitHub Environment variable; migration step env | Flyway (owner role, DDL). Falls back to `NITROGEN_DB_USER` |
 | `NITROGEN_DB_MIGRATION_PASSWORD` | Secret | — | Migration step secret | Flyway. Falls back to `NITROGEN_DB_PASSWORD` |
+| `NITROGEN_JWT_ISSUER_URI` | Variable | `https://auth.example/realms/nitrogen` | GitHub Environment variable; Hetzner runtime env | Accepted `iss` claim. Required in dev/prod |
+| `NITROGEN_JWT_JWK_SET_URI` | Variable | `https://auth.example/realms/nitrogen/protocol/openid-connect/certs` | GitHub Environment variable; Hetzner runtime env | Public keys for signature checks. Required in dev/prod |
+| `NITROGEN_JWT_AUDIENCE` | Variable | `nitrogen-api` | GitHub Environment variable | Value the `aud` claim must contain. Defaults to `nitrogen-api` |
+| `NITROGEN_JWT_TOKEN_TYPE` | Variable | `Bearer` | — | Accepted `typ` claim; empty skips the check. Defaults to `Bearer` |
+| `NITROGEN_JWT_USER_ID_CLAIM` | Variable | `sub` | — | Claim holding the user id (UUID). Used only by `ClaimAccountResolver` (dev/test, when `allow-claim-account-resolver=true`) |
+| `NITROGEN_JWT_USER_CLIENTS` | Variable | `nitrogen-web` | GitHub Environment variable | Clients (`azp`) allowed to send user tokens, comma-separated. Defaults to `nitrogen-web` |
+| `NITROGEN_JWT_SERVICE_CLIENTS` | Variable | `delivery-service` | GitHub Environment variable | Clients (`azp`) allowed to call as a service, comma-separated. Defaults to `delivery-service` |
 | `NITROGEN_RABBIT_HOST` | Variable | `rabbitmq.internal` | GitHub Environment variable; AWS SSM `/nitrogen/dev/rabbit/host`; Hetzner runtime env | Spring AMQP |
 | `NITROGEN_RABBIT_PORT` | Variable | `5672` | GitHub Environment variable; AWS SSM `/nitrogen/dev/rabbit/port`; Hetzner runtime env | Spring AMQP |
 | `NITROGEN_RABBIT_USER` | Variable | `nitrogen_app` | GitHub Environment variable; AWS SSM `/nitrogen/dev/rabbit/user`; Hetzner runtime env | Spring AMQP |
@@ -88,7 +95,7 @@ enabled outside a laptop: its default is `http://localhost:4318/v1/traces`.
 | `NITROGEN_TRACING_ENABLED` | `false` | `false` | `true` | `true` | Micrometer/OpenTelemetry tracing |
 | `NITROGEN_TRACING_SAMPLING_PROBABILITY` | `0.0` | `0.0` | `1.0` | `0.1` | Trace sampling |
 | `NITROGEN_OTLP_ENDPOINT` | `http://localhost:4318/v1/traces` | same | collector URL | collector URL | OTLP trace export |
-| `NITROGEN_WEB_PORT` | per service, `8081`–`8084` | per service, `8081`–`8084` | — | — | JVM web server port; Compose currently fixes mappings to 8081–8084 |
+| `NITROGEN_WEB_PORT` | per service, `8081`–`8084` | per service, `8081`–`8084` | — | — | JVM web server port; Compose fixes the mappings to 8081–8084 |
 | `NITROGEN_WORKER_PORT` | per service, `9081`–`9084` | — | — | — | `worker` server port |
 | `NITROGEN_RABBIT_PREFETCH` | `10` | | | | Worker listener prefetch |
 | `NITROGEN_RABBIT_CONCURRENCY` | `2` | | | | Worker listener consumers |
@@ -113,6 +120,10 @@ Outbox settings are described in [Messaging]({{ '/en/developer/architecture/mess
 | `NITROGEN_WEB_SCHEME` | `http` | Startup URL logged by `WebStartupReporter`; `open-browser-when-ready.sh` |
 | `NITROGEN_WEB_HOST` | `localhost` | Same as above |
 | `NITROGEN_RABBIT_MANAGEMENT_PORT` | `15672` | RabbitMQ Management UI host port |
+| `NITROGEN_KEYCLOAK_VERSION` | `26.5.6` | Keycloak image tag in `compose.local.yml` |
+| `NITROGEN_KEYCLOAK_OWNER_PASSWORD` | `NITROGEN_SERVICE_DB_PASSWORD`, then `nitrogen` | Password of the `keycloak_owner` role Keycloak uses to reach `keycloak_db` |
+| `NITROGEN_KEYCLOAK_ADMIN_USERNAME` | empty | Local Keycloak bootstrap admin user (`KC_BOOTSTRAP_ADMIN_USERNAME`) |
+| `NITROGEN_KEYCLOAK_ADMIN_PASSWORD` | empty | Local Keycloak bootstrap admin password |
 | `NITROGEN_HIBERNATE_SQL_LOG_LEVEL` | `WARN` | `org.hibernate.SQL` level under `local` |
 | `NITROGEN_DOCKER_OTLP_ENDPOINT` | `http://host.docker.internal:4318/v1/traces` | OTLP endpoint for the Compose backend container |
 

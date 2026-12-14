@@ -1,45 +1,122 @@
 ---
 permalink: /developer/security/authentication-and-authorization.html
 layout: default
-title: "Authentication và authorization hiện tại"
-last_reviewed: 2026-12-09
+title: "Authentication và authorization"
+last_reviewed: 2026-12-15
 lang: vi
 ref: developer/security/authentication-and-authorization
 ---
 
-# Authentication và authorization hiện tại
+# Authentication và authorization
 
-## Filter chain dùng chung
+Keycloak phát access token; mỗi service là một OAuth 2.0 resource server, tự kiểm JWT bằng JWKS đã cache và không gọi Keycloak ở từng request. Code nằm trong `libs/nitrogen-platform/src/main/java/vn/nitrogen/platform/security/`.
 
-SecurityConfig nằm trong libs/nitrogen-platform/src/main/java/vn/nitrogen/platform/security/. Mỗi service dùng STATELESS, tắt HTTP Basic và form login. Resource server JWT được bật khi Spring tạo được JwtDecoder, thường qua issuer-uri hoặc jwk-set-uri.
+## Request của người dùng
 
-Public GET gồm actuator health/info/prometheus; Swagger/OpenAPI được mở. Public POST lấy từ nitrogen.security.public-post-endpoints; chỉ learner hiện khai báo đăng ký và xác minh email. Các request còn lại yêu cầu authentication.
-
-CSRF vẫn bật kể cả khi JWT được cấu hình, chỉ miễn public POST đã khai báo. Vì vậy bearer POST nghiệp vụ có thể bị từ chối nếu thiếu CSRF token; tài liệu không coi luồng ghi bằng bearer là đã sẵn sàng production. Cần quyết định và kiểm thử chính sách CSRF theo loại credential trước khi thay đổi code.
-
-## Token và định danh
-
-AuthenticatedUser.id(authentication) đọc Authentication.getName() và parse thành UUID. Với cấu hình JWT mặc định, tên lấy từ sub. Contract hiện tại yêu cầu issuer phát sub đúng UUID userId Nitrogen; không còn cổng AccountResolver hoặc ánh xạ (iss, sub) trong code.
-
-Không thể đổi sang issuer có subject riêng bằng cách chỉ sửa URL và giả định subject đó trùng users.id. Muốn dùng issuer ngoài cần thiết kế liên kết danh tính hoặc một claim userId tin cậy, rồi sửa converter/kiểm thử tương ứng.
-
-## Cấu hình resource server
-
-Ví dụ khi chạy một service với issuer đã được triển khai và đáp ứng contract subject:
-
-```bash
-SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=https://issuer.example.com \
-  ./scripts/run-web-dev.sh delivery
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant D as JwtDecoder
+    participant V as Converter
+    participant R as AccountResolver
+    participant E as Endpoint
+    C->>D: Authorization: Bearer token
+    D->>D: Kiểm chữ ký, iss, aud, exp, typ
+    D->>V: Jwt hợp lệ
+    V->>V: Phân loại principal (nitrogen_principal_type, azp)
+    V->>R: resolve(iss, sub)
+    R-->>V: Active(userId)
+    V->>E: NitrogenPrincipal(userId, roles)
+    E->>E: @PreAuthorize, rồi AccessPolicy
+    E-->>C: 2xx
 ```
 
-Đây là URL ví dụ, không phải server trong Compose. JWK Set có thể cấu hình qua SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI. Chỉ đặt JWKS URI không tự bảo đảm issuer được kiểm tra; yêu cầu audience, scope, role và danh tính service caller phải được cấu hình/kiểm thử tường minh. Không nhận ID token làm access token.
+| Dừng ở bước | Kết quả |
+|---|---|
+| Không có token | 401, không body |
+| 2: token sai, hết hạn, sai `iss`/`aud`/`typ` | 401 `invalid_token` |
+| 4: principal không hợp lệ | 401 `invalid_token` |
+| 6: `Inactive` hoặc `Unknown` | 401 `invalid_token` |
+| 6: `Unavailable` (không tra được tài khoản) | 503, không body |
+| 8: annotation từ chối | 403 ProblemDetail `ACCESS_DENIED` |
+| 8: `AccessPolicy` từ chối | 403, hoặc 404 nếu policy ghi đè `denied()` |
 
-## Chức năng đã có và còn thiếu
+## Service gọi service
 
-Identity hiện có POST /api/v1/auth/registrations và POST /api/v1/auth/email-verifications. Schema có bảng refresh/reset/OAuth không đồng nghĩa đã có HTTP login, phát access token, refresh hoặc reset password. Chưa có Keycloak/Authorization Server trong repo.
+```mermaid
+sequenceDiagram
+    participant S as delivery
+    participant K as Keycloak
+    participant L as learner
+    S->>K: client_credentials (delivery-service)
+    K-->>S: token: principal service, aud nitrogen-learner-internal, scope accounts:read
+    S->>L: Gọi API nội bộ + Bearer token
+    L->>L: Kiểm token, NitrogenServicePrincipal, @InternalAccountReadEndpoint
+    L-->>S: 200
+```
 
-Practice lấy caller cho thao tác tạo và liệt kê attempt. Tuy nhiên GET /api/v1/practice-attempts/{attemptId} hiện gọi findById(attemptId) mà chưa kiểm chủ sở hữu. Đây là giới hạn cần sửa ở code và test riêng; cập nhật tài liệu không thay đổi hành vi này.
+Token service không đi qua `AccountResolver` và chỉ có authority `SCOPE_*`.
 
-Service không hỏi learner về trạng thái tài khoản mỗi request. JWT hợp lệ không chứng minh user hiện chưa bị khoá; cần chốt TTL, thu hồi hoặc projection/introspection phù hợp. Role toàn cục và quyền tài nguyên chưa hoàn thiện; prefix internal hay chạy ở mạng riêng không tự tạo authorization.
+## Phân loại principal
 
-Xem [Identity]({{ '/developer/services/identity.html' | relative_url }}), [REST conventions]({{ '/developer/guidelines/rest-api-conventions.html' | relative_url }}) và [review checklist]({{ '/developer/guidelines/review-checklist.html' | relative_url }}).
+`NitrogenJwtAuthenticationConverter` nhận một token khi cả ba điều kiện khớp; còn lại trả 401.
+
+| Loại | `nitrogen_principal_type` | `azp` thuộc | `aud` chứa | Kết quả |
+|---|---|---|---|---|
+| Người dùng | `user` | `user-clients` | `audience` | `NitrogenPrincipal`; authority `ROLE_*`, `SCOPE_*`, `PRINCIPAL_USER` |
+| Service | `service` | `service-clients` | một giá trị của `service-audiences` | `NitrogenServicePrincipal`; authority `SCOPE_*` |
+
+Role đọc từ `realm_access.roles` và claim `roles`, chỉ giữ `STUDENT`, `TEACHER`, `ADMIN`.
+
+## AccountResolver
+
+`AccountResolver.resolve(jwt)` trả `Active(userId)`, `Inactive`, `Unknown` hoặc `Unavailable`. `JwtDecoderConfig` chọn resolver theo thứ tự:
+
+1. Bean `AccountResolver` của service (learner tra database, service khác tra projection tài khoản).
+2. `ClaimAccountResolver`, chỉ khi `allow-claim-account-resolver=true` và profile là `local`, `dev` hoặc `test`: đọc UUID từ claim `user-id-claim`.
+3. Resolver luôn trả `Unavailable`, để thiếu cấu hình thì từ chối chứ không cho qua.
+
+## Phân quyền
+
+Mỗi endpoint gắn đúng một annotation trong `vn.nitrogen.platform.security.access`:
+
+| Annotation | Ai gọi được |
+|---|---|
+| `@PublicEndpoint` | Mọi người; URL phải có trong `nitrogen.security.public-post-endpoints` |
+| `@AuthenticatedEndpoint` | Người dùng đã đăng nhập |
+| `@TeacherEndpoint` | `TEACHER`, `ADMIN` |
+| `@AdminEndpoint` | `ADMIN` |
+| `@InternalAccountReadEndpoint` | Service có scope `accounts:read` |
+
+Quyền trên bản ghi kiểm ở service layer bằng lớp con của `AccessPolicy<T>`: mặc định chủ sở hữu đọc và sửa, `ADMIN` chỉ đọc.
+
+Lấy người gọi bằng `@AuthenticationPrincipal NitrogenPrincipal` trong controller, hoặc `AuthenticatedUser.principal(...)` / `AuthenticatedUser.id(...)` ở chỗ khác. Không lấy user id từ body hay path.
+
+## Cấu hình
+
+Resource server chỉ bật khi có `nitrogen.security.jwt.issuer-uri` (profile `dev`, `prod`). Profile `local` và `test` không khai báo nên mọi API nghiệp vụ trả 401.
+
+| Thuộc tính `nitrogen.security.jwt.*` | Biến môi trường | Mặc định |
+|---|---|---|
+| `issuer-uri` | `NITROGEN_JWT_ISSUER_URI` | bắt buộc |
+| `jwk-set-uri` | `NITROGEN_JWT_JWK_SET_URI` | bắt buộc |
+| `audience` | `NITROGEN_JWT_AUDIENCE` | `nitrogen-api` |
+| `token-type` | `NITROGEN_JWT_TOKEN_TYPE` | `Bearer` |
+| `user-clients` | `NITROGEN_JWT_USER_CLIENTS` | `nitrogen-web` |
+| `service-clients` | `NITROGEN_JWT_SERVICE_CLIENTS` | `delivery-service` |
+| `service-audiences` | YAML của service | rỗng; learner: `nitrogen-learner-internal` |
+| `user-id-claim`, `allow-claim-account-resolver` | YAML | `sub`, `false` |
+
+Session `STATELESS`, CSRF tắt vì chỉ dùng header `Authorization: Bearer`. Health, info, prometheus và Swagger mở công khai.
+
+## Keycloak local
+
+`docker compose -f compose.local.yml --env-file .env.local up -d keycloak` chạy Keycloak ở http://localhost:8180 với database `keycloak_db`, nạp realm từ `infra/keycloak/realms/nitrogen-realm.json`:
+
+| Client | Loại | Dùng cho |
+|---|---|---|
+| `nitrogen-web` | Public, Authorization Code + PKCE | Token người dùng, `aud=nitrogen-api` |
+| `delivery-service` | Confidential, client credentials | Token service, `aud=nitrogen-learner-internal`, scope `accounts:read` |
+
+Xem thêm [Identity]({{ '/developer/services/identity.html' | relative_url }}) và [REST conventions]({{ '/developer/guidelines/rest-api-conventions.html' | relative_url }}).
