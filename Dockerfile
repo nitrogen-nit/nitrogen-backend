@@ -3,6 +3,12 @@
 # Một Dockerfile cho mọi service; chọn service bằng build arg:
 #   docker build --build-arg SERVICE=learner -t nitrogen-learner .
 # SERVICE là tên thư mục dưới services/.
+#
+# Hai cách tạo image, cùng một runtime:
+#   - mặc định (stage from-source): build JAR bên trong Docker, dùng cho chạy local;
+#   - --target prebuilt: chép JAR đã build sẵn ở dist/<service>/app.jar. CI dùng
+#     cách này để image chứa đúng JAR đã build và quét, không tải lại Maven và
+#     dependency trong Docker.
 
 ARG SERVICE=learner
 
@@ -19,8 +25,7 @@ COPY services services
 # -am: build kèm các thư viện mà service phụ thuộc, không build service khác.
 RUN ./mvnw -B --no-transfer-progress -pl "services/${SERVICE}" -am package -DskipTests
 
-FROM eclipse-temurin:21-jre-alpine
-ARG SERVICE
+FROM eclipse-temurin:21-jre-alpine AS runtime
 WORKDIR /app
 
 # Nâng toàn bộ package của image gốc lên bản vá mới nhất trong cùng nhánh Alpine,
@@ -28,8 +33,6 @@ WORKDIR /app
 RUN apk upgrade --no-cache \
     && addgroup -S nitrogen \
     && adduser -S -G nitrogen nitrogen
-
-COPY --from=build /workspace/services/${SERVICE}/target/${SERVICE}-*.jar /app/app.jar
 
 ENV JAVA_OPTS="" \
     SPRING_PROFILES_ACTIVE=web
@@ -40,3 +43,12 @@ USER nitrogen:nitrogen
 EXPOSE 8081 8082 8083 8084
 
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]
+
+FROM runtime AS prebuilt
+ARG SERVICE
+COPY dist/${SERVICE}/app.jar /app/app.jar
+
+# Stage cuối là mặc định khi không truyền --target.
+FROM runtime AS from-source
+ARG SERVICE
+COPY --from=build /workspace/services/${SERVICE}/target/${SERVICE}-*.jar /app/app.jar
