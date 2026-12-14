@@ -54,7 +54,7 @@ Chi tiết quyết định ở [ADR 0004]({{ '/developer/decisions/0004-microser
 *Triển khai local (UML deployment diagram)*
 
 - `compose.local.yml` chạy các container trong network `nitrogen-local`; cổng chỉ mở trên `127.0.0.1`.
-- Image của service build từ một `Dockerfile` với `--build-arg SERVICE=<service>`, đẩy lên `ghcr.io/nitrogen-nit/nitrogen-backend/<service>`.
+- Image của service build từ một `Dockerfile` với `--build-arg SERVICE=<service>`, đẩy lên `ghcr.io/nitrogen-nit/nitrogen-backend/<service>`. CI build JAR một lần ngoài Docker rồi dùng `--target prebuilt` để chép đúng JAR đó vào image; build mặc định (local, Compose) tự build JAR trong Docker.
 - Mỗi service có hai vai trò: `web` (HTTP, outbox publisher) và `worker` (listener RabbitMQ). Compose chạy vai trò `web`.
 - Lệnh chạy và cấu hình ở [setup]({{ '/developer/setup.html' | relative_url }}).
 

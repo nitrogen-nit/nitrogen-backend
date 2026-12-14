@@ -84,6 +84,9 @@ jobs:
           test -n "$jar_source"
           jar_name="${SERVICE}-${git_sha}.jar"
           cp "$jar_source" "$service_target/$jar_name"
+          # Dockerfile --target prebuilt chép đúng JAR này vào image.
+          mkdir -p "dist/${SERVICE}"
+          cp "$jar_source" "dist/${SERVICE}/app.jar"
 
           version="sha-$git_sha"
           tags="${IMAGE_NAME}:sha-${git_sha}"
@@ -109,6 +112,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
+          target: prebuilt
           load: true
           build-args: |
             SERVICE=${{ matrix.service }}

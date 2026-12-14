@@ -54,7 +54,7 @@ The decision record is [ADR 0004]({{ '/en/developer/decisions/0004-microservice-
 *Local deployment (UML deployment diagram)*
 
 - `compose.local.yml` runs the containers in the `nitrogen-local` network; ports are bound to `127.0.0.1` only.
-- Service images are built from one `Dockerfile` with `--build-arg SERVICE=<service>` and pushed to `ghcr.io/nitrogen-nit/nitrogen-backend/<service>`.
+- Service images are built from one `Dockerfile` with `--build-arg SERVICE=<service>` and pushed to `ghcr.io/nitrogen-nit/nitrogen-backend/<service>`. CI builds the JAR once outside Docker and uses `--target prebuilt` to copy that exact JAR into the image; the default build (local, Compose) builds the JAR inside Docker.
 - Each service has two roles: `web` (HTTP, outbox publisher) and `worker` (RabbitMQ listeners). Compose runs the `web` role.
 - Commands and configuration are in [setup]({{ '/en/developer/setup.html' | relative_url }}).
 
