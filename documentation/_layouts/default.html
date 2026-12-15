@@ -73,14 +73,21 @@
   <div class="layout">
     <nav class="sidebar" id="sidebar" aria-label="{% if lang == "en" %}Documentation navigation{% else %}Mục lục tài liệu{% endif %}">
       {%- for section in navigation %}
-      <div class="nav-section">
-        <p class="nav-heading">{{ section.title }}</p>
+      {%- assign section_active = false -%}
+      {%- for item in section.items -%}
+        {%- if item.url == page.url -%}
+          {%- assign section_active = true -%}
+          {%- break -%}
+        {%- endif -%}
+      {%- endfor %}
+      <details class="nav-section"{% if section_active %} open{% elsif forloop.first %}{% if page.url == '/' or page.url == '/en/' %} open{% endif %}{% endif %}>
+        <summary class="nav-heading">{{ section.title }}</summary>
         <ul class="nav-list">
           {%- for item in section.items %}
           <li><a href="{{ item.url | relative_url }}"{% if item.url == page.url %} aria-current="page"{% endif %}>{{ item.title }}</a></li>
           {%- endfor %}
         </ul>
-      </div>
+      </details>
       {%- endfor %}
     </nav>
 

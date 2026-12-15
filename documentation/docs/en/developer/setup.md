@@ -193,11 +193,11 @@ sequenceDiagram
     participant DB as PostgreSQL
     Dev->>App: Start with web,local
     App->>Flyway: Check migrations
-    Flyway->>DB: Read history and verify checksums
+    Flyway->>DB: Validate history
     Flyway->>DB: Apply missing migrations
     Flyway->>DB: Write flyway_schema_history
     App->>DB: Hibernate validates mapping
-    App-->>Dev: Application ready if every step succeeds
+    App-->>Dev: Ready
 ```
 
 Naming for new files:

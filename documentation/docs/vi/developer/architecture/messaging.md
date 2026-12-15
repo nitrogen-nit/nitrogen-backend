@@ -16,7 +16,22 @@ Mã integration/messaging nằm trong libs/nitrogen-platform, nhưng mỗi servi
 
 ## Tổng quan
 
-![Luồng event từ outbox tới consumer]({{ '/docs/vi/developer/architecture/assets/event-flow.svg' | relative_url }})
+```mermaid
+sequenceDiagram
+    participant S as Service
+    participant D as PostgreSQL
+    participant P as Publisher
+    participant R as RabbitMQ
+    participant C as Consumer
+    S->>D: Ghi dữ liệu + outbox
+    P->>D: Lấy event đã commit
+    P->>R: Publish
+    R-->>P: Confirm
+    P->>D: PUBLISHED
+    R->>C: Giao event
+    Note over C: Chống trùng và commit
+    C-->>R: ACK
+```
 
 *Đường đi của một event*
 
@@ -73,16 +88,15 @@ Bảng `integration.outbox_events`; vòng đời một row:
 
 ```mermaid
 sequenceDiagram
-    autonumber
     participant P as OutboxPublisher
     participant DB as outbox_events
     participant MQ as RabbitMQ
-    P->>DB: Claim PENDING (FOR UPDATE SKIP LOCKED), ghi lease, commit
-    P->>MQ: Publish envelope (confirm + mandatory)
+    P->>DB: Lấy lượt xử lý
+    P->>MQ: Gửi event
     alt ack
         P->>DB: PUBLISHED
-    else nack, return, timeout, lỗi
-        P->>DB: retry_count + 1, lùi next_retry_at, hết lượt thì FAILED
+    else Gửi lỗi
+        P->>DB: Thử lại hoặc FAILED
     end
 ```
 
@@ -121,13 +135,13 @@ Consumer trong module dùng `RabbitIdempotentConsumer` với manual acknowledgem
 ```mermaid
 sequenceDiagram
     participant MQ as RabbitMQ
-    participant C as RabbitIdempotentConsumer
-    participant V as MessageEnvelopeValidator
+    participant C as Consumer
+    participant V as Validator
     participant DB as PostgreSQL
     MQ->>C: deliver(envelope)
     C->>V: validate envelope
     C->>DB: BEGIN
-    C->>DB: INSERT processed_messages (consumer_name, message_id) ON CONFLICT DO NOTHING
+    C->>DB: INSERT processed_messages
     alt row mới
         C->>DB: business side effect (handler)
         C->>DB: COMMIT → PROCESSED

@@ -194,11 +194,11 @@ sequenceDiagram
     participant DB as PostgreSQL
     Dev->>App: Khởi động với web,local
     App->>Flyway: Kiểm tra migration
-    Flyway->>DB: Đọc lịch sử và kiểm tra checksum
+    Flyway->>DB: Kiểm lịch sử
     Flyway->>DB: Chạy migration còn thiếu
     Flyway->>DB: Ghi flyway_schema_history
     App->>DB: Hibernate validate mapping
-    App-->>Dev: Ứng dụng sẵn sàng nếu các bước thành công
+    App-->>Dev: Sẵn sàng
 ```
 
 Quy ước file mới:

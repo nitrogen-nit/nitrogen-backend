@@ -156,7 +156,7 @@ function showSource(container) {
 async function renderDiagrams() {
   if (diagrams.length === 0) return;
   try {
-    mermaidModule ??= (await import("https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs")).default;
+    mermaidModule ??= (await import("https://cdn.jsdelivr.net/npm/mermaid@11.12.2/dist/mermaid.esm.min.mjs")).default;
   } catch {
     diagrams.forEach(showSource);
     return;
@@ -164,11 +164,42 @@ async function renderDiagrams() {
 
   mermaidModule.initialize({
     startOnLoad: false,
-    theme: currentTheme() === "dark" ? "dark" : "neutral",
+    theme: "base",
+    themeVariables: currentTheme() === "dark"
+      ? {
+          darkMode: true,
+          primaryColor: "#202a38",
+          primaryTextColor: "#e9edf4",
+          primaryBorderColor: "#64758c",
+          lineColor: "#a1adc0",
+          secondaryColor: "#1a2432",
+          tertiaryColor: "#17212d",
+          noteBkgColor: "#202a38",
+          noteTextColor: "#e9edf4",
+          noteBorderColor: "#64758c",
+        }
+      : {
+          primaryColor: "#f8fafc",
+          primaryTextColor: "#172438",
+          primaryBorderColor: "#a6b2c3",
+          lineColor: "#52647b",
+          secondaryColor: "#eef3fa",
+          tertiaryColor: "#f5f7fa",
+          noteBkgColor: "#eef3fa",
+          noteTextColor: "#172438",
+          noteBorderColor: "#a6b2c3",
+        },
     fontFamily: getComputedStyle(document.body).fontFamily,
     securityLevel: "strict",
-    // Đường nối vuông góc, không cong (quy ước vẽ sơ đồ trong guidelines/documentation).
-    flowchart: { curve: "step" },
+    flowchart: { curve: "step", htmlLabels: false },
+    sequence: {
+      rightAngles: true,
+      mirrorActors: false,
+      wrap: false,
+      actorMargin: 64,
+      messageMargin: 44,
+      noteMargin: 12,
+    },
   });
 
   for (const [index, container] of diagrams.entries()) {

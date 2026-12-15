@@ -12,15 +12,17 @@ ref: developer/development-process
 This page follows a change from a Jira task to the `main` branch. The branch and commit conventions come from the repository's Git history; the job list comes from `.github/workflows/`.
 
 ```mermaid
-flowchart LR
-    Jira[Task NIT-xxx] --> Feature[feat/nit-xxx-description]
-    Feature --> Local[Local tests + self review]
-    Local --> PR[PR feature → dev]
-    PR --> CI[CI + review]
-    CI --> Dev[Squash merge into dev]
-    Dev --> Release[PR dev → main]
-    Release --> Main[Merge main]
-    Main --> Image[Build image + Trivy + GHCR]
+sequenceDiagram
+    participant D as Developer
+    participant G as GitHub
+    participant C as CI
+    participant R as GHCR
+    D->>G: PR feature → dev
+    G->>C: Run checks
+    C-->>G: CI result
+    D->>G: PR dev → main
+    G->>C: Build + Trivy
+    C->>R: Publish image
 ```
 
 ## Pick up a task

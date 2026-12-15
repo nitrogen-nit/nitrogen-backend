@@ -16,7 +16,22 @@ The integration/messaging code lives in `libs/nitrogen-platform`, but each servi
 
 ## Overview
 
-![Event flow from the outbox to the consumer]({{ '/docs/en/developer/architecture/assets/event-flow.svg' | relative_url }})
+```mermaid
+sequenceDiagram
+    participant S as Service
+    participant D as PostgreSQL
+    participant P as Publisher
+    participant R as RabbitMQ
+    participant C as Consumer
+    S->>D: Save data + outbox
+    P->>D: Claim committed event
+    P->>R: Publish
+    R-->>P: Confirm
+    P->>D: PUBLISHED
+    R->>C: Deliver event
+    Note over C: Deduplicate and commit
+    C-->>R: ACK
+```
 
 *Path of one event*
 
@@ -73,16 +88,15 @@ Table `integration.outbox_events`; the life cycle of a row:
 
 ```mermaid
 sequenceDiagram
-    autonumber
     participant P as OutboxPublisher
     participant DB as outbox_events
     participant MQ as RabbitMQ
-    P->>DB: Claim PENDING (FOR UPDATE SKIP LOCKED), write lease, commit
-    P->>MQ: Publish envelope (confirm + mandatory)
+    P->>DB: Claim event
+    P->>MQ: Publish event
     alt ack
         P->>DB: PUBLISHED
-    else nack, return, timeout, error
-        P->>DB: retry_count + 1, push back next_retry_at, FAILED when out of retries
+    else Publish failed
+        P->>DB: Retry or mark FAILED
     end
 ```
 
@@ -121,13 +135,13 @@ Module consumers use `RabbitIdempotentConsumer` with manual acknowledgement:
 ```mermaid
 sequenceDiagram
     participant MQ as RabbitMQ
-    participant C as RabbitIdempotentConsumer
-    participant V as MessageEnvelopeValidator
+    participant C as Consumer
+    participant V as Validator
     participant DB as PostgreSQL
     MQ->>C: deliver(envelope)
     C->>V: validate envelope
     C->>DB: BEGIN
-    C->>DB: INSERT processed_messages (consumer_name, message_id) ON CONFLICT DO NOTHING
+    C->>DB: INSERT processed_messages
     alt new row
         C->>DB: business side effect (handler)
         C->>DB: COMMIT → PROCESSED

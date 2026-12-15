@@ -27,12 +27,11 @@ Người gọi lấy từ `AuthenticatedUser.id`, không lấy từ body.
 
 ```mermaid
 sequenceDiagram
-    autonumber
     participant C as Client
-    participant W as PracticeAttemptController
-    participant S as PracticeAttemptService
+    participant W as Controller
+    participant S as Practice service
     participant DB as delivery_db
-    C->>W: POST attemptKind, originType, originId, idempotencyKey?
+    C->>W: POST attempt
     W->>S: start(userId, request)
     S->>DB: Tìm theo (userId, idempotencyKey)
     alt Đã có
