@@ -111,7 +111,14 @@ Session `STATELESS`, CSRF tắt vì chỉ dùng header `Authorization: Bearer`. 
 
 ## Keycloak local
 
-`docker compose -f compose.local.yml --env-file .env.local up -d keycloak` chạy Keycloak ở http://localhost:8180 với database `keycloak_db`, nạp realm từ `infra/keycloak/realms/nitrogen-realm.json`:
+Khởi động Keycloak:
+
+```bash
+docker compose -f compose.local.yml --env-file .env.local \
+  up -d keycloak
+```
+
+Keycloak chạy ở [http://localhost:8180](http://localhost:8180), dùng database `keycloak_db` và nạp realm từ `infra/keycloak/realms/nitrogen-realm.json`.
 
 | Client | Loại | Dùng cho |
 |---|---|---|

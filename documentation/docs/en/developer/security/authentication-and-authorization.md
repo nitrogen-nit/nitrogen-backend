@@ -111,7 +111,14 @@ Sessions are `STATELESS` and CSRF is disabled because only the `Authorization: B
 
 ## Local Keycloak
 
-`docker compose -f compose.local.yml --env-file .env.local up -d keycloak` runs Keycloak at http://localhost:8180 on database `keycloak_db` and imports the realm from `infra/keycloak/realms/nitrogen-realm.json`:
+Start Keycloak:
+
+```bash
+docker compose -f compose.local.yml --env-file .env.local \
+  up -d keycloak
+```
+
+Keycloak runs at [http://localhost:8180](http://localhost:8180), uses `keycloak_db`, and imports the realm from `infra/keycloak/realms/nitrogen-realm.json`.
 
 | Client | Type | Used for |
 |---|---|---|
