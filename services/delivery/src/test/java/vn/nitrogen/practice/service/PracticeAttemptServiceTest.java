@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -128,19 +129,54 @@ class PracticeAttemptServiceTest {
                         assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.VALIDATION_FAILED));
     }
 
+
     @Test
     void returnsAttemptByIdOrNotFound() {
         UUID userId = UUID.randomUUID();
+        UUID anotherUserId = UUID.randomUUID();
         UUID originId = UUID.randomUUID();
-        PracticeAttempt existing = attempt(userId, originId, 4, null);
-        UUID missingId = UUID.nameUUIDFromBytes("missing".getBytes(StandardCharsets.UTF_8));
-        attempts.attemptsById.put(existing.getId(), existing);
 
-        assertThat(service.findById(existing.getId()).attemptNo()).isEqualTo(4);
-        assertThatThrownBy(() -> service.findById(missingId))
-                .isInstanceOfSatisfying(BusinessException.class, ex ->
-                        assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.ATTEMPT_NOT_FOUND));
+        PracticeAttempt existing = attempt(
+                userId,
+                originId,
+                4,
+                null
+        );
+
+        UUID missingId = UUID.nameUUIDFromBytes(
+                "missing".getBytes(StandardCharsets.UTF_8)
+        );
+
+        attempts.attemptsById.put(
+                existing.getId(),
+                existing
+        );
+
+        assertThat(
+                service.findById(existing.getId(), userId)
+                        .attemptNo()
+        ).isEqualTo(4);
+
+        assertThatThrownBy(
+                () -> service.findById(missingId, userId)
+        ).isInstanceOfSatisfying(
+                BusinessException.class,
+                ex -> assertThat(ex.getErrorCode())
+                        .isEqualTo(ErrorCode.ATTEMPT_NOT_FOUND)
+        );
+
+        assertThatThrownBy(
+                () -> service.findById(
+                        existing.getId(),
+                        anotherUserId
+                )
+        ).isInstanceOfSatisfying(
+                BusinessException.class,
+                ex -> assertThat(ex.getErrorCode())
+                        .isEqualTo(ErrorCode.ATTEMPT_NOT_FOUND)
+        );
     }
+
 
     @Test
     void boundsRecentAttemptLimit() {
@@ -185,7 +221,7 @@ class PracticeAttemptServiceTest {
         private PracticeAttemptRepository proxy() {
             return (PracticeAttemptRepository) Proxy.newProxyInstance(
                     PracticeAttemptRepository.class.getClassLoader(),
-                    new Class<?>[] {PracticeAttemptRepository.class},
+                    new Class<?>[]{PracticeAttemptRepository.class},
                     this);
         }
 
@@ -197,7 +233,17 @@ class PracticeAttemptServiceTest {
                 case "findByUserIdAndIdempotencyKey" -> idempotentResponses.isEmpty()
                         ? Optional.empty()
                         : idempotentResponses.removeFirst();
-                case "findById" -> Optional.ofNullable(attemptsById.get(args[0]));
+                case "findByIdAndUserId" -> {
+                    UUID attemptId = (UUID) args[0];
+                    UUID userId = (UUID) args[1];
+
+                    PracticeAttempt attempt = attemptsById.get(attemptId);
+
+                    yield attempt != null
+                            && attempt.getUserId().equals(userId)
+                            ? Optional.of(attempt)
+                            : Optional.empty();
+                }
                 case "findTop20ByUserIdOrderByStartedAtDesc" -> recentAttempts;
                 case "saveAndFlush" -> save((PracticeAttempt) args[0]);
                 case "toString" -> "StubPracticeAttemptRepository";

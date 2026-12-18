@@ -81,12 +81,18 @@ public class PracticeAttemptService {
         }
     }
 
-    public PracticeAttemptSummary findById(UUID attemptId) {
-        return findOptionalById(attemptId)
+    public PracticeAttemptSummary findById(
+            UUID attemptId,
+            UUID userId) {
+
+        return attempts
+                .findByIdAndUserId(attemptId, userId)
+                .map(PracticeAttemptService::toSummary)
                 .orElseThrow(() -> new BusinessException(
                         ErrorCode.ATTEMPT_NOT_FOUND,
                         ErrorCode.ATTEMPT_NOT_FOUND.status(),
-                        "Attempt was not found."));
+                        "Attempt was not found."
+                ));
     }
 
     private Optional<PracticeAttemptSummary> findOptionalById(UUID attemptId) {
@@ -155,4 +161,5 @@ public class PracticeAttemptService {
                     fieldName + " is not supported: " + value);
         }
     }
+
 }

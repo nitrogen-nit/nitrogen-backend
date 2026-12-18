@@ -44,8 +44,13 @@ public class PracticeAttemptController {
     }
 
     @GetMapping("/{attemptId}")
-    public PracticeAttemptSummary findById(@PathVariable UUID attemptId) {
-        return attempts.findById(attemptId);
+    public PracticeAttemptSummary findById(
+            Authentication authentication,
+            @PathVariable UUID attemptId) {
+
+        UUID currentUserId = AuthenticatedUser.id(authentication);
+
+        return attempts.findById(attemptId, currentUserId);
     }
 
     @GetMapping
