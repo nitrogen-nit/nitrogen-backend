@@ -116,4 +116,49 @@ class PracticeAttemptWebIntegrationTest extends TestcontainersBase {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode").value("ATTEMPT_ACTIVE_EXISTS"));
     }
+
+    @Test
+    void anotherUserCannotReadAttempt() throws Exception {
+        UUID ownerId = UUID.randomUUID();
+        UUID otherUserId = UUID.randomUUID();
+        UUID originId = UUID.randomUUID();
+
+        String requestBody = objectMapper.writeValueAsString(
+                Map.of(
+                        "attemptKind", "TOPIC_PRACTICE",
+                        "originType", "CURRICULUM_NODE",
+                        "originId", originId
+                ));
+
+        MvcResult created = mockMvc.perform(
+                        post("/api/v1/practice-attempts")
+                                .with(user(ownerId.toString()))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(requestBody))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        String attemptId = objectMapper
+                .readTree(created.getResponse().getContentAsString())
+                .get("id")
+                .asText();
+
+        // Chủ sở hữu đọc được
+        mockMvc.perform(
+                        get("/api/v1/practice-attempts/{id}", attemptId)
+                                .with(user(ownerId.toString())))
+                .andExpect(status().isOk());
+
+        // Người khác không được đọc
+        mockMvc.perform(
+                        get("/api/v1/practice-attempts/{id}", attemptId)
+                                .with(user(otherUserId.toString())))
+                .andExpect(status().isNotFound());
+
+        // Anonymous không được đọc
+        mockMvc.perform(
+                        get("/api/v1/practice-attempts/{id}", attemptId))
+                .andExpect(status().isUnauthorized());
+    }
+
 }

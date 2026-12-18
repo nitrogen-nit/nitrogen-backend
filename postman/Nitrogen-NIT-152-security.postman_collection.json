@@ -1,0 +1,879 @@
+{
+  "info": {
+    "name": "Nitrogen NIT-152 security (local)",
+    "_postman_id": "c25d1e5c-6dbc-4fe4-b23e-cdbc3a1bc1a7",
+    "description": "Kiểm thử thủ công security base NIT-152: Keycloak local cổng 8180, learner 8081, delivery 8083. Chạy thư mục 0 trước để lấy token.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "0. Lấy token từ Keycloak",
+      "item": [
+        {
+          "name": "Token student (password grant)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{kc_url}}/realms/{{realm}}/protocol/openid-connect/token",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{client_id}}"
+                },
+                {
+                  "key": "username",
+                  "value": "{{username}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password}}"
+                },
+                {
+                  "key": "scope",
+                  "value": "openid"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function claims(t){ const p=t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'); return JSON.parse(atob(p + '='.repeat((4 - p.length % 4) % 4))); }",
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('access_token', body.access_token);",
+                  "pm.collectionVariables.set('id_token', body.id_token);",
+                  "pm.collectionVariables.set('refresh_token', body.refresh_token);",
+                  "const c = claims(body.access_token);",
+                  "console.log('access token claims', c);",
+                  "pm.test('aud có nitrogen-api', () => pm.expect([].concat(c.aud)).to.include('nitrogen-api'));",
+                  "pm.test('typ = Bearer', () => pm.expect(c.typ).to.eql('Bearer'));",
+                  "pm.test('realm_access.roles có STUDENT', () => pm.expect(c.realm_access.roles).to.include('STUDENT'));",
+                  "pm.collectionVariables.set('user_id', c.sub);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token client không có audience nitrogen-api",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{kc_url}}/realms/{{realm}}/protocol/openid-connect/token",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{other_client_id}}"
+                },
+                {
+                  "key": "username",
+                  "value": "{{username}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('other_token', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. Không cần token",
+      "item": [
+        {
+          "name": "Actuator health (delivery)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{delivery_url}}/actuator/health",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng ký tài khoản (learner, @PublicEndpoint)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{learner_url}}/api/v1/auth/registrations",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{reg_email}}\",\n  \"password\": \"Password@123\",\n  \"displayName\": \"Postman Test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Sinh email mới cho mỗi lần chạy và lưu lại để xem/dùng tiếp.",
+                  "const email = pm.variables.replaceIn('{{$randomEmail}}').toLowerCase();",
+                  "pm.collectionVariables.set('reg_email', email);",
+                  "console.log('Email đăng ký:', email);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202, không phải 401/403', () => pm.response.to.have.status(202));",
+                  "pm.collectionVariables.set('reg_first_body', pm.response.text());"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng ký lại cùng email (email đã tồn tại)",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{learner_url}}/api/v1/auth/registrations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{dup_email}}\",\n  \"password\": \"Another@123\",\n  \"displayName\": \"Duplicate Test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Dùng lại đúng email vừa đăng ký.",
+                  "const email = pm.collectionVariables.get('reg_email');",
+                  "if (!email) { throw new Error('Chạy request \"Đăng ký tài khoản\" trước để có reg_email'); }",
+                  "pm.collectionVariables.set('dup_email', email);",
+                  "console.log('Email đăng ký lại:', pm.collectionVariables.get('dup_email'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Vẫn 202 như email mới', () => pm.response.to.have.status(202));",
+                  "pm.test('Body giống hệt lần đăng ký đầu (không lộ email đã tồn tại)', () => pm.expect(pm.response.text()).to.eql(pm.collectionVariables.get('reg_first_body')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng ký lại email viết HOA (so khớp không phân biệt hoa thường)",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{learner_url}}/api/v1/auth/registrations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{dup_email}}\",\n  \"password\": \"Another@123\",\n  \"displayName\": \"Duplicate Test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Cùng email nhưng viết hoa — learner so khớp không phân biệt hoa thường.",
+                  "const email = pm.collectionVariables.get('reg_email');",
+                  "if (!email) { throw new Error('Chạy request \"Đăng ký tài khoản\" trước để có reg_email'); }",
+                  "pm.collectionVariables.set('dup_email', email.toUpperCase());",
+                  "console.log('Email đăng ký lại:', pm.collectionVariables.get('dup_email'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Vẫn 202 như email mới', () => pm.response.to.have.status(202));",
+                  "pm.test('Body giống hệt lần đăng ký đầu (không lộ email đã tồn tại)', () => pm.expect(pm.response.text()).to.eql(pm.collectionVariables.get('reg_first_body')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Danh sách bài làm KHÔNG có token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{delivery_url}}/api/v1/practice-attempts",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bắt đầu bài làm KHÔNG có token (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{delivery_url}}/api/v1/practice-attempts",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"attemptKind\": \"PRACTICE\",\n  \"originType\": \"TOPIC\",\n  \"originId\": \"{{origin_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 (không phải 403 do CSRF)', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Token hợp lệ",
+      "item": [
+        {
+          "name": "Danh sách bài làm của tôi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{delivery_url}}/api/v1/practice-attempts?limit=5",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bắt đầu bài làm (POST kèm bearer, không CSRF token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{delivery_url}}/api/v1/practice-attempts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"attemptKind\": \"PRACTICE\",\n  \"originType\": \"TOPIC\",\n  \"originId\": \"{{origin_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Không bị 401/403', () => pm.expect(pm.response.code).to.not.be.oneOf([401, 403]));",
+                  "console.log('status', pm.response.code, pm.response.text());"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Token không hợp lệ → 401",
+      "item": [
+        {
+          "name": "Sửa chữ ký",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{delivery_url}}/api/v1/practice-attempts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tampered_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const parts = pm.collectionVariables.get('access_token').split('.');",
+                  "const sig = parts[2].split('');",
+                  "sig[10] = sig[10] === 'A' ? 'B' : 'A';",
+                  "parts[2] = sig.join('');",
+                  "pm.collectionVariables.set('tampered_token', parts.join('.'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));",
+                  "pm.test('WWW-Authenticate báo invalid_token', () => pm.expect(pm.response.headers.get('WWW-Authenticate') || '').to.include('invalid_token'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ID token thay cho access token (typ=ID)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{delivery_url}}/api/v1/practice-attempts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{id_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));",
+                  "pm.test('WWW-Authenticate báo invalid_token', () => pm.expect(pm.response.headers.get('WWW-Authenticate') || '').to.include('invalid_token'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sai audience (client khác)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{delivery_url}}/api/v1/practice-attempts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{other_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));",
+                  "pm.test('WWW-Authenticate báo invalid_token', () => pm.expect(pm.response.headers.get('WWW-Authenticate') || '').to.include('invalid_token'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chuỗi không phải JWT",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{delivery_url}}/api/v1/practice-attempts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{garbage_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));",
+                  "pm.test('WWW-Authenticate báo invalid_token', () => pm.expect(pm.response.headers.get('WWW-Authenticate') || '').to.include('invalid_token'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token hết hạn (chạy sau khi token cũ quá 2 phút)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{delivery_url}}/api/v1/practice-attempts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));",
+                  "pm.test('WWW-Authenticate báo invalid_token', () => pm.expect(pm.response.headers.get('WWW-Authenticate') || '').to.include('invalid_token'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Đăng nhập lại, refresh, đăng xuất",
+      "item": [
+        {
+          "name": "Refresh token (trước khi đăng xuất)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{kc_url}}/realms/{{realm}}/protocol/openid-connect/token",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "refresh_token"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{client_id}}"
+                },
+                {
+                  "key": "refresh_token",
+                  "value": "{{refresh_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set('access_token', b.access_token);",
+                  "pm.collectionVariables.set('refresh_token', b.refresh_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng xuất (kết thúc phiên Keycloak)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{kc_url}}/realms/{{realm}}/protocol/openid-connect/logout",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "client_id",
+                  "value": "{{client_id}}"
+                },
+                {
+                  "key": "refresh_token",
+                  "value": "{{refresh_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh sau khi đăng xuất → bị từ chối",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{kc_url}}/realms/{{realm}}/protocol/openid-connect/token",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "refresh_token"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{client_id}}"
+                },
+                {
+                  "key": "refresh_token",
+                  "value": "{{refresh_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 invalid_grant', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().error).to.eql('invalid_grant'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Access token cũ sau khi đăng xuất vẫn gọi được API (tới khi hết hạn)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{delivery_url}}/api/v1/practice-attempts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Resource server kiểm JWT không trạng thái: đăng xuất không thu hồi access token đã phát.",
+                  "pm.test('200 cho tới khi token hết hạn (5 phút)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập sai mật khẩu",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{kc_url}}/realms/{{realm}}/protocol/openid-connect/token",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{client_id}}"
+                },
+                {
+                  "key": "username",
+                  "value": "{{username}}"
+                },
+                {
+                  "key": "password",
+                  "value": "wrong-password"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 invalid_grant', () => { pm.response.to.have.status(401); pm.expect(pm.response.json().error).to.eql('invalid_grant'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "kc_url",
+      "value": "http://localhost:8180"
+    },
+    {
+      "key": "realm",
+      "value": "nitrogen"
+    },
+    {
+      "key": "client_id",
+      "value": "nitrogen-postman"
+    },
+    {
+      "key": "other_client_id",
+      "value": "nitrogen-no-audience"
+    },
+    {
+      "key": "username",
+      "value": "student1"
+    },
+    {
+      "key": "password",
+      "value": "Student@123"
+    },
+    {
+      "key": "learner_url",
+      "value": "http://localhost:8081"
+    },
+    {
+      "key": "delivery_url",
+      "value": "http://localhost:8083"
+    },
+    {
+      "key": "origin_id",
+      "value": "3f6c1c1e-6a2b-4e57-9d2a-1c0b5e2f7a10"
+    },
+    {
+      "key": "garbage_token",
+      "value": "not-a-jwt"
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "id_token",
+      "value": ""
+    },
+    {
+      "key": "other_token",
+      "value": ""
+    },
+    {
+      "key": "tampered_token",
+      "value": ""
+    },
+    {
+      "key": "user_id",
+      "value": ""
+    },
+    {
+      "key": "reg_email",
+      "value": ""
+    },
+    {
+      "key": "dup_email",
+      "value": ""
+    },
+    {
+      "key": "reg_first_body",
+      "value": ""
+    },
+    {
+      "key": "refresh_token",
+      "value": ""
+    }
+  ]
+}
