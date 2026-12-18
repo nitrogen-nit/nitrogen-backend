@@ -96,7 +96,14 @@ Các địa chỉ mặc định:
 
 OpenAPI JSON và readiness theo cùng cổng: `/v3/api-docs`, `/actuator/health/readiness`. RabbitMQ Management ở http://localhost:15672, tài khoản mẫu `nitrogen` / `nitrogen`. PostgreSQL ở `localhost:5432`.
 
-Keycloak không nằm trong `local-up.sh`; khởi động riêng bằng `docker compose -f compose.local.yml --env-file .env.local up -d keycloak`. Keycloak chạy ở http://localhost:8180, realm `nitrogen` được nạp từ `infra/keycloak/realms/` ở lần khởi động đầu, tài khoản admin lấy từ `NITROGEN_KEYCLOAK_ADMIN_USERNAME` / `NITROGEN_KEYCLOAK_ADMIN_PASSWORD`.
+Keycloak được khởi động riêng:
+
+```bash
+docker compose -f compose.local.yml --env-file .env.local \
+  up -d keycloak
+```
+
+Keycloak chạy ở [http://localhost:8180](http://localhost:8180). Lần khởi động đầu, Keycloak nạp realm `nitrogen` từ `infra/keycloak/realms/`. Thông tin admin lấy từ `NITROGEN_KEYCLOAK_ADMIN_USERNAME` và `NITROGEN_KEYCLOAK_ADMIN_PASSWORD`.
 
 ### Cách B: chạy backend trên máy, hạ tầng bằng Docker
 
@@ -194,11 +201,11 @@ sequenceDiagram
     participant DB as PostgreSQL
     Dev->>App: Khởi động với web,local
     App->>Flyway: Kiểm tra migration
-    Flyway->>DB: Đọc lịch sử và kiểm tra checksum
+    Flyway->>DB: Kiểm lịch sử
     Flyway->>DB: Chạy migration còn thiếu
     Flyway->>DB: Ghi flyway_schema_history
     App->>DB: Hibernate validate mapping
-    App-->>Dev: Ứng dụng sẵn sàng nếu các bước thành công
+    App-->>Dev: Sẵn sàng
 ```
 
 Quy ước file mới:

@@ -95,7 +95,14 @@ Default addresses:
 
 OpenAPI JSON and readiness use the same port: `/v3/api-docs`, `/actuator/health/readiness`. RabbitMQ Management is at http://localhost:15672 with the sample account `nitrogen` / `nitrogen`. PostgreSQL is at `localhost:5432`.
 
-Keycloak is not part of `local-up.sh`; start it separately with `docker compose -f compose.local.yml --env-file .env.local up -d keycloak`. It runs at http://localhost:8180; the `nitrogen` realm is imported from `infra/keycloak/realms/` on first start, and the admin account comes from `NITROGEN_KEYCLOAK_ADMIN_USERNAME` / `NITROGEN_KEYCLOAK_ADMIN_PASSWORD`.
+Start Keycloak separately:
+
+```bash
+docker compose -f compose.local.yml --env-file .env.local \
+  up -d keycloak
+```
+
+Keycloak runs at [http://localhost:8180](http://localhost:8180). On first startup, it imports the `nitrogen` realm from `infra/keycloak/realms/`. The admin credentials come from `NITROGEN_KEYCLOAK_ADMIN_USERNAME` and `NITROGEN_KEYCLOAK_ADMIN_PASSWORD`.
 
 ### Option B: backend on the host, infrastructure in Docker
 
@@ -193,11 +200,11 @@ sequenceDiagram
     participant DB as PostgreSQL
     Dev->>App: Start with web,local
     App->>Flyway: Check migrations
-    Flyway->>DB: Read history and verify checksums
+    Flyway->>DB: Validate history
     Flyway->>DB: Apply missing migrations
     Flyway->>DB: Write flyway_schema_history
     App->>DB: Hibernate validates mapping
-    App-->>Dev: Application ready if every step succeeds
+    App-->>Dev: Ready
 ```
 
 Naming for new files:

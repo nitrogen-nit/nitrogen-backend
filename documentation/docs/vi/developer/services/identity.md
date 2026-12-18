@@ -17,18 +17,17 @@ Hai endpoint công khai: `POST /api/v1/auth/registrations` và `POST /api/v1/aut
 
 ```mermaid
 sequenceDiagram
-    autonumber
     participant C as Client
-    participant R as UserRegistrationService
+    participant R as Registration
     participant DB as learner_db
-    participant V as EmailVerificationService
+    participant V as Verification
     C->>R: email, password, displayName
-    R->>R: Băm BCrypt (ngoài transaction)
+    Note over R: Băm mật khẩu
     R->>DB: User PENDING, token hash, audit, outbox
     R-->>C: 202 VERIFICATION_PENDING
     C->>V: token từ email
     V->>DB: Tìm token chưa dùng, chưa hết hạn
-    V->>DB: email_verified, PENDING → ACTIVE, audit
+    V->>DB: Verify email
     V-->>C: 204
 ```
 

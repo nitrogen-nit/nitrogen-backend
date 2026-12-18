@@ -12,15 +12,17 @@ ref: developer/development-process
 Trang này mô tả đường đi của một thay đổi, từ task trên Jira tới nhánh `main`. Quy ước đặt tên nhánh và commit lấy từ lịch sử Git của repository; danh sách job lấy từ `.github/workflows/`.
 
 ```mermaid
-flowchart LR
-    Jira[Task NIT-xxx] --> Feature[feat/nit-xxx-mo-ta]
-    Feature --> Local[Test local + tự review]
-    Local --> PR[PR feature → dev]
-    PR --> CI[CI + review]
-    CI --> Dev[Squash merge vào dev]
-    Dev --> Release[PR dev → main]
-    Release --> Main[Merge main]
-    Main --> Image[Build image + Trivy + GHCR]
+sequenceDiagram
+    participant D as Developer
+    participant G as GitHub
+    participant C as CI
+    participant R as GHCR
+    D->>G: PR feature → dev
+    G->>C: Chạy kiểm tra
+    C-->>G: Kết quả CI
+    D->>G: PR dev → main
+    G->>C: Build + Trivy
+    C->>R: Đẩy image
 ```
 
 ## Nhận task

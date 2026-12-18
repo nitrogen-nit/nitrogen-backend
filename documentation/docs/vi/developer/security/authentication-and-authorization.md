@@ -9,51 +9,50 @@ ref: developer/security/authentication-and-authorization
 
 # Authentication và authorization
 
-Keycloak phát access token; mỗi service là một OAuth 2.0 resource server, tự kiểm JWT bằng JWKS đã cache và không gọi Keycloak ở từng request. Code nằm trong `libs/nitrogen-platform/src/main/java/vn/nitrogen/platform/security/`.
+Keycloak phát access token. Service được cấu hình issuer kiểm JWT qua JWKS đã cache. Trong Compose local hiện tại, Delivery được cấu hình thử luồng này.
 
 ## Request của người dùng
 
 ```mermaid
 sequenceDiagram
-    autonumber
     participant C as Client
     participant D as JwtDecoder
     participant V as Converter
     participant R as AccountResolver
     participant E as Endpoint
-    C->>D: Authorization: Bearer token
-    D->>D: Kiểm chữ ký, iss, aud, exp, typ
+    C->>D: Bearer JWT
+    Note over D: Xác minh JWT
     D->>V: Jwt hợp lệ
-    V->>V: Phân loại principal (nitrogen_principal_type, azp)
+    Note over V: Xác định loại principal
     V->>R: resolve(iss, sub)
     R-->>V: Active(userId)
-    V->>E: NitrogenPrincipal(userId, roles)
-    E->>E: @PreAuthorize, rồi AccessPolicy
+    V->>E: Principal + quyền
+    Note over E: Kiểm quyền
     E-->>C: 2xx
 ```
 
-| Dừng ở bước | Kết quả |
+| Trường hợp | Kết quả |
 |---|---|
 | Không có token | 401, không body |
-| 2: token sai, hết hạn, sai `iss`/`aud`/`typ` | 401 `invalid_token` |
-| 4: principal không hợp lệ | 401 `invalid_token` |
-| 6: `Inactive` hoặc `Unknown` | 401 `invalid_token` |
-| 6: `Unavailable` (không tra được tài khoản) | 503, không body |
-| 8: annotation từ chối | 403 ProblemDetail `ACCESS_DENIED` |
-| 8: `AccessPolicy` từ chối | 403, hoặc 404 nếu policy ghi đè `denied()` |
+| token sai, hết hạn, sai `iss`/`aud`/`typ` | 401 `invalid_token` |
+| principal không hợp lệ | 401 `invalid_token` |
+| `Inactive` hoặc `Unknown` | 401 `invalid_token` |
+| `Unavailable` (không tra được tài khoản) | 503, không body |
+| annotation từ chối | 403 ProblemDetail `ACCESS_DENIED` |
+| `AccessPolicy` từ chối | 403, hoặc 404 nếu policy ghi đè `denied()` |
 
-## Service gọi service
+## Service gọi service (luồng đích)
 
 ```mermaid
 sequenceDiagram
-    participant S as delivery
+    participant D as Delivery
     participant K as Keycloak
-    participant L as learner
-    S->>K: client_credentials (delivery-service)
-    K-->>S: token: principal service, aud nitrogen-learner-internal, scope accounts:read
-    S->>L: Gọi API nội bộ + Bearer token
-    L->>L: Kiểm token, NitrogenServicePrincipal, @InternalAccountReadEndpoint
-    L-->>S: 200
+    participant L as Learner
+    D->>K: client_credentials
+    K-->>D: JWT · aud=nitrogen-learner-internal
+    Note over D,L: API lookup đang chờ NIT-178
+    D->>L: Bearer JWT · accounts:read
+    L-->>D: Kết quả tra cứu dự kiến
 ```
 
 Token service không đi qua `AccountResolver` và chỉ có authority `SCOPE_*`.
@@ -73,13 +72,13 @@ Role đọc từ `realm_access.roles` và claim `roles`, chỉ giữ `STUDENT`, 
 
 `AccountResolver.resolve(jwt)` trả `Active(userId)`, `Inactive`, `Unknown` hoặc `Unavailable`. `JwtDecoderConfig` chọn resolver theo thứ tự:
 
-1. Bean `AccountResolver` của service (learner tra database, service khác tra projection tài khoản).
-2. `ClaimAccountResolver`, chỉ khi `allow-claim-account-resolver=true` và profile là `local`, `dev` hoặc `test`: đọc UUID từ claim `user-id-claim`.
+1. Bean `AccountResolver` của service khi có. Learner tra DB và các service khác tra projection là thiết kế đích, đang chờ triển khai.
+2. `ClaimAccountResolver`, chỉ khi `allow-claim-account-resolver=true` và profile là `local`, `dev` hoặc `test` (không kèm `staging` hoặc `prod`): đọc UUID từ claim `user-id-claim`.
 3. Resolver luôn trả `Unavailable`, để thiếu cấu hình thì từ chối chứ không cho qua.
 
 ## Phân quyền
 
-Mỗi endpoint gắn đúng một annotation trong `vn.nitrogen.platform.security.access`:
+Khi rà soát endpoint, gắn một annotation quyền phù hợp trong `vn.nitrogen.platform.security.access`:
 
 | Annotation | Ai gọi được |
 |---|---|
@@ -95,7 +94,7 @@ Lấy người gọi bằng `@AuthenticationPrincipal NitrogenPrincipal` trong c
 
 ## Cấu hình
 
-Resource server chỉ bật khi có `nitrogen.security.jwt.issuer-uri` (profile `dev`, `prod`). Profile `local` và `test` không khai báo nên mọi API nghiệp vụ trả 401.
+Resource server chỉ bật khi có `nitrogen.security.jwt.issuer-uri` (profile `dev`, `prod`). Profile `local` và `test` bỏ cấu hình JWT mặc định. Compose local truyền issuer và JWKS riêng cho Delivery qua `SPRING_APPLICATION_JSON`.
 
 | Thuộc tính `nitrogen.security.jwt.*` | Biến môi trường | Mặc định |
 |---|---|---|
@@ -112,7 +111,14 @@ Session `STATELESS`, CSRF tắt vì chỉ dùng header `Authorization: Bearer`. 
 
 ## Keycloak local
 
-`docker compose -f compose.local.yml --env-file .env.local up -d keycloak` chạy Keycloak ở http://localhost:8180 với database `keycloak_db`, nạp realm từ `infra/keycloak/realms/nitrogen-realm.json`:
+Khởi động Keycloak:
+
+```bash
+docker compose -f compose.local.yml --env-file .env.local \
+  up -d keycloak
+```
+
+Keycloak chạy ở [http://localhost:8180](http://localhost:8180), dùng database `keycloak_db` và nạp realm từ `infra/keycloak/realms/nitrogen-realm.json`.
 
 | Client | Loại | Dùng cho |
 |---|---|---|

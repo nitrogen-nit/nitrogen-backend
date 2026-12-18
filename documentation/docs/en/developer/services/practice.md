@@ -27,19 +27,18 @@ The caller comes from `AuthenticatedUser.id`, never from the body.
 
 ```mermaid
 sequenceDiagram
-    autonumber
     participant C as Client
-    participant W as PracticeAttemptController
-    participant S as PracticeAttemptService
+    participant W as Controller
+    participant S as Practice service
     participant DB as delivery_db
-    C->>W: POST attemptKind, originType, originId, idempotencyKey?
+    C->>W: POST attempt
     W->>S: start(userId, request)
-    S->>DB: Find by (userId, idempotencyKey)
+    S->>DB: Find prior request
     alt Already exists
         S-->>W: Existing attempt
     else Not found
-        S->>DB: IN_PROGRESS attempt for the same origin?
-        S->>DB: INSERT, attemptNo = attempts for this origin + 1
+        S->>DB: Check active attempt
+        S->>DB: Insert attempt
         S-->>W: New attempt
     end
     W-->>C: 201 + Location

@@ -86,9 +86,9 @@ Người đọc phải phân biệt được cái đã chạy và cái mới là
 
 ## Sơ đồ và hình ảnh
 
-Sơ đồ tuần tự viết bằng Mermaid trong khối ` ```mermaid `; `assets/site.js` render theo theme. Sơ đồ kiến trúc (thành phần, triển khai, dữ liệu) là file SVG sinh bằng `documentation/scripts/architecture-diagrams.py`: sửa script rồi chạy lại, không sửa tay file SVG. Cả hai dạng đều là văn bản, review được trong diff. Nhãn trong sơ đồ dịch theo ngôn ngữ của trang.
+Viết sơ đồ bằng Mermaid trong khối ```mermaid. Dùng `flowchart` cho cấu trúc và `sequenceDiagram` cho luồng tương tác. Dịch nhãn theo ngôn ngữ của trang.
 
-Quy ước vẽ sơ đồ kiến trúc: khung chữ nhật góc vuông; đường nối chỉ gồm đoạn ngang và dọc, không cong, không đi vòng qua hộp khác, không tạo vòng lặp; nét đứt cho phụ thuộc lỏng (JWKS, tham chiếu UUID); stereotype UML trong `«»`; mỗi hình có chú thích in nghiêng ngay bên dưới.
+Giữ nhãn ngắn, dùng màu trung tính và đoạn nối thẳng hoặc gấp khúc. Thêm chú thích dưới sơ đồ khi cần.
 
 Ảnh phục vụ một trang đặt trong thư mục `assets/` gần trang đó; tài nguyên giao diện website ở `documentation/assets/`. Ảnh chụp màn hình phải lấy từ ứng dụng thật với dữ liệu hợp lý, không dùng ảnh dựng lại hay ảnh do AI tạo. Chỉ thêm ảnh khi nó giúp người đọc làm được việc.
 

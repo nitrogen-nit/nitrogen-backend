@@ -21,17 +21,25 @@ Nitrogen gồm bốn service Spring Boot trong một Maven multi-module reposito
 
 ## Thiết kế tổng thể
 
-![Sơ đồ thành phần: client, Keycloak, bốn service, PostgreSQL và RabbitMQ]({{ '/docs/vi/developer/architecture/assets/system-components.svg' | relative_url }})
+Compose local bật JWT cho Delivery. Tra cứu tài khoản thật, API nội bộ và đồng bộ trạng thái là phần triển khai tiếp theo.
 
-*Sơ đồ thành phần (UML component diagram)*
+```mermaid
+flowchart LR
+    C("Ứng dụng") -->|Bearer JWT| A("Nitrogen API")
+    A -.->|JWKS| K("Keycloak")
+    C -->|OIDC + PKCE| K
+    linkStyle default interpolate step
+```
+
+*Các thành phần và kết nối chính*
 
 | Thành phần | Trách nhiệm | Giao tiếp |
 |---|---|---|
 | `learner` (:8081) | Tài khoản, audit và security event, tiến độ, flashcard | REST, event |
 | `authoring` (:8082) | Chương trình, dữ liệu hoá học, nội dung, ngân hàng câu hỏi, đề thi, mô phỏng | REST, event |
 | `delivery` (:8083) | Lượt làm bài, câu trả lời, chấm điểm | REST, event |
-| `notification` (:8084) | Gửi email theo event; không nhận request từ client | Event |
-| Keycloak | Đăng nhập, MFA, phát access token | OIDC, JWKS |
+| `notification` (:8084) | Khung module email; chưa có consumer gửi thư | Health |
+| Keycloak | Đăng nhập và phát access token; MFA bắt buộc theo role thuộc kế hoạch | OIDC, JWKS |
 | PostgreSQL | Một database cho mỗi service và cho Keycloak | JDBC |
 | RabbitMQ | Chuyển event giữa service | AMQP |
 
@@ -40,18 +48,30 @@ Nitrogen gồm bốn service Spring Boot trong một Maven multi-module reposito
 | Quyết định | Vì sao | Đánh đổi |
 |---|---|---|
 | Mỗi service một database | Không service nào phụ thuộc schema của service khác | Không có khoá ngoại xuyên service; nhất quán theo kiểu eventual |
-| Event qua transactional outbox | Event không mất khi broker lỗi, không phát event của transaction đã rollback | Event đến trễ vài giây; consumer phải idempotent |
+| Event qua transactional outbox | Event không mất khi broker lỗi, không phát event của transaction đã rollback | Độ trễ phụ thuộc broker và retry; consumer phải idempotent |
 | Kiểm JWT cục bộ bằng JWKS | Không gọi Keycloak ở mỗi request | Quyền trong token có thể cũ tới khi token hết hạn |
-| `AccountResolver` ánh xạ `(iss, sub)` sang `users.id` | Giữ UUID nghiệp vụ độc lập với Keycloak, chặn được tài khoản bị khoá | Thêm một lần tra cứu cho mỗi request của người dùng |
+| `AccountResolver` ánh xạ `(iss, sub)` sang `users.id` | Thiết kế đích giữ UUID nghiệp vụ và kiểm trạng thái tài khoản | Thêm một lần tra cứu cho mỗi request của người dùng |
 | Thư viện `nitrogen-platform` dùng chung | Security, outbox, observability giống nhau ở mọi service | Đổi thư viện phải build lại mọi service |
 
 Chi tiết quyết định ở [ADR 0004]({{ '/developer/decisions/0004-microservice-split.html' | relative_url }}).
 
 ## Triển khai
 
-![Sơ đồ triển khai local bằng Docker Compose]({{ '/docs/vi/developer/architecture/assets/deployment-local.svg' | relative_url }})
+```mermaid
+flowchart TB
+    H["Máy phát triển · 127.0.0.1"]
+    subgraph N["Docker · nitrogen-local"]
+        direction LR
+        S["Spring Boot<br/>8081–8084"]
+        K["Keycloak<br/>8180 → 8080"]
+        P["PostgreSQL<br/>5432"]
+        R["RabbitMQ<br/>5672 · 15672"]
+    end
+    H --> N
+    linkStyle default interpolate step
+```
 
-*Triển khai local (UML deployment diagram)*
+*Cổng loopback và mạng Docker Compose*
 
 - `compose.local.yml` chạy các container trong network `nitrogen-local`; cổng chỉ mở trên `127.0.0.1`.
 - Image của service build từ một `Dockerfile` với `--build-arg SERVICE=<service>`, đẩy lên `ghcr.io/nitrogen-nit/nitrogen-backend/<service>`. CI build JAR một lần ngoài Docker rồi dùng `--target prebuilt` để chép đúng JAR đó vào image; build mặc định (local, Compose) tự build JAR trong Docker.
@@ -60,9 +80,17 @@ Chi tiết quyết định ở [ADR 0004]({{ '/developer/decisions/0004-microser
 
 ## Mô hình dữ liệu
 
-![Mô hình dữ liệu: mỗi service một database]({{ '/docs/vi/developer/architecture/assets/data-model.svg' | relative_url }})
+```mermaid
+flowchart LR
+    L["learner"] --> LD[("learner_db")]
+    A["authoring"] --> AD[("authoring_db")]
+    D["delivery"] --> DD[("delivery_db")]
+    N["notification"] --> ND[("notification_db")]
+    K["Keycloak"] --> KD[("keycloak_db")]
+    linkStyle default interpolate step
+```
 
-*Database và schema theo service (nét đứt: tham chiếu logic bằng UUID)*
+*Database và schema theo service. Bảng dưới phần module ownership liệt kê đầy đủ các schema.*
 
 - Mỗi module sở hữu một schema; migration của service chỉ tạo schema của module thuộc service đó.
 - Schema `integration` (`outbox_events`, `processed_messages`) có trong mọi database, do thư viện platform tạo.
@@ -72,9 +100,16 @@ Danh sách bảng theo module ở [module ownership]({{ '/developer/architecture
 
 ## Kiến trúc bên trong service
 
-![Các tầng bên trong một service và thư viện nitrogen-platform]({{ '/docs/vi/developer/architecture/assets/service-layers.svg' | relative_url }})
+```mermaid
+flowchart TB
+    W["Web · Controller"]
+    S["Service · Quyền và transaction"]
+    R["Repository · Domain"]
+    W --> S --> R
+    linkStyle default interpolate step
+```
 
-*Các tầng của một service (UML component diagram)*
+*Các tầng trong một service*
 
 - `web`: controller, DTO, annotation quyền. Không chứa logic nghiệp vụ.
 - `service`: transaction, kiểm quyền trên bản ghi (`AccessPolicy`), ghi outbox.
@@ -83,11 +118,26 @@ Danh sách bảng theo module ở [module ownership]({{ '/developer/architecture
 
 ## Luồng event
 
-![Luồng event từ outbox tới consumer]({{ '/docs/vi/developer/architecture/assets/event-flow.svg' | relative_url }})
+```mermaid
+sequenceDiagram
+    participant S as Service
+    participant D as PostgreSQL
+    participant P as Publisher
+    participant R as RabbitMQ
+    participant C as Consumer
+    S->>D: Ghi dữ liệu + outbox
+    P->>D: Lấy event đã commit
+    P->>R: Publish
+    R-->>P: Confirm
+    P->>D: PUBLISHED
+    R->>C: Giao event
+    Note over C: Chống trùng và commit
+    C-->>R: ACK
+```
 
 *Đường đi của một event*
 
-Service ghi event vào `outbox_events` trong cùng transaction nghiệp vụ. `OutboxPublisher` đọc outbox và publish vào `nitrogen.events.v1`; consumer dùng `processed_messages` để bỏ qua message trùng. Message bị reject đi vào dead-letter. Chi tiết ở [messaging]({{ '/developer/architecture/messaging.html' | relative_url }}).
+Service ghi event vào `outbox_events` trong cùng transaction nghiệp vụ. `OutboxPublisher` đọc outbox và publish vào `nitrogen.events.v1`; consumer dùng `processed_messages` để bỏ qua message trùng. Message bị reject mà không requeue có thể vào dead-letter nếu queue có cấu hình. Chi tiết ở [messaging]({{ '/developer/architecture/messaging.html' | relative_url }}).
 
 ## Các luồng khác
 

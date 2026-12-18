@@ -21,17 +21,25 @@ Nitrogen consists of four Spring Boot services in one Maven multi-module reposit
 
 ## Top-level design
 
-![Component diagram: client, Keycloak, four services, PostgreSQL and RabbitMQ]({{ '/docs/en/developer/architecture/assets/system-components.svg' | relative_url }})
+Local Compose enables JWT for Delivery. Business account resolution, the internal lookup API and account-state synchronization are planned.
 
-*Component diagram (UML component diagram)*
+```mermaid
+flowchart LR
+    C("Client") -->|Bearer JWT| A("Nitrogen API")
+    A -.->|JWKS| K("Keycloak")
+    C -->|OIDC + PKCE| K
+    linkStyle default interpolate step
+```
+
+*System components and connections*
 
 | Component | Responsibility | Interfaces |
 |---|---|---|
 | `learner` (:8081) | Accounts, audit and security events, progress, flashcards | REST, events |
 | `authoring` (:8082) | Curriculum, chemistry data, content, question bank, exams, simulations | REST, events |
 | `delivery` (:8083) | Attempts, answers, grading | REST, events |
-| `notification` (:8084) | Sends email in response to events; takes no client requests | Events |
-| Keycloak | Sign-in, MFA, issuing access tokens | OIDC, JWKS |
+| `notification` (:8084) | Email module skeleton; email consumer is pending | Health |
+| Keycloak | Sign-in and access tokens; role-based MFA is planned | OIDC, JWKS |
 | PostgreSQL | One database per service and one for Keycloak | JDBC |
 | RabbitMQ | Moves events between services | AMQP |
 
@@ -40,18 +48,30 @@ Nitrogen consists of four Spring Boot services in one Maven multi-module reposit
 | Decision | Why | Trade-off |
 |---|---|---|
 | One database per service | No service depends on another service's schema | No cross-service foreign keys; eventual consistency |
-| Events through a transactional outbox | Events survive broker failures and rolled-back transactions publish nothing | Events arrive a few seconds late; consumers must be idempotent |
+| Events through a transactional outbox | Events survive broker failures and rolled-back transactions publish nothing | Delivery latency depends on broker health and retries; consumers must be idempotent |
 | Local JWT validation against the JWKS | No call to Keycloak per request | Permissions in a token can be stale until it expires |
-| `AccountResolver` maps `(iss, sub)` to `users.id` | Keeps the business UUID independent of Keycloak and blocks locked accounts | One extra lookup per user request |
+| `AccountResolver` maps `(iss, sub)` to `users.id` | Target design preserves the business UUID and checks account status | One extra lookup per user request |
 | Shared `nitrogen-platform` library | Security, outbox and observability behave the same in every service | A library change means rebuilding every service |
 
 The decision record is [ADR 0004]({{ '/en/developer/decisions/0004-microservice-split.html' | relative_url }}).
 
 ## Deployment
 
-![Local deployment with Docker Compose]({{ '/docs/en/developer/architecture/assets/deployment-local.svg' | relative_url }})
+```mermaid
+flowchart TB
+    H["Developer machine · 127.0.0.1"]
+    subgraph N["Docker · nitrogen-local"]
+        direction LR
+        S["Spring Boot<br/>8081–8084"]
+        K["Keycloak<br/>8180 → 8080"]
+        P["PostgreSQL<br/>5432"]
+        R["RabbitMQ<br/>5672 · 15672"]
+    end
+    H --> N
+    linkStyle default interpolate step
+```
 
-*Local deployment (UML deployment diagram)*
+*Loopback ports and the Docker Compose network*
 
 - `compose.local.yml` runs the containers in the `nitrogen-local` network; ports are bound to `127.0.0.1` only.
 - Service images are built from one `Dockerfile` with `--build-arg SERVICE=<service>` and pushed to `ghcr.io/nitrogen-nit/nitrogen-backend/<service>`. CI builds the JAR once outside Docker and uses `--target prebuilt` to copy that exact JAR into the image; the default build (local, Compose) builds the JAR inside Docker.
@@ -60,7 +80,15 @@ The decision record is [ADR 0004]({{ '/en/developer/decisions/0004-microservice-
 
 ## Data model
 
-![Data model: one database per service]({{ '/docs/en/developer/architecture/assets/data-model.svg' | relative_url }})
+```mermaid
+flowchart LR
+    L["learner"] --> LD[("learner_db")]
+    A["authoring"] --> AD[("authoring_db")]
+    D["delivery"] --> DD[("delivery_db")]
+    N["notification"] --> ND[("notification_db")]
+    K["Keycloak"] --> KD[("keycloak_db")]
+    linkStyle default interpolate step
+```
 
 *Databases and schemas by service (dashed: logical references by UUID)*
 
@@ -72,9 +100,16 @@ The tables per module are listed in [module ownership]({{ '/en/developer/archite
 
 ## Inside a service
 
-![The layers of one service and the nitrogen-platform library]({{ '/docs/en/developer/architecture/assets/service-layers.svg' | relative_url }})
+```mermaid
+flowchart TB
+    W["Web · Controller"]
+    S["Service · Access and transaction"]
+    R["Repository · Domain"]
+    W --> S --> R
+    linkStyle default interpolate step
+```
 
-*Layers of a service (UML component diagram)*
+*Layers within a service*
 
 - `web`: controllers, DTOs, permission annotations. No business logic.
 - `service`: transactions, per-record permission checks (`AccessPolicy`), outbox writes.
@@ -83,7 +118,22 @@ The tables per module are listed in [module ownership]({{ '/en/developer/archite
 
 ## Event flow
 
-![Event flow from the outbox to the consumer]({{ '/docs/en/developer/architecture/assets/event-flow.svg' | relative_url }})
+```mermaid
+sequenceDiagram
+    participant S as Service
+    participant D as PostgreSQL
+    participant P as Publisher
+    participant R as RabbitMQ
+    participant C as Consumer
+    S->>D: Save data + outbox
+    P->>D: Claim committed event
+    P->>R: Publish
+    R-->>P: Confirm
+    P->>D: PUBLISHED
+    R->>C: Deliver event
+    Note over C: Deduplicate and commit
+    C-->>R: ACK
+```
 
 *Path of one event*
 

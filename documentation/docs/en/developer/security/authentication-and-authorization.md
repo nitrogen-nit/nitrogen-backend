@@ -9,51 +9,50 @@ ref: developer/security/authentication-and-authorization
 
 # Authentication and authorization
 
-Keycloak issues access tokens; each service is an OAuth 2.0 resource server that validates JWTs against a cached JWKS and does not call Keycloak per request. The code lives in `libs/nitrogen-platform/src/main/java/vn/nitrogen/platform/security/`.
+Keycloak issues access tokens. Services configured with an issuer validate JWTs against cached JWKS. Local Compose currently enables this flow for Delivery.
 
 ## User request
 
 ```mermaid
 sequenceDiagram
-    autonumber
     participant C as Client
     participant D as JwtDecoder
     participant V as Converter
     participant R as AccountResolver
     participant E as Endpoint
-    C->>D: Authorization: Bearer token
-    D->>D: Check signature, iss, aud, exp, typ
+    C->>D: Bearer JWT
+    Note over D: Validate JWT
     D->>V: Valid Jwt
-    V->>V: Classify principal (nitrogen_principal_type, azp)
+    Note over V: Classify principal
     V->>R: resolve(iss, sub)
     R-->>V: Active(userId)
-    V->>E: NitrogenPrincipal(userId, roles)
-    E->>E: @PreAuthorize, then AccessPolicy
+    V->>E: Principal + roles
+    Note over E: Check permissions
     E-->>C: 2xx
 ```
 
-| Stops at step | Result |
+| Scenario | Result |
 |---|---|
 | No token | 401, no body |
-| 2: bad or expired token, wrong `iss`/`aud`/`typ` | 401 `invalid_token` |
-| 4: invalid principal | 401 `invalid_token` |
-| 6: `Inactive` or `Unknown` | 401 `invalid_token` |
-| 6: `Unavailable` (account cannot be looked up) | 503, no body |
-| 8: annotation denies | 403 ProblemDetail `ACCESS_DENIED` |
-| 8: `AccessPolicy` denies | 403, or 404 if the policy overrides `denied()` |
+| bad or expired token, wrong `iss`/`aud`/`typ` | 401 `invalid_token` |
+| invalid principal | 401 `invalid_token` |
+| `Inactive` or `Unknown` | 401 `invalid_token` |
+| `Unavailable` (account cannot be looked up) | 503, no body |
+| annotation denies | 403 ProblemDetail `ACCESS_DENIED` |
+| `AccessPolicy` denies | 403, or 404 if the policy overrides `denied()` |
 
-## Service-to-service call
+## Service-to-service call (target flow)
 
 ```mermaid
 sequenceDiagram
-    participant S as delivery
+    participant D as Delivery
     participant K as Keycloak
-    participant L as learner
-    S->>K: client_credentials (delivery-service)
-    K-->>S: token: service principal, aud nitrogen-learner-internal, scope accounts:read
-    S->>L: Call internal API + Bearer token
-    L->>L: Validate token, NitrogenServicePrincipal, @InternalAccountReadEndpoint
-    L-->>S: 200
+    participant L as Learner
+    D->>K: client_credentials
+    K-->>D: JWT · aud=nitrogen-learner-internal
+    Note over D,L: Lookup API planned in NIT-178
+    D->>L: Bearer JWT · accounts:read
+    L-->>D: Expected lookup result
 ```
 
 Service tokens skip `AccountResolver` and carry only `SCOPE_*` authorities.
@@ -73,13 +72,13 @@ Roles come from `realm_access.roles` and a `roles` claim, keeping only `STUDENT`
 
 `AccountResolver.resolve(jwt)` returns `Active(userId)`, `Inactive`, `Unknown` or `Unavailable`. `JwtDecoderConfig` picks the resolver in this order:
 
-1. The service's `AccountResolver` bean (learner reads its database, other services read their account projection).
-2. `ClaimAccountResolver`, only when `allow-claim-account-resolver=true` and the profile is `local`, `dev` or `test`: reads the UUID from the `user-id-claim` claim.
+1. The service's `AccountResolver` bean when present. A learner DB resolver and account projections in the other services are planned.
+2. `ClaimAccountResolver`, only when `allow-claim-account-resolver=true` and the profile is `local`, `dev` or `test` (without `staging` or `prod`): reads the UUID from the `user-id-claim` claim.
 3. A resolver that always returns `Unavailable`, so missing configuration denies instead of letting requests through.
 
 ## Authorization
 
-Every endpoint carries exactly one annotation from `vn.nitrogen.platform.security.access`:
+When reviewing endpoints, assign one applicable authorization annotation from `vn.nitrogen.platform.security.access`:
 
 | Annotation | Who can call |
 |---|---|
@@ -95,7 +94,7 @@ Get the caller with `@AuthenticationPrincipal NitrogenPrincipal` in controllers,
 
 ## Configuration
 
-The resource server is enabled only when `nitrogen.security.jwt.issuer-uri` is set (profiles `dev`, `prod`). The `local` and `test` profiles do not set it, so every business API returns 401.
+The resource server is enabled only when `nitrogen.security.jwt.issuer-uri` is set (profiles `dev`, `prod`). The `local` and `test` profiles omit it by default. Local Compose supplies it to Delivery through `SPRING_APPLICATION_JSON`.
 
 | Property `nitrogen.security.jwt.*` | Environment variable | Default |
 |---|---|---|
@@ -112,7 +111,14 @@ Sessions are `STATELESS` and CSRF is disabled because only the `Authorization: B
 
 ## Local Keycloak
 
-`docker compose -f compose.local.yml --env-file .env.local up -d keycloak` runs Keycloak at http://localhost:8180 on database `keycloak_db` and imports the realm from `infra/keycloak/realms/nitrogen-realm.json`:
+Start Keycloak:
+
+```bash
+docker compose -f compose.local.yml --env-file .env.local \
+  up -d keycloak
+```
+
+Keycloak runs at [http://localhost:8180](http://localhost:8180), uses `keycloak_db`, and imports the realm from `infra/keycloak/realms/nitrogen-realm.json`.
 
 | Client | Type | Used for |
 |---|---|---|

@@ -17,18 +17,17 @@ Two public endpoints: `POST /api/v1/auth/registrations` and `POST /api/v1/auth/e
 
 ```mermaid
 sequenceDiagram
-    autonumber
     participant C as Client
-    participant R as UserRegistrationService
+    participant R as Registration
     participant DB as learner_db
-    participant V as EmailVerificationService
+    participant V as Verification
     C->>R: email, password, displayName
-    R->>R: BCrypt hash (outside the transaction)
-    R->>DB: PENDING user, token hash, audit, outbox
+    Note over R: Hash password
+    R->>DB: Save user + outbox
     R-->>C: 202 VERIFICATION_PENDING
     C->>V: token from the email
-    V->>DB: Find an unused, unexpired token
-    V->>DB: email_verified, PENDING → ACTIVE, audit
+    V->>DB: Validate token
+    V->>DB: Verify email
     V-->>C: 204
 ```
 
