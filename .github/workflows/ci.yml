@@ -1,17 +1,27 @@
-name: Backend CI
+name: Backend Container
 
 on:
   pull_request:
-    branches: [main, dev]
+    branches:
+      - main
+      - dev
+  workflow_run:
+    workflows:
+      - Backend CI
+    branches:
+      - main
+    types:
+      - completed
   push:
-    branches: [main, dev]
+    tags:
+      - "v*.*.*"
   workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: backend-ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: backend-container-${{ github.event.workflow_run.head_sha || github.ref }}
+  cancel-in-progress: false
 
 env:
   JAVA_VERSION: "21"
@@ -21,272 +31,402 @@ jobs:
   changes:
     name: changes
     runs-on: ubuntu-latest
+
     permissions:
       contents: read
+
     outputs:
       services: ${{ steps.detect.outputs.services }}
-      libs: ${{ steps.detect.outputs.libs }}
-      libs_csv: ${{ steps.detect.outputs.libs_csv }}
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
-      - uses: actions/setup-java@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: ${{ env.JAVA_VERSION }}
-      - name: Detect affected modules
+          java-version: "21"
+
+      - name: Detect affected services
         id: detect
         env:
-          EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          set -euo pipefail
-          if [[ "$EVENT" == 'workflow_dispatch' || -z "$BASE" || "$BASE" == '0000000000000000000000000000000000000000' ]]; then
-            bash scripts/ci/affected-modules.sh --all
-          else
-            bash scripts/ci/affected-modules.sh "$BASE" "$HEAD"
-          fi
-
-  libs:
-    name: libs
-    needs: changes
-    if: needs.changes.outputs.libs != '[]'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: ${{ env.JAVA_VERSION }}
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.m2/repository
-            ~/.m2/wrapper
-          key: maven-libs-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
-          restore-keys: |
-            maven-libs-
-            maven-
-      - name: Verify affected libraries
-        env:
-          LIBS_CSV: ${{ needs.changes.outputs.libs_csv }}
-        run: ./mvnw $MAVEN_ARGS -pl "$LIBS_CSV" -am verify spotless:check spotbugs:check
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: backend-libs-test-reports
-          path: |
-            libs/**/target/surefire-reports/**
-            libs/**/target/site/jacoco/jacoco.xml
-          if-no-files-found: ignore
-
-  service:
-    name: service (${{ matrix.service }})
-    needs: changes
-    if: needs.changes.outputs.services != '[]'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        service: ${{ fromJSON(needs.changes.outputs.services) }}
-    env:
-      SERVICE: ${{ matrix.service }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: ${{ env.JAVA_VERSION }}
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.m2/repository
-            ~/.m2/wrapper
-          key: maven-service-${{ matrix.service }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
-          restore-keys: |
-            maven-service-${{ matrix.service }}-
-            maven-
-      - name: Install dependency modules without running tests
-        run: ./mvnw $MAVEN_ARGS -pl "services/$SERVICE" -am install -DskipTests -Djacoco.skip=true
-      - name: Formatting and static analysis
-        run: ./mvnw $MAVEN_ARGS -pl "services/$SERVICE" spotless:check spotbugs:check
-      - name: Run tests, build and check coverage
-        run: ./mvnw $MAVEN_ARGS -pl "services/$SERVICE" verify
-      - name: Explicit observability contract tests
-        run: >
-          ./mvnw $MAVEN_ARGS -pl "services/$SERVICE" test
-          -Dtest='CorrelationIdFilterTest,MessageEnvelopeTest,ObservabilityEndpointIntegrationTest,*ApplicationTests'
-          -Dsurefire.failIfNoSpecifiedTests=false
-      - name: Prepare SHA-tagged artifacts
-        id: artifact
-        run: |
-          set -euo pipefail
-          sha="$(git rev-parse HEAD)"
-          target="services/$SERVICE/target"
-          jar="$(find "$target" -maxdepth 1 -type f -name "${SERVICE}-*.jar" ! -name '*.original' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)"
-          test -n "$jar"
-          test -f "$target/bom.json"
-          mkdir -p dist
-          cp "$jar" "dist/${SERVICE}-${sha}.jar"
-          cp "$target/bom.json" "dist/${SERVICE}-${sha}.bom.json"
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: backend-${{ matrix.service }}-${{ steps.artifact.outputs.sha }}
-          path: dist/*
-          retention-days: 14
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: backend-${{ matrix.service }}-test-reports
-          path: |
-            services/${{ matrix.service }}/target/surefire-reports/**
-            services/${{ matrix.service }}/target/site/jacoco/jacoco.xml
-            services/${{ matrix.service }}/target/spring-modulith-docs/**
-          if-no-files-found: ignore
-
-  repo-checks:
-    name: repo-checks
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: ${{ env.JAVA_VERSION }}
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.m2/repository
-            ~/.m2/wrapper
-          key: maven-repo-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
-          restore-keys: |
-            maven-repo-
-            maven-
-      - name: Check root-level formatting
-        run: ./mvnw $MAVEN_ARGS -N spotless:check
-
-      - name: Gitleaks Secret Scanning
-        env:
-          GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.24.3
+          EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
-
-          args=(
-            git
-            /repo
-            --config /repo/.gitleaks.toml
-            --redact
-            --verbose
-            --exit-code 1
-          )
-
+          
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
-            args+=(--log-opts="${BASE_SHA}..${HEAD_SHA}")
+            scripts/ci/affected-modules.sh \
+              "$BASE_SHA" \
+              "$HEAD_SHA"
           else
-            args+=(--log-opts="--all")
+            scripts/ci/affected-modules.sh --all
           fi
 
-          docker run --rm \
-            -v "$PWD:/repo" \
-            "$GITLEAKS_IMAGE" \
-            "${args[@]}"
+  backend-container:
+    name: backend-container (${{ matrix.service }})
 
-  sonar:
-    name: sonar (${{ matrix.service }})
-    needs: [changes, service]
+    needs: changes
+
     if: >-
-      ${{ needs.changes.outputs.services != '[]' && needs.service.result == 'success' && (
-          (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-          (github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) ||
-          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) }}
+      ${{
+        needs.changes.result == 'success' &&
+        (github.event_name != 'workflow_run' ||
+         github.event.workflow_run.conclusion == 'success') &&
+        (github.event_name != 'pull_request' ||
+         needs.changes.outputs.services != '[]')
+      }}
+
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
+
     strategy:
       fail-fast: false
       matrix:
-        service: ${{ fromJSON(needs.changes.outputs.services) }}
+        service: >-
+          ${{
+            fromJSON(needs.changes.outputs.services)
+          }}
+
+    permissions:
+      contents: read
+      packages: write
+
     env:
-      SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
-      SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
-      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SERVICE: ${{ matrix.service }}
+
+      IMAGE_NAME: >-
+        ghcr.io/nitrogen-nit/nitrogen-backend/${{ matrix.service }}
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          ref: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha || github.sha }}
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-      - uses: actions/cache@v4
+
+      # Mỗi job có cache riêng: cache chung của setup-java chỉ được lưu bởi job xong
+      # đầu tiên nên thiếu plugin của các job khác, làm các job song song cùng tải từ
+      # Maven Central và bị giới hạn 429.
+      - name: Cache Maven repository and wrapper
+        uses: actions/cache@v4
         with:
           path: |
             ~/.m2/repository
             ~/.m2/wrapper
-          key: maven-sonar-${{ matrix.service }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          key: maven-${{ github.job }}-${{ matrix.service }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
           restore-keys: |
-            maven-sonar-${{ matrix.service }}-
+            maven-${{ github.job }}-${{ matrix.service }}-
             maven-
-      - name: Resolve SonarQube project key
-        id: project
-        env:
-          SERVICE: ${{ matrix.service }}
-          KEY_LEARNER: ${{ vars.SONAR_PROJECT_KEY_LEARNER }}
-          KEY_AUTHORING: ${{ vars.SONAR_PROJECT_KEY_AUTHORING }}
-          KEY_DELIVERY: ${{ vars.SONAR_PROJECT_KEY_DELIVERY }}
-          KEY_NOTIFICATION: ${{ vars.SONAR_PROJECT_KEY_NOTIFICATION }}
+            setup-java-Linux-x64-maven-
+
+      - name: Build executable JAR and dependency SBOM
+        run: ./mvnw $MAVEN_ARGS -pl "services/$SERVICE" -am package -DskipTests
+
+      - name: Prepare immutable image tags
+        id: meta
         run: |
           set -euo pipefail
-          case "$SERVICE" in
-            learner) key="$KEY_LEARNER" ;;
-            authoring) key="$KEY_AUTHORING" ;;
-            delivery) key="$KEY_DELIVERY" ;;
-            notification) key="$KEY_NOTIFICATION" ;;
-            *) exit 1 ;;
-          esac
-          test -n "$key"
-          test -n "$SONAR_HOST_URL" && test -n "$SONAR_ORGANIZATION" && test -n "$SONAR_TOKEN"
-          echo "key=$key" >> "$GITHUB_OUTPUT"
-      - name: Prepare module and dependencies
-        run: ./mvnw $MAVEN_ARGS -pl "services/${{ matrix.service }}" -am install -DskipTests -Djacoco.skip=true
-      - name: Run tests and SonarQube analysis
-        env:
-          PROJECT_KEY: ${{ steps.project.outputs.key }}
-        run: >
-          ./mvnw $MAVEN_ARGS -pl "services/${{ matrix.service }}" verify sonar:sonar
-          -Dsonar.projectKey="$PROJECT_KEY"
-          -Dsonar.host.url="$SONAR_HOST_URL"
-          -Dsonar.organization="$SONAR_ORGANIZATION"
-          -Dsonar.token="$SONAR_TOKEN"
+          git_sha="$(git rev-parse HEAD)"
+          service_target="services/${SERVICE}/target"
+          jar_source="$(find "$service_target" -maxdepth 1 -type f -name "${SERVICE}-*.jar" ! -name '*.original' | head -n 1)"
+          test -n "$jar_source"
+          jar_name="${SERVICE}-${git_sha}.jar"
+          cp "$jar_source" "$service_target/$jar_name"
+          # Dockerfile --target prebuilt chép đúng JAR này vào image.
+          mkdir -p "dist/${SERVICE}"
+          cp "$jar_source" "dist/${SERVICE}/app.jar"
+          cp "$service_target/bom.json" "dist/${SERVICE}/${SERVICE}-${git_sha}.bom.json"
 
-  ci-result:
-    name: ci-result
-    if: always()
-    needs: [changes, libs, service, repo-checks, sonar]
+          version="sha-$git_sha"
+          tags="${IMAGE_NAME}:sha-${git_sha}"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            version="${GITHUB_REF_NAME}"
+            tags="${tags}"$'\n'"${IMAGE_NAME}:${GITHUB_REF_NAME}"
+          fi
+
+          echo "git_sha=$git_sha" >> "$GITHUB_OUTPUT"
+          echo "tag=sha-$git_sha" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "jar_file=$service_target/$jar_name" >> "$GITHUB_OUTPUT"
+          echo "sbom_file=$service_target/bom.json" >> "$GITHUB_OUTPUT"
+          {
+            echo "tags<<EOF"
+            echo "$tags"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build local container image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: prebuilt
+          load: true
+          build-args: |
+            SERVICE=${{ matrix.service }}
+          tags: |
+            local/${{ matrix.service }}:${{ steps.meta.outputs.git_sha }}
+          labels: |
+            org.opencontainers.image.revision=${{ steps.meta.outputs.git_sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.title=${{ matrix.service }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+
+
+      - name: Login to GHCR
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push immutable image tags
+        if: ${{ github.event_name != 'pull_request' }}
+        id: push
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+          GIT_SHA: ${{ steps.meta.outputs.git_sha }}
+        run: |
+          set -euo pipefail
+          local_ref="local/${SERVICE}:$GIT_SHA"
+          while IFS= read -r image_tag; do
+            test -n "$image_tag"
+            docker tag "$local_ref" "$image_tag"
+            docker push "$image_tag"
+          done <<< "$TAGS"
+
+          digest="$(docker buildx imagetools inspect "${IMAGE_NAME}:sha-${GIT_SHA}" --format '{{.Manifest.Digest}}')"
+          test -n "$digest"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Write deployment metadata
+        if: ${{ github.event_name != 'pull_request' }}
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          GIT_SHA: ${{ steps.meta.outputs.git_sha }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          JAR_FILE: ${{ steps.meta.outputs.jar_file }}
+        run: |
+          set -euo pipefail
+          jq -n \
+            --arg image "$IMAGE_NAME" \
+            --arg gitSha "$GIT_SHA" \
+            --arg tag "$TAG" \
+            --arg digest "$DIGEST" \
+            --arg jar "$JAR_FILE" \
+            --arg sbom "${SERVICE}-${GIT_SHA}.bom.json" \
+            --arg service "$SERVICE" \
+            '{
+              service: $service,
+              image: $image,
+              gitSha: $gitSha,
+              tag: $tag,
+              digest: $digest,
+              jar: $jar,
+              sbom: $sbom
+            }' > image-metadata.json
+
+      - name: Upload container build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-container-build-${{ matrix.service }}-${{ steps.meta.outputs.git_sha }}
+
+          path: |
+            dist/${{ matrix.service }}/${{ matrix.service }}-${{ steps.meta.outputs.git_sha }}.bom.json
+            ${{ steps.meta.outputs.jar_file }}
+
+          if-no-files-found: error
+
+      - name: Upload deployment metadata
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-image-metadata-${{ matrix.service }}-${{ steps.meta.outputs.git_sha }}
+          path: image-metadata.json
+          if-no-files-found: error
+
+  deploy-dev:
+    name: Update backend DEV manifest
+    needs: backend-container
+    if: >-
+      ${{ needs.backend-container.result == 'success' &&
+          ((github.event_name == 'workflow_run' &&
+            github.event.workflow_run.head_branch == 'main' &&
+            github.event.workflow_run.head_repository.full_name == github.repository &&
+            github.event.workflow_run.conclusion == 'success' &&
+            (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')) ||
+           (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) }}
     runs-on: ubuntu-latest
-    permissions: {}
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: nitrogen-backend-dev-manifest
+      cancel-in-progress: false
+    env:
+      DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
-      - name: Aggregate CI job results
+      - name: Validate GitOps credential
+        env:
+          INFRA_TOKEN: ${{ secrets.NITROGEN_INFRA_TOKEN }}
+        run: |
+          if [ -z "$INFRA_TOKEN" ]; then
+            echo "::error::Configure NITROGEN_INFRA_TOKEN with Contents: Read and write access to nitrogen-infrastructure."
+            exit 1
+          fi
+
+      - name: Download backend image metadata
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: backend-image-metadata-*-${{ env.DEPLOY_SHA }}
+          path: backend-metadata
+
+      - name: Checkout infrastructure repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: nitrogen-nit/nitrogen-infrastructure
+          ref: feat/kubernetes-gitops
+          token: ${{ secrets.NITROGEN_INFRA_TOKEN }}
+          path: infrastructure
+
+      - name: Update backend image digests
+        working-directory: infrastructure
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          manifest=kubernetes/environments/dev/backend/kustomization.yaml
+
+          for attempt in 1 2 3; do
+            latest_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+            if [ "$DEPLOY_SHA" != "$latest_sha" ]; then
+              echo "Main has advanced to $latest_sha; skipping this older build."
+              exit 0
+            fi
+
+            git fetch origin refs/heads/feat/kubernetes-gitops
+            git checkout --detach FETCH_HEAD
+
+            python3 - "$manifest" "$GITHUB_WORKSPACE/backend-metadata" "$DEPLOY_SHA" "$GITHUB_RUN_ID" <<'PY'
+          import json
+          import re
+          import sys
+          from pathlib import Path
+
+          manifest = Path(sys.argv[1])
+          metadata_dir = Path(sys.argv[2])
+          git_sha = sys.argv[3]
+          run_id = sys.argv[4]
+          services = {"learner", "authoring", "delivery", "notification"}
+          digests = {}
+
+          if not re.fullmatch(r"[a-f0-9]{40}", git_sha):
+              raise SystemExit("Invalid backend commit SHA")
+
+          for path in metadata_dir.glob("*/image-metadata.json"):
+              metadata = json.loads(path.read_text())
+              service = metadata["service"]
+              if service not in services or service in digests:
+                  raise SystemExit(f"Unexpected or duplicate metadata for {service}")
+              if metadata["gitSha"] != git_sha or metadata["tag"] != f"sha-{git_sha}":
+                  raise SystemExit(f"Metadata for {service} references another source commit")
+              if metadata["image"] != f"ghcr.io/nitrogen-nit/nitrogen-backend/{service}":
+                  raise SystemExit(f"Unexpected image repository for {service}")
+              digest = metadata["digest"]
+              if not re.fullmatch(r"sha256:[a-f0-9]{64}", digest):
+                  raise SystemExit(f"Invalid image digest for {service}")
+              digests[service] = digest
+
+          if digests.keys() != services:
+              raise SystemExit(f"Missing image metadata: {services - digests.keys()}")
+
+          content = manifest.read_text()
+          updated, count = re.subn(
+              r"(?m)^      - NITROGEN_APPLICATION_VERSION=sha-[a-f0-9]{40}$",
+              f"      - NITROGEN_APPLICATION_VERSION=sha-{git_sha}",
+              content,
+          )
+          if count != 1:
+              raise SystemExit("Expected exactly one backend application version")
+
+          for service, digest in digests.items():
+              image = re.escape(f"ghcr.io/nitrogen-nit/nitrogen-backend/{service}")
+              updated, count = re.subn(
+                  rf"(?m)(^  - name: {image}\n    digest: )sha256:[a-f0-9]{{64}}$",
+                  rf"\g<1>{digest}",
+                  updated,
+              )
+              if count != 1:
+                  raise SystemExit(f"Expected exactly one digest for {service}")
+
+          if updated != content:
+              updated = re.sub(
+                  r"(?m)^# Each digest comes from Backend Container run \d+ on main\.$",
+                  f"# Each digest comes from Backend Container run {run_id} on main.",
+                  updated,
+              )
+              manifest.write_text(updated)
+          PY
+
+            if git diff --quiet -- "$manifest"; then
+              echo "Backend manifest already references commit $DEPLOY_SHA and its four image digests."
+              exit 0
+            fi
+
+            git add "$manifest"
+            git commit -m "Deploy backend ${DEPLOY_SHA:0:12} to dev"
+            if git push origin HEAD:refs/heads/feat/kubernetes-gitops; then
+              echo "Updated all four backend DEV image digests for \`$DEPLOY_SHA\`." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+
+            echo "Git push failed on attempt $attempt; retrying against latest GitOps revision."
+          done
+
+          echo "::error::Could not update the backend GitOps manifest after three attempts."
+          exit 1
+
+  container-result:
+    name: container-result
+
+    if: always()
+
+    needs:
+      - changes
+      - backend-container
+
+    runs-on: ubuntu-latest
+
+    permissions: {}
+
+    steps:
+      - name: Aggregate container results
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: |
           set -euo pipefail
-          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          echo "$NEEDS" | jq -e '
-            .changes.result == "success" and
-            .["repo-checks"].result == "success" and
-            ([.libs.result, .service.result, .sonar.result] | all(. == "success" or . == "skipped"))
-          ' >/dev/null
+          
+          echo "$NEEDS" |
+            jq -r 'to_entries[] |
+            "\(.key): \(.value.result)"'
+          
+          echo "$NEEDS" |
+            jq -e '
+              .changes.result == "success" and
+              (
+                .["backend-container"].result == "success" or
+                .["backend-container"].result == "skipped"
+              )
+            '
