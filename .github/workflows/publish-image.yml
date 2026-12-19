@@ -181,6 +181,22 @@ jobs:
             org.opencontainers.image.title=${{ matrix.service }}
             org.opencontainers.image.version=${{ steps.meta.outputs.version }}
 
+      - name: Verify OCI revision label
+        env:
+          SERVICE: ${{ matrix.service }}
+          GIT_SHA: ${{ steps.meta.outputs.git_sha }}
+        run: |
+          set -euo pipefail
+
+          image="local/${SERVICE}:${GIT_SHA}"
+
+          actual="$(docker image inspect \
+            --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' \
+            "$image")"
+
+          test "$actual" = "$GIT_SHA"
+
+          echo "OCI revision verified: $actual"
       - name: Scan container image
         uses: aquasecurity/trivy-action@v0.36.0
         with:
