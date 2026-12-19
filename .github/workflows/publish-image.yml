@@ -215,3 +215,147 @@ jobs:
           name: backend-image-metadata-${{ matrix.service }}-${{ steps.meta.outputs.git_sha }}
           path: image-metadata.json
           if-no-files-found: error
+
+  deploy-dev:
+    name: Update backend DEV manifest
+    needs: backend-container
+    if: >-
+      ${{ needs.backend-container.result == 'success' &&
+          ((github.event_name == 'workflow_run' &&
+            github.event.workflow_run.head_branch == 'main' &&
+            github.event.workflow_run.head_repository.full_name == github.repository &&
+            github.event.workflow_run.conclusion == 'success' &&
+            (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')) ||
+           (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: nitrogen-backend-dev-manifest
+      cancel-in-progress: false
+    env:
+      DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Validate GitOps credential
+        env:
+          INFRA_TOKEN: ${{ secrets.NITROGEN_INFRA_TOKEN }}
+        run: |
+          if [ -z "$INFRA_TOKEN" ]; then
+            echo "::error::Configure NITROGEN_INFRA_TOKEN with Contents: Read and write access to nitrogen-infrastructure."
+            exit 1
+          fi
+
+      - name: Download backend image metadata
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: backend-image-metadata-*-${{ env.DEPLOY_SHA }}
+          path: backend-metadata
+
+      - name: Checkout infrastructure repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: nitrogen-nit/nitrogen-infrastructure
+          ref: feat/kubernetes-gitops
+          token: ${{ secrets.NITROGEN_INFRA_TOKEN }}
+          path: infrastructure
+
+      - name: Update backend image digests
+        working-directory: infrastructure
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          manifest=kubernetes/environments/dev/backend/kustomization.yaml
+
+          for attempt in 1 2 3; do
+            latest_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+            if [ "$DEPLOY_SHA" != "$latest_sha" ]; then
+              echo "Main has advanced to $latest_sha; skipping this older build."
+              exit 0
+            fi
+
+            git fetch origin refs/heads/feat/kubernetes-gitops
+            git checkout --detach FETCH_HEAD
+
+            python3 - "$manifest" "$GITHUB_WORKSPACE/backend-metadata" "$DEPLOY_SHA" "$GITHUB_RUN_ID" <<'PY'
+          import json
+          import re
+          import sys
+          from pathlib import Path
+
+          manifest = Path(sys.argv[1])
+          metadata_dir = Path(sys.argv[2])
+          git_sha = sys.argv[3]
+          run_id = sys.argv[4]
+          services = {"learner", "authoring", "delivery", "notification"}
+          digests = {}
+
+          if not re.fullmatch(r"[a-f0-9]{40}", git_sha):
+              raise SystemExit("Invalid backend commit SHA")
+
+          for path in metadata_dir.glob("*/image-metadata.json"):
+              metadata = json.loads(path.read_text())
+              service = metadata["service"]
+              if service not in services or service in digests:
+                  raise SystemExit(f"Unexpected or duplicate metadata for {service}")
+              if metadata["gitSha"] != git_sha or metadata["tag"] != f"sha-{git_sha}":
+                  raise SystemExit(f"Metadata for {service} references another source commit")
+              if metadata["image"] != f"ghcr.io/nitrogen-nit/nitrogen-backend/{service}":
+                  raise SystemExit(f"Unexpected image repository for {service}")
+              digest = metadata["digest"]
+              if not re.fullmatch(r"sha256:[a-f0-9]{64}", digest):
+                  raise SystemExit(f"Invalid image digest for {service}")
+              digests[service] = digest
+
+          if digests.keys() != services:
+              raise SystemExit(f"Missing image metadata: {services - digests.keys()}")
+
+          content = manifest.read_text()
+          updated, count = re.subn(
+              r"(?m)^      - NITROGEN_APPLICATION_VERSION=sha-[a-f0-9]{40}$",
+              f"      - NITROGEN_APPLICATION_VERSION=sha-{git_sha}",
+              content,
+          )
+          if count != 1:
+              raise SystemExit("Expected exactly one backend application version")
+
+          for service, digest in digests.items():
+              image = re.escape(f"ghcr.io/nitrogen-nit/nitrogen-backend/{service}")
+              updated, count = re.subn(
+                  rf"(?m)(^  - name: {image}\n    digest: )sha256:[a-f0-9]{{64}}$",
+                  rf"\g<1>{digest}",
+                  updated,
+              )
+              if count != 1:
+                  raise SystemExit(f"Expected exactly one digest for {service}")
+
+          if updated != content:
+              updated = re.sub(
+                  r"(?m)^# Each digest comes from Backend Container run \d+ on main\.$",
+                  f"# Each digest comes from Backend Container run {run_id} on main.",
+                  updated,
+              )
+              manifest.write_text(updated)
+          PY
+
+            if git diff --quiet -- "$manifest"; then
+              echo "Backend manifest already references commit $DEPLOY_SHA and its four image digests."
+              exit 0
+            fi
+
+            git add "$manifest"
+            git commit -m "Deploy backend ${DEPLOY_SHA:0:12} to dev"
+            if git push origin HEAD:refs/heads/feat/kubernetes-gitops; then
+              echo "Updated all four backend DEV image digests for \`$DEPLOY_SHA\`." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+
+            echo "Git push failed on attempt $attempt; retrying against latest GitOps revision."
+          done
+
+          echo "::error::Could not update the backend GitOps manifest after three attempts."
+          exit 1
