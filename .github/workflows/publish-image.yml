@@ -17,9 +17,7 @@ on:
       - "v*.*.*"
   workflow_dispatch:
 
-permissions:
-  contents: read
-  packages: write
+permissions: {}
 
 concurrency:
   group: backend-container-${{ github.event.workflow_run.head_sha || github.ref }}
@@ -30,22 +28,79 @@ env:
   MAVEN_ARGS: "-B --no-transfer-progress"
 
 jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    outputs:
+      services: ${{ steps.detect.outputs.services }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Detect affected services
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            scripts/ci/affected-modules.sh \
+              "$BASE_SHA" \
+              "$HEAD_SHA"
+          else
+            scripts/ci/affected-modules.sh --all
+          fi
+
   backend-container:
     name: backend-container (${{ matrix.service }})
+
+    needs: changes
+
+    if: >-
+      ${{
+        needs.changes.result == 'success' &&
+        (github.event_name != 'workflow_run' ||
+         github.event.workflow_run.conclusion == 'success') &&
+        (github.event_name != 'pull_request' ||
+         needs.changes.outputs.services != '[]')
+      }}
+
     runs-on: ubuntu-latest
-    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+
     strategy:
       fail-fast: false
       matrix:
-        service:
-          - learner
-          - authoring
-          - delivery
-          - notification
+        service: >-
+          ${{
+            fromJSON(needs.changes.outputs.services)
+          }}
+
+    permissions:
+      contents: read
+      packages: write
+
     env:
       SERVICE: ${{ matrix.service }}
-      # Mỗi service một image: ghcr.io/nitrogen-nit/nitrogen-backend/<service> (ADR 0004).
-      IMAGE_NAME: ghcr.io/nitrogen-nit/nitrogen-backend/${{ matrix.service }}
+
+      IMAGE_NAME: >-
+        ghcr.io/nitrogen-nit/nitrogen-backend/${{ matrix.service }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -72,7 +127,9 @@ jobs:
             setup-java-Linux-x64-maven-
 
       - name: Build executable JAR and dependency SBOM
-        run: ./mvnw $MAVEN_ARGS -pl "services/$SERVICE" -am package -DskipTests
+        # Maven 3.9+ tự đọc biến môi trường MAVEN_ARGS (khai báo ở env của workflow),
+        # nên không truyền lại $MAVEN_ARGS trên dòng lệnh.
+        run: ./mvnw -pl "services/$SERVICE" -am package -DskipTests
 
       - name: Prepare immutable image tags
         id: meta
@@ -95,12 +152,12 @@ jobs:
             tags="${tags}"$'\n'"${IMAGE_NAME}:${GITHUB_REF_NAME}"
           fi
 
-          echo "git_sha=$git_sha" >> "$GITHUB_OUTPUT"
-          echo "tag=sha-$git_sha" >> "$GITHUB_OUTPUT"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "jar_file=$service_target/$jar_name" >> "$GITHUB_OUTPUT"
-          echo "sbom_file=$service_target/bom.json" >> "$GITHUB_OUTPUT"
           {
+            echo "git_sha=$git_sha"
+            echo "tag=sha-$git_sha"
+            echo "version=$version"
+            echo "jar_file=$service_target/$jar_name"
+            echo "sbom_file=$service_target/bom.json"
             echo "tags<<EOF"
             echo "$tags"
             echo "EOF"
@@ -116,8 +173,30 @@ jobs:
           load: true
           build-args: |
             SERVICE=${{ matrix.service }}
-          tags: local/${{ matrix.service }}:${{ steps.meta.outputs.git_sha }}
+          tags: |
+            local/${{ matrix.service }}:${{ steps.meta.outputs.git_sha }}
+          labels: |
+            org.opencontainers.image.revision=${{ steps.meta.outputs.git_sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.title=${{ matrix.service }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
 
+      - name: Verify OCI revision label
+        env:
+          SERVICE: ${{ matrix.service }}
+          GIT_SHA: ${{ steps.meta.outputs.git_sha }}
+        run: |
+          set -euo pipefail
+
+          image="local/${SERVICE}:${GIT_SHA}"
+
+          actual="$(docker image inspect \
+            --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' \
+            "$image")"
+
+          test "$actual" = "$GIT_SHA"
+
+          echo "OCI revision verified: $actual"
       - name: Scan container image
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -132,7 +211,7 @@ jobs:
         with:
           image-ref: local/${{ matrix.service }}:${{ steps.meta.outputs.git_sha }}
           format: cyclonedx
-          output: image-sbom.cdx.json
+          output: ${{ matrix.service }}-${{ steps.meta.outputs.git_sha }}.image.cdx.json
           exit-code: "0"
 
       - name: Generate SPDX image SBOM
@@ -140,7 +219,7 @@ jobs:
         with:
           image-ref: local/${{ matrix.service }}:${{ steps.meta.outputs.git_sha }}
           format: spdx-json
-          output: image-sbom.spdx.json
+          output: ${{ matrix.service }}-${{ steps.meta.outputs.git_sha }}.image.spdx.json
           exit-code: "0"
 
       - name: Login to GHCR
@@ -185,7 +264,7 @@ jobs:
             --arg tag "$TAG" \
             --arg digest "$DIGEST" \
             --arg jar "$JAR_FILE" \
-            --arg sbom "image-sbom.cdx.json" \
+            --arg sbom "${SERVICE}-${GIT_SHA}.image.cdx.json" \
             --arg service "$SERVICE" \
             '{
               service: $service,
@@ -201,11 +280,13 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: backend-container-scan-${{ matrix.service }}-${{ steps.meta.outputs.git_sha }}
+
           path: |
-            image-sbom.cdx.json
-            image-sbom.spdx.json
+            ${{ matrix.service }}-${{ steps.meta.outputs.git_sha }}.image.cdx.json
+            ${{ matrix.service }}-${{ steps.meta.outputs.git_sha }}.image.spdx.json
             ${{ steps.meta.outputs.sbom_file }}
             ${{ steps.meta.outputs.jar_file }}
+
           if-no-files-found: error
 
       - name: Upload deployment metadata
@@ -359,3 +440,36 @@ jobs:
 
           echo "::error::Could not update the backend GitOps manifest after three attempts."
           exit 1
+
+  container-result:
+    name: container-result
+
+    if: always()
+
+    needs:
+      - changes
+      - backend-container
+
+    runs-on: ubuntu-latest
+
+    permissions: {}
+
+    steps:
+      - name: Aggregate container results
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+
+          echo "$NEEDS" |
+            jq -r 'to_entries[] |
+            "\(.key): \(.value.result)"'
+
+          echo "$NEEDS" |
+            jq -e '
+              .changes.result == "success" and
+              (
+                .["backend-container"].result == "success" or
+                .["backend-container"].result == "skipped"
+              )
+            '
