@@ -183,7 +183,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          
+
           args=(
             git
             /repo
@@ -192,13 +192,13 @@ jobs:
             --verbose
             --exit-code 1
           )
-          
+
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
             args+=(--log-opts="${BASE_SHA}..${HEAD_SHA}")
           else
             args+=(--log-opts="--all")
           fi
-          
+
           docker run --rm \
             -v "$PWD:/repo" \
             "$GITLEAKS_IMAGE" \
