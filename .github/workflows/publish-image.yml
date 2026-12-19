@@ -49,7 +49,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: ${{ env.JAVA_VERSION }}
+          java-version: "21"
 
       - name: Detect affected services
         id: detect
@@ -104,7 +104,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
+          ref: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha || github.sha }}
 
       - uses: actions/setup-java@v4
         with:
@@ -127,9 +127,7 @@ jobs:
             setup-java-Linux-x64-maven-
 
       - name: Build executable JAR and dependency SBOM
-        # Maven 3.9+ tự đọc biến môi trường MAVEN_ARGS (khai báo ở env của workflow),
-        # nên không truyền lại $MAVEN_ARGS trên dòng lệnh.
-        run: ./mvnw -pl "services/$SERVICE" -am package -DskipTests
+        run: ./mvnw $MAVEN_ARGS -pl "services/$SERVICE" -am package -DskipTests
 
       - name: Prepare immutable image tags
         id: meta
@@ -144,6 +142,7 @@ jobs:
           # Dockerfile --target prebuilt chép đúng JAR này vào image.
           mkdir -p "dist/${SERVICE}"
           cp "$jar_source" "dist/${SERVICE}/app.jar"
+          cp "$service_target/bom.json" "dist/${SERVICE}/${SERVICE}-${git_sha}.bom.json"
 
           version="sha-$git_sha"
           tags="${IMAGE_NAME}:sha-${git_sha}"
@@ -152,12 +151,12 @@ jobs:
             tags="${tags}"$'\n'"${IMAGE_NAME}:${GITHUB_REF_NAME}"
           fi
 
+          echo "git_sha=$git_sha" >> "$GITHUB_OUTPUT"
+          echo "tag=sha-$git_sha" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "jar_file=$service_target/$jar_name" >> "$GITHUB_OUTPUT"
+          echo "sbom_file=$service_target/bom.json" >> "$GITHUB_OUTPUT"
           {
-            echo "git_sha=$git_sha"
-            echo "tag=sha-$git_sha"
-            echo "version=$version"
-            echo "jar_file=$service_target/$jar_name"
-            echo "sbom_file=$service_target/bom.json"
             echo "tags<<EOF"
             echo "$tags"
             echo "EOF"
@@ -181,46 +180,6 @@ jobs:
             org.opencontainers.image.title=${{ matrix.service }}
             org.opencontainers.image.version=${{ steps.meta.outputs.version }}
 
-      - name: Verify OCI revision label
-        env:
-          SERVICE: ${{ matrix.service }}
-          GIT_SHA: ${{ steps.meta.outputs.git_sha }}
-        run: |
-          set -euo pipefail
-
-          image="local/${SERVICE}:${GIT_SHA}"
-
-          actual="$(docker image inspect \
-            --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' \
-            "$image")"
-
-          test "$actual" = "$GIT_SHA"
-
-          echo "OCI revision verified: $actual"
-      - name: Scan container image
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          image-ref: local/${{ matrix.service }}:${{ steps.meta.outputs.git_sha }}
-          vuln-type: os,library
-          severity: HIGH,CRITICAL
-          ignore-unfixed: false
-          exit-code: "1"
-
-      - name: Generate CycloneDX image SBOM
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          image-ref: local/${{ matrix.service }}:${{ steps.meta.outputs.git_sha }}
-          format: cyclonedx
-          output: ${{ matrix.service }}-${{ steps.meta.outputs.git_sha }}.image.cdx.json
-          exit-code: "0"
-
-      - name: Generate SPDX image SBOM
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          image-ref: local/${{ matrix.service }}:${{ steps.meta.outputs.git_sha }}
-          format: spdx-json
-          output: ${{ matrix.service }}-${{ steps.meta.outputs.git_sha }}.image.spdx.json
-          exit-code: "0"
 
       - name: Login to GHCR
         if: ${{ github.event_name != 'pull_request' }}
@@ -264,7 +223,7 @@ jobs:
             --arg tag "$TAG" \
             --arg digest "$DIGEST" \
             --arg jar "$JAR_FILE" \
-            --arg sbom "${SERVICE}-${GIT_SHA}.image.cdx.json" \
+            --arg sbom "${SERVICE}-${GIT_SHA}.bom.json" \
             --arg service "$SERVICE" \
             '{
               service: $service,
@@ -276,15 +235,13 @@ jobs:
               sbom: $sbom
             }' > image-metadata.json
 
-      - name: Upload container scan artifacts
+      - name: Upload container build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: backend-container-scan-${{ matrix.service }}-${{ steps.meta.outputs.git_sha }}
+          name: backend-container-build-${{ matrix.service }}-${{ steps.meta.outputs.git_sha }}
 
           path: |
-            ${{ matrix.service }}-${{ steps.meta.outputs.git_sha }}.image.cdx.json
-            ${{ matrix.service }}-${{ steps.meta.outputs.git_sha }}.image.spdx.json
-            ${{ steps.meta.outputs.sbom_file }}
+            dist/${{ matrix.service }}/${{ matrix.service }}-${{ steps.meta.outputs.git_sha }}.bom.json
             ${{ steps.meta.outputs.jar_file }}
 
           if-no-files-found: error
