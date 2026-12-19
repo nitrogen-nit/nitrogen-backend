@@ -62,6 +62,6 @@ public class AuthController {
                 request.token(),
                 httpRequest.getRemoteAddr(),
                 httpRequest.getHeader(HttpHeaders.USER_AGENT));
-        System.out.println("Demo");
+        System.out.println("Demo 2");
     }
 }
