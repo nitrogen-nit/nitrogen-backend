@@ -174,7 +174,35 @@ jobs:
             maven-
       - name: Check root-level formatting
         run: ./mvnw $MAVEN_ARGS -N spotless:check
-      # PR 2 (NIT-158): Add Gitleaks and Trivy configuration scanning here.
+
+      - name: Gitleaks Secret Scanning
+        env:
+          GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.24.3
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          
+          args=(
+            git
+            /repo
+            --config /repo/.gitleaks.toml
+            --redact
+            --verbose
+            --exit-code 1
+          )
+          
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            args+=(--log-opts="${BASE_SHA}..${HEAD_SHA}")
+          else
+            args+=(--log-opts="--all")
+          fi
+          
+          docker run --rm \
+            -v "$PWD:/repo" \
+            "$GITLEAKS_IMAGE" \
+            "${args[@]}"
 
   sonar:
     name: sonar (${{ matrix.service }})
