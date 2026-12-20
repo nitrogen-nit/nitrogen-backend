@@ -58,7 +58,7 @@ open services/delivery/target/site/jacoco/index.html
 
 ### SonarQube Cloud
 
-CI đọc `SONAR_HOST_URL`, `SONAR_ORGANIZATION` từ GitHub Actions Variables và `SONAR_TOKEN` từ Actions Secrets. Project key nằm trong `pom.xml`: `nitrogen-nit_nitrogen-backend`.
+CI đọc `SONAR_HOST_URL`, `SONAR_ORGANIZATION` từ GitHub Actions Variables và `SONAR_TOKEN` từ Actions Secrets. **Project key được cấu hình riêng theo service** bằng `SONAR_PROJECT_KEY_LEARNER`, `SONAR_PROJECT_KEY_AUTHORING`, `SONAR_PROJECT_KEY_DELIVERY`, `SONAR_PROJECT_KEY_NOTIFICATION`; job `sonar-libs` dùng `SONAR_PROJECT_KEY_LIBS`. Không mặc định sử dụng một project key chung từ root `pom.xml`.
 
 Khi cần chạy thủ công, cung cấp `SONAR_TOKEN` qua môi trường an toàn, không ghi token trực tiếp vào command history hoặc file được commit:
 
