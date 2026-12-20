@@ -68,15 +68,14 @@ A heading's anchor is generated from its text, and the table of contents on the 
 - **Do not skip levels.** H2 follows H1; an H4 directly under an H2 breaks the table of contents.
 - **Keep headings unique within a page**, because duplicates become `#name` and `#name-1`, which readers cannot tell apart.
 
-## Current state and design
+## Evergreen, reader-oriented documentation
 
-Readers must be able to tell what runs today from what is only designed. This is the most expensive documentation mistake: a flow without an endpoint described as finished sends integrators searching for something that does not exist.
-
-- Pages under `developer/` describe the behavior of the code on the main branch, stated as fact: no Jira task keys and no progress narrative ("not done yet", "added in NIT-xxx"). Progress belongs in Jira; plans and designs without code belong in tasks or ADRs.
-- Do not describe a feature without code as if it existed; when it must be mentioned, state what the code does today (for example "no API moves an attempt to another state").
-- Domain terms without code in the glossary are marked *(planned)* (Vietnamese: *(dự kiến)*).
-- Security limitations go in a `> **Security limitation:** ...` block right next to the affected API, not at the bottom of the page.
-- When quoting figures (ports, database names, table counts), take them from the code and say where, for example "from each service's `application.yml`".
+- Developer guides document **how to use, extend and maintain** the software: workflows, contracts, architecture, security and conventions. Do not embed issue identifiers, sprint progress, implementation status or development diaries.
+- Specify behavior and constraints with reproducible examples and stable contracts. Do not describe an undefined endpoint as ready for integration.
+- Keep architectural rationale in ADRs and discussions/proposals in GitHub Issues and pull requests.
+- Glossary entries define concepts useful to readers without "planned" or "TODO" labels.
+- Put security requirements and warnings next to their relevant API, using `> **Security requirement:** ...` or `> **Security warning:** ...`.
+- Verify ports, database names, configuration and commands against repository source rather than making assumptions.
 
 ## Naming things
 
