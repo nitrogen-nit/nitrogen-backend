@@ -267,7 +267,7 @@ Chạy vai trò worker trên máy, với `.env.local` và hạ tầng đã sẵn
 SPRING_PROFILES_ACTIVE=worker,local ./scripts/run-web-dev.sh learner
 ```
 
-Consumer xử lý nghiệp vụ phụ thuộc feature đã triển khai; bật profile không tự bổ sung các chức năng còn `TODO`.
+Profile xác định vai trò tiến trình; chỉ bật những consumer cần thiết và theo dõi health check cùng logs.
 
 Các biến thường cần điều chỉnh:
 
@@ -283,57 +283,67 @@ Compose cố định host port PostgreSQL `5432` và AMQP `5672`; thay biến k�
 
 Xem đầy đủ tại [Environment and secrets]({{ '/admin/environment-and-secrets.html' | relative_url }}) và [Observability]({{ '/admin/observability.html' | relative_url }}). Không đưa `.env.local`, token, private key hoặc mật khẩu môi trường chung vào Git.
 
-## Keycloak/OIDC — setup và kiểm thử local (NIT-175)
+## Xác thực OIDC với Keycloak
 
-**Trạng thái trong Git:** `./scripts/local-up.sh` chạy PostgreSQL, RabbitMQ và bốn backend; **Keycloak cần khởi động riêng**. Trong `compose.local.yml`, chỉ Delivery được bật JWT Resource Server bằng `SPRING_APPLICATION_JSON`; Learner/Authoring/Notification phải cấu hình JWT riêng khi triển khai. Cổng Keycloak `8180`, realm `nitrogen`; admin credentials nằm trong `.env.local`, không đưa lên Git.
+Nitrogen sử dụng Keycloak làm OpenID Connect Provider và Spring Security OAuth2 Resource Server để kiểm tra access token. Đọc [ADR 0005]({{ '/developer/decisions/0005-identity-authentication-and-revocation.html' | relative_url }}) để hiểu mô hình principal, phạm vi audience và chính sách quyền.
+
+### Khởi động Keycloak
+
+Sau khi chuẩn bị `.env.local` và khởi động PostgreSQL, chạy:
 
 ```bash
 docker compose --env-file .env.local -f compose.local.yml up -d keycloak
-docker compose --env-file .env.local -f compose.local.yml ps
 curl -fsS http://localhost:8180/realms/nitrogen/.well-known/openid-configuration
 ```
 
-**Chú ý:** `start-dev --import-realm` bỏ qua realm đã tồn tại trong `keycloak_db`. Thay đổi `infra/keycloak/realms/nitrogen-realm.json` không tự cập nhật dữ liệu Keycloak hiện tại. Chỉ thử import ở môi trường sạch sau khi đảm bảo sao lưu dữ liệu cần thiết; không reset volume như bước setup thông thường.
+Trang quản trị ở `http://localhost:8180`; tài khoản quản trị lấy từ các biến `NITROGEN_KEYCLOAK_ADMIN_*`. Realm `nitrogen` được nạp từ `infra/keycloak/realms/` lúc khởi tạo. **Import không ghi đè realm đã tồn tại**; để áp dụng thay đổi trên hệ thống đang dùng, cập nhật cấu hình qua quy trình quản trị Keycloak, không reset volume có dữ liệu.
 
-### User token — PKCE
+### Token người dùng — Authorization Code và PKCE
 
-Client `nitrogen-web` dùng Authorization Code + **PKCE S256** và callback `http://localhost:5173/auth/callback`. Cần frontend hoặc callback listener đang chạy. **`scripts/local-keycloak-pkce.py` chưa được commit trong repository**; nếu có script tự tạo trên máy, quản lý riêng. Không dùng password grant. Sau khi lấy access token, dùng endpoint **có thật** trên Swagger:
+Client `nitrogen-web` sử dụng Authorization Code + **PKCE S256**. Redirect URI local là `http://localhost:5173/auth/callback`; cần ứng dụng web hoặc OIDC callback listener ở địa chỉ này. Đăng nhập qua trình duyệt, trao đổi authorization code và `code_verifier` với Keycloak để nhận access token. Không sử dụng password grant.
+
+Sau khi lưu token trong biến môi trường `TOKEN` của terminal (không ghi vào Git hoặc log):
 
 ```bash
-TOKEN='<user-access-token>' # Chỉ lưu trong terminal; không commit hoặc log
-curl -i -H "Authorization: Bearer $TOKEN" http://localhost:8083/api/v1/practice-attempts
+curl -i -H "Authorization: Bearer $TOKEN" \
+  http://localhost:8083/api/v1/practice-attempts
+
 curl -i http://localhost:8083/api/v1/practice-attempts
-curl -i -H "Authorization: Bearer invalid-token" http://localhost:8083/api/v1/practice-attempts
+
+curl -i -H "Authorization: Bearer invalid-token" \
+  http://localhost:8083/api/v1/practice-attempts
 ```
 
-Kỳ vọng: token hợp lệ đủ quyền → `200`; token thiếu hoặc không hợp lệ → `401`. Access token TTL **300 giây**; với `Jwt expired`, lấy token mới thay vì nới validation.
+Kỳ vọng lần lượt: request hợp lệ và đủ quyền trả `200`; token thiếu hoặc không hợp lệ trả `401`. Access token có TTL 300 giây; tạo token mới khi hết hạn.
 
-### Service token — Client Credentials
+### Token service — Client Credentials
 
-Lấy secret client `delivery-service` trong Keycloak Admin → realm `nitrogen` → Clients → Credentials; yêu cầu optional scope **`accounts:read`**:
+Lấy client secret của `delivery-service` từ Keycloak Admin Console → realm `nitrogen` → Clients → Credentials. Đọc secret vào biến shell, yêu cầu scope `accounts:read`:
 
 ```bash
 read -s CLIENT_SECRET; echo
 SERVICE_TOKEN="$(
-  curl -fsS -X POST http://localhost:8180/realms/nitrogen/protocol/openid-connect/token \
-    -d grant_type=client_credentials -d client_id=delivery-service \
-    -d scope=accounts:read --data-urlencode "client_secret=$CLIENT_SECRET" |
+  curl -fsS -X POST \
+    http://localhost:8180/realms/nitrogen/protocol/openid-connect/token \
+    -d grant_type=client_credentials \
+    -d client_id=delivery-service \
+    -d scope=accounts:read \
+    --data-urlencode "client_secret=$CLIENT_SECRET" |
     jq -r '.access_token'
 )"
 ```
 
-JWT service phải có `aud=nitrogen-learner-internal`, `azp=delivery-service`, `nitrogen_principal_type=service`, `scope=accounts:read`. Để gọi Learner, cấu hình `nitrogen.security.jwt.issuer-uri=http://localhost:8180/realms/nitrogen`, `jwk-set-uri=http://keycloak:8080/realms/nitrogen/protocol/openid-connect/certs`, `service-clients=[delivery-service]`, `service-audiences=[nitrogen-learner-internal]`. **`/internal/test-auth` không tồn tại mặc định trong repository**; chỉ gọi nếu có test controller gắn `@InternalAccountReadEndpoint` ở local, không phát hành lên staging/prod. Internal API thật thuộc NIT-178.
+JWT dùng cho Learner internal API phải có `aud=nitrogen-learner-internal`, `azp=delivery-service`, `nitrogen_principal_type=service` và `scope=accounts:read`. Cấu hình resource server của API đích với `issuer-uri`, `jwk-set-uri`, `service-clients` và `service-audiences`. Ví dụ URL issuer local là `http://localhost:8180/realms/nitrogen`, JWKS nội bộ Docker là `http://keycloak:8080/realms/nitrogen/protocol/openid-connect/certs`. Kiểm thử bằng một endpoint **được khai báo trong OpenAPI** và yêu cầu service scope tương ứng.
 
-### Troubleshooting nhanh
+### Xử lý lỗi xác thực
 
-| Lỗi | Kiểm tra |
+| HTTP / triệu chứng | Hướng kiểm tra |
 |---|---|
-| `401 Jwt expired` | Token TTL 300 giây; lấy token mới |
-| `401` sai issuer/audience | `iss` theo URL ngoài, JWKS theo hostname Docker, `aud` theo API đích |
-| `403` internal API | Thiếu scope `accounts:read` hoặc không phải service principal |
-| `503` user JWT | Chưa có `AccountResolver` production; không bật claim resolver ở staging/prod |
-| `404` test API | URL/controller chưa tồn tại; xem `/v3/api-docs` |
-| `500` với URL không tồn tại | Kiểm tra mapping `NoResourceFoundException` trong `GlobalExceptionHandler` |
-| Import realm không thay đổi | Realm đã tồn tại; `--import-realm` bỏ qua |
+| `401 Jwt expired` | Access token hết hạn; lấy token mới |
+| `401 invalid_token` | Chữ ký, issuer, audience, `typ`, `azp`, thời gian token |
+| `403 ACCESS_DENIED` | Principal đã xác thực nhưng thiếu role, scope hoặc ownership |
+| `503` | Không thể tra trạng thái người dùng từ nguồn tin cậy; kiểm tra AccountResolver |
+| `404` | Sai URL; xem Swagger hoặc `/v3/api-docs` |
+| Claim/scope không như mong đợi | Kiểm tra mapper và client scopes trong realm |
 
-Xem [ADR 0005]({{ '/developer/decisions/0005-identity-authentication-and-revocation.html' | relative_url }}) và [Authentication và authorization]({{ '/developer/security/authentication-and-authorization.html' | relative_url }}).
+Không ghi access token hoặc client secret vào issue, log và tài liệu công khai. Xem thêm [Authentication và authorization]({{ '/developer/security/authentication-and-authorization.html' | relative_url }}).
