@@ -19,6 +19,7 @@ Các lệnh chạy từ gốc nitrogen-backend, trừ khi ghi rõ. Hướng dẫ
 | Docker Engine / Docker Desktop, Compose v2 | Chạy PostgreSQL, RabbitMQ, backend container và Testcontainers |
 | JDK 21 | Chạy Maven, backend hoặc test trên máy; không bắt buộc nếu chỉ chạy toàn bộ bằng Docker |
 | Bash và curl | Chạy các script local và smoke test |
+| jq | Trích xuất access token khi thử Client Credentials với Keycloak |
 | IntelliJ IDEA, DataGrip hoặc DBeaver | Tuỳ chọn cho phát triển và xem database |
 
 Maven đã có Wrapper, không cần cài Maven riêng. Các lệnh dưới đây chạy từ thư mục `nitrogen-backend`, trong Bash hoặc zsh trên macOS/Linux; Windows có thể dùng WSL2.
