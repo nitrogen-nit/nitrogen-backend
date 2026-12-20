@@ -21,7 +21,7 @@ Nitrogen gồm bốn service `learner`, `authoring`, `delivery`, `notification` 
 - **Keycloak** là OIDC Provider: quản lý credential, session, reset password, MFA, phát access/refresh token. Spring Boot là OAuth2 Resource Server, không tự phát access token hoặc tự triển khai login/password grant.
 - **Web:** `nitrogen-web` là public client, dùng Authorization Code + **PKCE S256**; cấm implicit flow và Resource Owner Password Credentials. Redirect URI/web origin được allowlist theo môi trường.
 - **Service:** `delivery-service` là confidential client dùng **Client Credentials** và secret từ môi trường/secret storage, không commit secret. Scope theo nghiệp vụ, audience theo API đích.
-- **API:** xác thực stateless qua `Authorization: Bearer`; không dùng cookie/session để xác thực API hiện tại. Khi chuyển sang BFF/cookie phải đánh giá CSRF.
+- **API:** xác thực stateless qua `Authorization: Bearer`; không dùng cookie/session để xác thực resource API. Nếu sử dụng BFF/cookie phải đánh giá CSRF.
 
 ### Contract JWT và validation
 
@@ -138,7 +138,7 @@ flowchart LR
 | **JWT + state-aware AccountResolver (chọn)** | Xác minh chữ ký độc lập và kiểm trạng thái | Cần projection/cache nhất quán và fail-closed |
 
 ## Hệ quả và kiểm chứng
-- Code nền đã có: `JwtDecoderConfig`, `NitrogenJwtValidators`, `NitrogenJwtAuthenticationConverter`, `AccountResolver`, annotations.
+- Thành phần chịu trách nhiệm: `JwtDecoderConfig` (khởi tạo JWT decoder), `NitrogenJwtValidators` (kiểm claims), `NitrogenJwtAuthenticationConverter` (principal và authorities), `AccountResolver` (ánh xạ danh tính và trạng thái), annotation phân quyền (endpoint access).
 - Kiểm thử xác thực phải bao phủ user token, service token, token không hợp lệ, token hết hạn và scope không đủ; xác minh trạng thái tài khoản và chính sách quyền bằng integration tests.
 - Bảo vệ tính nhất quán của liên kết danh tính qua migration, ràng buộc unique, kiểm thử đồng thời và backfill; áp dụng transactional outbox và projection cho đồng bộ trạng thái.
 - Test liên quan: `OidcResourceServerTest`, `JwtDecoderConfigTest`, `NitrogenJwtAuthenticationConverterTest`, `AccessPolicyTest`; bổ sung integration tests mapping, concurrency, revocation theo từng task.
