@@ -76,9 +76,9 @@ Merge with squash so each task is one commit on `dev`. After merging, move the J
 
 ## CI must be green
 
-The **Backend CI** workflow runs on PRs into `dev`/`main`, on pushes to `dev`/`main` and on manual dispatch:
+The **Backend CI** workflow runs on PRs into `dev`/`main`, on pushes to `dev`/`main` and on manual dispatch. The following are **logical check categories**, not actual job names (checks are grouped into impacted-module `libs` and `service` jobs):
 
-| Job | Checks |
+| Check category | Checks |
 |---|---|
 | `backend-format` | Spotless and static analysis |
 | `backend-unit-test` | Unit tests |
