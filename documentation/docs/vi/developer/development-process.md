@@ -2,7 +2,7 @@
 layout: default
 permalink: /developer/development-process.html
 title: "Quy trình phát triển"
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-21
 lang: vi
 ref: developer/development-process
 ---
@@ -110,3 +110,36 @@ Một task chỉ chuyển sang **Done** khi:
 ## Thêm module mới
 
 Khai báo `@ApplicationModule` và `allowedDependencies`, công bố package bằng `@NamedInterface`, bổ sung migration dưới thư mục của module và test kiến trúc tương ứng. Cập nhật bảng ownership trong [module ownership]({{ '/developer/architecture/module-ownership.html' | relative_url }}). Nếu module thuộc service mới hoặc đổi ranh giới service, viết ADR trước theo [quyết định kiến trúc]({{ '/developer/decisions/index.html' | relative_url }}).
+
+## Quy trình task Identity và ngoại lệ cập nhật tài liệu
+
+Theo [ADR 0005]({{ '/developer/decisions/0005-identity-authentication-and-revocation.html' | relative_url }}), thứ tự thực hiện là **NIT-195 → NIT-197 → NIT-198/NIT-177** (API contract/controller và JIT provisioning/outbox triển khai phối hợp). `Keycloak.sub` khác UUID `identity.users.id`; không tự liên kết tài khoản legacy theo email.
+
+1. Đọc **Objective, Functional Requirements, Acceptance Criteria, Dependencies** trên Jira; ghi rõ phần nào đã test local, phần nào cần staging hoặc migration.
+2. Nếu thay đổi DB, tạo **Flyway migration mới**; cập nhật API/event schemas và `contracts/CHANGELOG.md` khi contract thay đổi.
+3. Test xác thực trên **endpoint thật từ Swagger**, gồm token hợp lệ, không token, token hết hạn, sai audience, thiếu role/scope; phân biệt `401`, `403`, `503`.
+4. NIT-197/NIT-177 cần integration tests với PostgreSQL/Testcontainers cho UUID preservation, unique `(iss,sub)`, concurrency, idempotency và transaction outbox.
+5. Đính kèm link commit, lệnh test và evidence vào Jira trước khi chuyển Done.
+
+**Ngoại lệ được chủ dự án cho phép:** tài liệu độc lập (`documentation/**`) có thể **commit thẳng `main`** để giảm thao tác. Nhánh feature → `dev` → `main` vẫn là luồng khuyến nghị cho thay đổi code, schema hoặc auth. Đừng áp dụng ngoại lệ để bỏ qua kiểm thử/review thay đổi bảo mật.
+
+```bash
+git switch main
+git pull --ff-only origin main
+git status --short
+# Stage chính xác file của task, ví dụ:
+git add documentation/docs/vi/developer/setup.md documentation/docs/en/developer/setup.md
+git diff --cached --check
+git diff --cached
+git commit -m "NIT-195 docs(developer): update local setup guidance"
+git push origin main
+```
+
+**CI thực tế:** `.github/workflows/ci.yml` chạy `changes`, `libs`, matrix `service`, `repo-checks` và `sonar` có điều kiện; không có các job riêng tên `backend-unit-test`, `backend-coverage`. Workflow `documentation.yml` chạy kiểm tra liên kết/sidebar, Jekyll build, và deploy GitHub Pages sau push `main`. Không đánh dấu CI pass chỉ vì push thành công.
+
+```bash
+node --test documentation/scripts/check-docs.test.mjs
+node documentation/scripts/check-docs.mjs
+```
+
+Kiểm tra **dòng trống trước bảng Markdown**, front matter/permalink, hai ngôn ngữ và Mermaid. Đối chiếu kết quả workflow **Documentation** trên GitHub Actions trước khi nghiệm thu.
