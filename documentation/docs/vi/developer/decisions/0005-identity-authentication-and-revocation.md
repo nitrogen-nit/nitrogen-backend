@@ -24,6 +24,7 @@ Nitrogen gồm bốn service `learner`, `authoring`, `delivery`, `notification` 
 - **API:** xác thực stateless qua `Authorization: Bearer`; không dùng cookie/session để xác thực API hiện tại. Khi chuyển sang BFF/cookie phải đánh giá CSRF.
 
 ### Contract JWT và validation
+
 | Claim | User | Service | Quy tắc |
 |---|---|---|---|
 | `iss` | URL realm nitrogen | như user | Phải đúng cấu hình issuer |
@@ -55,6 +56,7 @@ Nitrogen gồm bốn service `learner`, `authoring`, `delivery`, `notification` 
 - Role trong JWT có thể cũ tới khi token hết hạn; thay đổi quyền nhạy cảm yêu cầu kiểm tra trạng thái/policy mới hoặc bổ sung cơ chế revocation riêng.
 
 ### HTTP error contract
+
 | Tình huống | HTTP | Xử lý |
 |---|---|---|
 | Không có Bearer token | 401 | Unauthorized |
@@ -126,6 +128,7 @@ flowchart LR
 ```
 
 ## Phương án thay thế và trade-offs
+
 | Phương án | Ưu điểm | Nhược điểm |
 |---|---|---|
 | Spring Boot tự viết login/JWT | Toàn quyền kiểm soát | Gánh nặng password/session/MFA, tăng attack surface |
