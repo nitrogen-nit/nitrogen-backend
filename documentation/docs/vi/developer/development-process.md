@@ -76,25 +76,31 @@ Merge bằng squash để mỗi task là một commit trên `dev`. Sau khi merge
 
 ## CI phải xanh
 
-Workflow **Backend CI** chạy trên PR vào `dev`/`main`, push lên `dev`/`main` và khi kích hoạt thủ công. Bảng bên dưới mô tả **nhóm kiểm tra logic**, không phải tên job thực tế (job được gom vào `libs` và `service` theo module ảnh hưởng):
+Nguồn sự thật là các file workflow trong `.github/workflows/`. **Các tên dưới đây là job thực tế**, không phải danh sách job cũ `backend-*`. Workflow **Backend CI** (`ci.yml`) chạy khi PR vào `dev` hoặc `main`, push lên hai nhánh này, hoặc `workflow_dispatch`.
 
-| Nhóm kiểm tra | Nội dung |
+| Job thực tế | Trách nhiệm |
 |---|---|
-| `backend-format` | Spotless và phân tích tĩnh |
-| `backend-unit-test` | Unit test |
-| `backend-architecture-test` | Spring Modulith và ArchUnit |
-| `backend-integration-test` | Integration test với Testcontainers |
-| `backend-observability-test` | Observability contract test |
-| `backend-migration-test` | Flyway trên PostgreSQL trống |
-| `backend-build` | Đóng gói JAR và SBOM từng service |
-| `backend-coverage` | Toàn bộ test và ngưỡng JaCoCo (`./mvnw verify`) |
-| `backend-sonar` | SonarQube Cloud, chỉ cho PR vào `main` và push `main` (giới hạn gói Free) |
+| `changes` | Chạy `scripts/ci/affected-modules.sh` để xác định những service và library bị ảnh hưởng. |
+| `libs` | Nếu thư viện thay đổi: `./mvnw -pl "<libs>" -am verify spotless:check spotbugs:check`, upload reports. |
+| `service (learner/authoring/delivery/notification)` | Matrix cho service bị ảnh hưởng: build dependency, `spotless:check`, `spotbugs:check`, `verify` (tests/coverage theo Maven), observability tests; xuất JAR và SBOM. |
+| `repo-checks` | Chạy kiểm tra định dạng tại root: `./mvnw -N spotless:check`. |
+| `sonar (service)` | Phân tích SonarQube cho service theo điều kiện: push `main`, PR vào `main` từ cùng repo hoặc chạy thủ công trên `main`, sau khi `service` thành công. |
+| `sonar-libs` | Phân tích SonarQube cho library theo điều kiện tương tự, khi `libs` thành công. |
+| `ci-result` | Tổng hợp trạng thái của các job để báo kết quả workflow. |
 
-Workflow **Documentation** chạy khi `documentation/`, `README.md` hoặc chính workflow thay đổi; workflow này kiểm tra sidebar, permalink, liên kết, bản dịch và build Jekyll. Workflow container (`publish-image.yml`) build và scan image trên PR; chỉ publish lên GHCR sau khi Backend CI thành công trên `main`, từ tag `v*.*.*` hoặc khi chạy thủ công.
+**Không tồn tại** các job độc lập `backend-format`, `backend-unit-test`, `backend-architecture-test`, `backend-integration-test`, `backend-observability-test`, `backend-migration-test`, `backend-build`, `backend-coverage`, hay `backend-sonar` trong workflow hiện tại. Các bước tương ứng nằm trong job `libs`/`service` và Maven lifecycle; không được mặc định mỗi bước có một check riêng. Job bị `skipped` do không có module thay đổi không phải lỗi.
+
+**Documentation** (`documentation.yml`) chạy trên PR/push vào `dev`/`main` khi `documentation/**`, `README.md` hoặc workflow tài liệu thay đổi; chạy unit tests cho checker, kiểm sidebar/page/redirect, build Jekyll. Chỉ deploy GitHub Pages khi chạy ngoài PR trên `main` và build thành công.
+
+**Backend Container** (`publish-image.yml`) chạy trên PR vào `dev`/`main`, khi Backend CI hoàn thành trên `main`, với tag `v*.*.*` hoặc chạy thủ công. Job `changes` chọn service; `backend-container (service)` build JAR + SBOM, build image và **chỉ push GHCR khi event không phải PR**. Event `workflow_run` chỉ được build/publish khi CI có kết luận `success`; đường tag và thủ công phải được kiểm tra riêng. Job `deploy-dev` có điều kiện: với build thành công từ push/dispatch `main`, cập nhật digest image trong repository GitOps khi có credentials phù hợp; đây không phải tự động triển khai production. Job `container-result` tổng hợp trạng thái.
+
+**Không đánh dấu CI xanh dựa vào việc push/commit thành công.** Kiểm tra kết quả run thực tế trong GitHub Actions, đặc biệt `ci-result`, `Documentation / build` và `Backend Container` khi cần phát hành.
 
 ## Release
 
-Khi `dev` đủ cho một bản phát hành, tạo PR `dev → main`. Sau khi merge, workflow container có thể publish image theo SHA vào `ghcr.io/nitrogen-nit/nitrogen-backend/<service>`. Publish image không có nghĩa là đã triển khai: production còn cần migration riêng, secret runtime, rollout và kiểm tra health. Luồng tag hoặc chạy thủ công không tự bảo đảm commit đã qua Backend CI, nên chỉ release commit đã được xác minh.
+Theo chính sách phát triển, code thay đổi qua PR feature → `dev` → `main`; tài liệu độc lập có thể commit trực tiếp `main` theo ngoại lệ phía dưới. Khi `dev` sẵn sàng, tạo PR `dev → main`, kiểm tra CI rồi merge. `Backend Container` có thể tạo image bất biến `sha-<git SHA>` tại `ghcr.io/nitrogen-nit/nitrogen-backend/<service>`; tag release có thể thêm `v*.*.*`.
+
+Phát hành image **không đồng nghĩa deployment**. Kiểm tra manifest GitOps DEV được cập nhật đúng phiên bản khi điều kiện workflow thỏa mãn; triển khai môi trường khác cần migration DB riêng, secret runtime, rollout, health checks và xác minh độc lập. Không coi workflow tag/manual là bằng chứng CI đã qua nếu không có check tương ứng.
 
 ## Definition of Done
 
@@ -134,8 +140,6 @@ git diff --cached
 git commit -m "NIT-195 docs(developer): update local setup guidance"
 git push origin main
 ```
-
-**CI thực tế:** `.github/workflows/ci.yml` chạy `changes`, `libs`, matrix `service`, `repo-checks` và `sonar` có điều kiện; không có các job riêng tên `backend-unit-test`, `backend-coverage`. Workflow `documentation.yml` chạy kiểm tra liên kết/sidebar, Jekyll build, và deploy GitHub Pages sau push `main`. Không đánh dấu CI pass chỉ vì push thành công.
 
 ```bash
 node --test documentation/scripts/check-docs.test.mjs
