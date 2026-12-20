@@ -2,7 +2,7 @@
 layout: default
 permalink: /en/developer/security/authentication-and-authorization.html
 title: "Authentication and authorization"
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-21
 lang: en
 ref: developer/security/authentication-and-authorization
 ---
@@ -94,7 +94,7 @@ Get the caller with `@AuthenticationPrincipal NitrogenPrincipal` in controllers,
 
 ## Configuration
 
-The resource server is enabled only when `nitrogen.security.jwt.issuer-uri` is set (profiles `dev`, `prod`). The `local` and `test` profiles omit it by default. Local Compose supplies it to Delivery through `SPRING_APPLICATION_JSON`.
+Resource Servers are enabled when `nitrogen.security.jwt.issuer-uri` and JWKS are configured. Local/test environments can supply these through environment variables or Docker Compose; never use claim-based account resolution in staging/production.
 
 | Property `nitrogen.security.jwt.*` | Environment variable | Default |
 |---|---|---|
