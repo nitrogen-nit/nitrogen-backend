@@ -233,15 +233,31 @@ jobs:
           echo "key=$key" >> "$GITHUB_OUTPUT"
       - name: Prepare module and dependencies
         run: ./mvnw $MAVEN_ARGS -pl "services/${{ matrix.service }}" -am install -DskipTests -Djacoco.skip=true
-      - name: Run tests and SonarQube analysis
+      - name: Run tests and generate JaCoCo coverage
         env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          set -euo pipefail
+
+          ./mvnw $MAVEN_ARGS \
+            -pl "services/$SERVICE" \
+            verify
+
+      - name: Run SonarQube analysis
+        env:
+          SERVICE: ${{ matrix.service }}
           PROJECT_KEY: ${{ steps.project.outputs.key }}
-        run: >
-          ./mvnw $MAVEN_ARGS -pl "services/${{ matrix.service }}" verify sonar:sonar
-          -Dsonar.projectKey="$PROJECT_KEY"
-          -Dsonar.host.url="$SONAR_HOST_URL"
-          -Dsonar.organization="$SONAR_ORGANIZATION"
-          -Dsonar.token="$SONAR_TOKEN"
+        run: |
+          set -euo pipefail
+
+          ./mvnw $MAVEN_ARGS \
+            -f "services/$SERVICE/pom.xml" \
+            sonar:sonar \
+            -Dsonar.projectKey="$PROJECT_KEY" \
+            -Dsonar.host.url="$SONAR_HOST_URL" \
+            -Dsonar.organization="$SONAR_ORGANIZATION" \
+            -Dsonar.token="$SONAR_TOKEN" \
+            -Dsonar.qualitygate.wait=true
 
   ci-result:
     name: ci-result
