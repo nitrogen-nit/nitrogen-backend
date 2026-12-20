@@ -144,7 +144,7 @@ flowchart LR
 
 ## Consequences and verification
 
-- Existing building blocks: `JwtDecoderConfig`, `NitrogenJwtValidators`, `NitrogenJwtAuthenticationConverter`, `AccountResolver`, endpoint annotations.
+- Responsibility boundaries: `JwtDecoderConfig` (JWT decoder), `NitrogenJwtValidators` (claim validation), `NitrogenJwtAuthenticationConverter` (principal and authorities), `AccountResolver` (external identity and account status), and authorization annotations (endpoint access).
 - Authentication verification should cover user and service tokens, invalid/expired credentials, insufficient scopes, account-state checks and authorization integration tests.
 - Identity migration must preserve UUIDs through unique constraints, concurrency tests and backfill; account-state propagation uses transactional outbox and projections.
 - Relevant tests: `OidcResourceServerTest`, `JwtDecoderConfigTest`, `NitrogenJwtAuthenticationConverterTest`, `AccessPolicyTest`; identity mapping, concurrency and status revocation need additional integration tests.
