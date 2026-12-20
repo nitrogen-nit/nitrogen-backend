@@ -2,14 +2,14 @@
 layout: default
 permalink: /en/developer/glossary.html
 title: "Glossary"
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-21
 lang: en
 ref: developer/glossary
 ---
 
 # Glossary
 
-Shared vocabulary for code, documentation, Jira tasks and reviews. When a word has a name in the code, use exactly that name (enum, table, class) so readers can find it in the repository. Terms marked *(planned)* have no code yet.
+Shared vocabulary for Nitrogen source code, APIs and documentation. Preserve enum, table and class names so contributors can find them in the repository.
 
 ## Exams and content
 
@@ -20,10 +20,8 @@ Shared vocabulary for code, documentation, Jira tasks and reviews. When a word h
 | TSA | The thinking skills assessment of Hanoi University of Science and Technology. |
 | Curriculum node | A node in the curriculum tree: grade, chapter, lesson or topic. A value of `OriginType` (`CURRICULUM_NODE`). |
 | Exercise | One question. Content, answer and solution live in an immutable *exercise version*. |
-| Stimulus | Shared reading material for a group of questions, common in HSA/TSA. *(planned)* |
 | Exam variant | One concrete exam code with a fixed question and option order. A value of `OriginType` (`EXAM_VARIANT`). |
 | Custom set | A set of questions picked by a learner or teacher (`CUSTOM_SET`). |
-| Scoring policy | Versioned rules that turn grading results into points. *(planned)* |
 
 ## Practice and grading
 
@@ -42,7 +40,7 @@ Shared vocabulary for code, documentation, Jira tasks and reviews. When a word h
 
 | Term | Meaning |
 |---|---|
-| Service | An independently deployed Spring Boot application under `services/` with its own database. Currently learner, authoring, delivery and notification. |
+| Service | An independently deployable Spring Boot application under `services/` with its own database (`learner`, `authoring`, `delivery`, `notification`). |
 | Module | A business package inside a service (`vn.nitrogen.<module>`) that owns one PostgreSQL schema. Its boundaries are checked by Spring Modulith and ArchUnit. |
 | Facade | A class in a module's `api` package that implements `ModuleApi`. Only other modules in the same service may call it. |
 | Named interface | A package a module publishes to other modules (`api`, `dto`, `events`), declared with `@NamedInterface`. |
