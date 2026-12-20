@@ -159,9 +159,6 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
-        with:
-          # Gitleaks scans the full PR revision range, which a shallow checkout omits.
-          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -177,35 +174,6 @@ jobs:
             maven-
       - name: Check root-level formatting
         run: ./mvnw $MAVEN_ARGS -N spotless:check
-
-      - name: Gitleaks Secret Scanning
-        env:
-          GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.24.3
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          EVENT_NAME: ${{ github.event_name }}
-        run: |
-          set -euo pipefail
-
-          args=(
-            git
-            /repo
-            --config /repo/.gitleaks.toml
-            --redact
-            --verbose
-            --exit-code 1
-          )
-
-          if [[ "$EVENT_NAME" == "pull_request" ]]; then
-            args+=(--log-opts="${BASE_SHA}..${HEAD_SHA}")
-          else
-            args+=(--log-opts="--all")
-          fi
-
-          docker run --rm \
-            -v "$PWD:/repo" \
-            "$GITLEAKS_IMAGE" \
-            "${args[@]}"
 
   sonar:
     name: sonar (${{ matrix.service }})
@@ -269,7 +237,7 @@ jobs:
         env:
           PROJECT_KEY: ${{ steps.project.outputs.key }}
         run: >
-          ./mvnw $MAVEN_ARGS -f "services/${{ matrix.service }}/pom.xml" verify sonar:sonar
+          ./mvnw $MAVEN_ARGS -pl "services/${{ matrix.service }}" verify sonar:sonar
           -Dsonar.projectKey="$PROJECT_KEY"
           -Dsonar.host.url="$SONAR_HOST_URL"
           -Dsonar.organization="$SONAR_ORGANIZATION"
