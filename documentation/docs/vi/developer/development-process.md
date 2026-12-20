@@ -76,9 +76,9 @@ Merge bằng squash để mỗi task là một commit trên `dev`. Sau khi merge
 
 ## CI phải xanh
 
-Workflow **Backend CI** chạy trên PR vào `dev`/`main`, push lên `dev`/`main` và khi kích hoạt thủ công:
+Workflow **Backend CI** chạy trên PR vào `dev`/`main`, push lên `dev`/`main` và khi kích hoạt thủ công. Bảng bên dưới mô tả **nhóm kiểm tra logic**, không phải tên job thực tế (job được gom vào `libs` và `service` theo module ảnh hưởng):
 
-| Job | Kiểm tra |
+| Nhóm kiểm tra | Nội dung |
 |---|---|
 | `backend-format` | Spotless và phân tích tĩnh |
 | `backend-unit-test` | Unit test |
