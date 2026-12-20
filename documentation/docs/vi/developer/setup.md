@@ -9,7 +9,7 @@ ref: developer/setup
 
 # Setup local và IntelliJ
 
-Các lệnh chạy từ gốc nitrogen-backend, trừ khi ghi rõ. Hướng dẫn áp dụng cho các service learner, authoring, delivery và notification hiện có.
+Các lệnh chạy từ gốc repository `nitrogen-backend`, trừ khi có ghi chú khác. Hướng dẫn áp dụng cho các service `learner`, `authoring`, `delivery` và `notification`.
 
 ## Yêu cầu môi trường
 
@@ -243,7 +243,7 @@ Health endpoint trả JSON có `"status":"UP"` khi các thành phần tương �
 
 Thay `8081` bằng cổng của service cần kiểm tra. Mở [Swagger UI của learner](http://localhost:8081/swagger-ui.html) để xem endpoint, request và response. Contract được lưu tại [`contracts/openapi/nitrogen-api.yaml`](https://github.com/nitrogen-nit/nitrogen-backend/blob/main/contracts/openapi/nitrogen-api.yaml).
 
-**Xác thực khi chạy local:** `SecurityConfig` mở health/info/prometheus và Swagger/OpenAPI; các request còn lại yêu cầu xác thực. Profile `local` không tự khai báo JWT, nhưng **Delivery trong `compose.local.yml` được bật Resource Server qua `SPRING_APPLICATION_JSON`**. Các service khác cần cấu hình issuer/JWKS trước khi gọi API bằng Bearer token; nếu thiếu cấu hình, request nghiệp vụ không được chấp nhận. HTTP Basic và form login đều tắt. Dùng `/actuator/health` để kiểm tra ứng dụng. Để gọi API bằng token thật, chạy Keycloak và truyền cấu hình `nitrogen.security.jwt.*` như trong [authentication và authorization]({{ '/developer/security/authentication-and-authorization.html' | relative_url }}).
+**Xác thực khi chạy local:** `SecurityConfig` mở health/info/prometheus và Swagger/OpenAPI; các request khác yêu cầu xác thực. Để bật OAuth2 Resource Server cho một service, cấu hình `nitrogen.security.jwt.issuer-uri`, `jwk-set-uri`, audience và allowlist client trong môi trường chạy hoặc Compose. Không bật HTTP Basic hoặc form login cho API. Dùng `/actuator/health` để kiểm tra ứng dụng. Để gọi API bằng token thật, chạy Keycloak và truyền cấu hình `nitrogen.security.jwt.*` như trong [authentication và authorization]({{ '/developer/security/authentication-and-authorization.html' | relative_url }}).
 
 Các lớp trong package `api` là facade Java nội bộ giữa module; endpoint HTTP thuộc package `web`. Không phải mọi module API đều xuất hiện trên Swagger.
 
