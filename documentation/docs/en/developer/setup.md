@@ -9,7 +9,7 @@ ref: developer/setup
 
 # Local setup and IntelliJ
 
-Commands run from the `nitrogen-backend` root unless stated otherwise. The guide applies to the existing learner, authoring, delivery and notification services.
+Commands run from the `nitrogen-backend` repository root unless noted otherwise. The guide covers `learner`, `authoring`, `delivery` and `notification`.
 
 ## Requirements
 
@@ -243,7 +243,7 @@ The health endpoints return JSON with `"status":"UP"` when the matching componen
 
 Replace `8081` with the port of the service you are checking. Open [Swagger UI of learner](http://localhost:8081/swagger-ui.html) to browse endpoints, requests and responses. The contract is stored in [`contracts/openapi/nitrogen-api.yaml`](https://github.com/nitrogen-nit/nitrogen-backend/blob/main/contracts/openapi/nitrogen-api.yaml).
 
-**Authentication when running locally:** shared `SecurityConfig` exposes health/info/prometheus and Swagger/OpenAPI; other routes require authentication. The `local` profile does not itself configure JWT, but **Delivery enables its Resource Server via `SPRING_APPLICATION_JSON` in `compose.local.yml`**. Other services need explicit issuer/JWKS configuration before accepting bearer tokens; without it, business requests are rejected. HTTP Basic and form login are disabled. Use `/actuator/health` to check the application. To call the API with real tokens, run Keycloak and pass the `nitrogen.security.jwt.*` settings described in [authentication and authorization]({{ '/en/developer/security/authentication-and-authorization.html' | relative_url }}).
+**Authentication when running locally:** shared `SecurityConfig` exposes health/info/prometheus and Swagger/OpenAPI; other routes require authentication. To enable the OAuth2 Resource Server for a service, configure `nitrogen.security.jwt.issuer-uri`, `jwk-set-uri`, audience and client allowlists via its environment or Compose. Do not enable HTTP Basic or form login for these APIs. Use `/actuator/health` to check the application. To call the API with real tokens, run Keycloak and pass the `nitrogen.security.jwt.*` settings described in [authentication and authorization]({{ '/en/developer/security/authentication-and-authorization.html' | relative_url }}).
 
 Classes in the `api` package are internal Java facades between modules; HTTP endpoints live in the `web` package. Not every module API appears in Swagger.
 
