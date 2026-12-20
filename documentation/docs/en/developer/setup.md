@@ -19,6 +19,7 @@ Commands run from the `nitrogen-backend` root unless stated otherwise. The guide
 | Docker Engine / Docker Desktop, Compose v2 | Running PostgreSQL, RabbitMQ, backend containers and Testcontainers |
 | JDK 21 | Running Maven, the backend or tests on the host; not required if everything runs in Docker |
 | Bash and curl | Running the local scripts and smoke test |
+| jq | Extracting an access token for Keycloak Client Credentials smoke tests |
 | IntelliJ IDEA, DataGrip or DBeaver | Optional, for development and browsing the database |
 
 The Maven Wrapper is included, so Maven does not need to be installed. The commands below run from the `nitrogen-backend` folder in Bash or zsh on macOS/Linux; on Windows, use WSL2.
