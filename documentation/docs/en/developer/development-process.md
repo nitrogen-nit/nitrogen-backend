@@ -21,8 +21,8 @@ sequenceDiagram
     G->>C: Run checks
     C-->>G: CI result
     D->>G: PR dev → main
-    G->>C: Build + Trivy
-    C->>R: Publish image
+    G->>C: Backend CI (affected modules)
+    C->>R: Backend Container → GHCR (when eligible)
 ```
 
 ## Pick up a task
@@ -88,7 +88,7 @@ The source of truth is `.github/workflows/`. **The names in this table are actua
 | `sonar-libs` | Conditional library SonarQube analysis, after `libs` succeeds. |
 | `ci-result` | Aggregates the workflow job results. |
 
-The current workflow **does not define** separate jobs `backend-format`, `backend-unit-test`, `backend-architecture-test`, `backend-integration-test`, `backend-observability-test`, `backend-migration-test`, `backend-build`, `backend-coverage`, or `backend-sonar`. The relevant checks run within `libs`/`service` and Maven lifecycle; do not misreport them as separate GitHub check names. An unaffected module being `skipped` is expected.
+Unit, integration, architecture, migration, formatting, static analysis and coverage checks run inside the affected-module `libs`/`service` jobs and Maven lifecycle, **not as separate jobs**. Skipped unaffected modules are expected. Do not claim Trivy scanning when the workflow does not define it.
 
 **Documentation** (`documentation.yml`) runs on PRs/pushes to `dev`/`main` when `documentation/**`, `README.md` or the workflow itself changes. It unit-tests the documentation checker, validates pages/sidebar/redirects and builds Jekyll. GitHub Pages is deployed only for non-PR runs on `main` following a successful build.
 
