@@ -280,3 +280,58 @@ Variables you commonly adjust:
 Compose fixes the PostgreSQL host port `5432` and AMQP `5672`; changing the application's connection variables does not change these port mappings. Local bootstrap does not need MinIO/S3 or an observability stack; they are not in `compose.local.yml`.
 
 See [environment and secrets]({{ '/en/admin/environment-and-secrets.html' | relative_url }}) and [observability]({{ '/en/admin/observability.html' | relative_url }}) for the full details. Never put `.env.local`, tokens, private keys or shared-environment passwords in Git.
+
+## Keycloak/OIDC local setup and validation (NIT-175)
+
+**Committed configuration:** `./scripts/local-up.sh` starts PostgreSQL, RabbitMQ and four backends; **start Keycloak separately**. Only Delivery is configured as a JWT Resource Server via `SPRING_APPLICATION_JSON` in `compose.local.yml`; other services need explicit configuration. Keycloak listens on port `8180` with realm `nitrogen`. Keep admin credentials in `.env.local`.
+
+```bash
+docker compose --env-file .env.local -f compose.local.yml up -d keycloak
+docker compose --env-file .env.local -f compose.local.yml ps
+curl -fsS http://localhost:8180/realms/nitrogen/.well-known/openid-configuration
+```
+
+**Existing realms are skipped** by `start-dev --import-realm`; editing `infra/keycloak/realms/nitrogen-realm.json` does not update an imported realm. Test fresh imports only in disposable or safely backed-up environments; never reset a volume as a routine setup step.
+
+### User token (PKCE)
+
+Public client `nitrogen-web` uses Authorization Code + **PKCE S256**, callback `http://localhost:5173/auth/callback`. Run a frontend or callback listener first. There is **no committed `scripts/local-keycloak-pkce.py`** in this repository; privately prepared local scripts are not part of the reproducible setup. Never use the password grant.
+
+```bash
+TOKEN='<user-access-token>' # Terminal only; never commit or log
+curl -i -H "Authorization: Bearer $TOKEN" http://localhost:8083/api/v1/practice-attempts
+curl -i http://localhost:8083/api/v1/practice-attempts
+curl -i -H "Authorization: Bearer invalid-token" http://localhost:8083/api/v1/practice-attempts
+```
+
+Expected: authorized valid token → `200`; missing or invalid token → `401`. Tokens expire after **300 seconds**. On `Jwt expired`, obtain a new token rather than weakening validation.
+
+### Service token (Client Credentials)
+
+Obtain the `delivery-service` client secret from Keycloak Admin → realm `nitrogen` → Clients → Credentials. Explicitly request optional scope **`accounts:read`**:
+
+```bash
+read -s CLIENT_SECRET; echo
+SERVICE_TOKEN="$(
+  curl -fsS -X POST http://localhost:8180/realms/nitrogen/protocol/openid-connect/token \
+    -d grant_type=client_credentials -d client_id=delivery-service \
+    -d scope=accounts:read --data-urlencode "client_secret=$CLIENT_SECRET" |
+    jq -r '.access_token'
+)"
+```
+
+Required service claims: `aud=nitrogen-learner-internal`, `azp=delivery-service`, `nitrogen_principal_type=service`, `scope=accounts:read`. Before calling Learner, configure `nitrogen.security.jwt.issuer-uri=http://localhost:8180/realms/nitrogen`, `jwk-set-uri=http://keycloak:8080/realms/nitrogen/protocol/openid-connect/certs`, `service-clients=[delivery-service]`, `service-audiences=[nitrogen-learner-internal]`. **`/internal/test-auth` is not a committed endpoint**: use it only if a local test-only controller with `@InternalAccountReadEndpoint` was added; do not expose it on staging/prod. NIT-178 delivers the real internal API.
+
+### Quick troubleshooting
+
+| Symptom | Check |
+|---|---|
+| `401 Jwt expired` | 300-second TTL; reacquire token |
+| `401` wrong issuer/audience | External issuer, Docker-internal JWKS and target-specific audience |
+| `403` internal API | Missing `accounts:read` or wrong principal type |
+| `503` user token | No production `AccountResolver`; claim resolver must not be used in staging/prod |
+| `404` test route | Missing controller; check `/v3/api-docs` |
+| `500` on unmapped URL | Review `GlobalExceptionHandler` / `NoResourceFoundException` |
+| Realm JSON edit ineffective | Existing realm is not replaced on import |
+
+See [ADR 0005]({{ '/en/developer/decisions/0005-identity-authentication-and-revocation.html' | relative_url }}) and [Authentication and authorization]({{ '/en/developer/security/authentication-and-authorization.html' | relative_url }}).
