@@ -2,7 +2,7 @@
 permalink: /developer/setup.html
 layout: default
 title: "Setup local và IntelliJ"
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-21
 lang: vi
 ref: developer/setup
 ---
@@ -281,3 +281,58 @@ Các biến thường cần điều chỉnh:
 Compose cố định host port PostgreSQL `5432` và AMQP `5672`; thay biến kết nối ứng dụng không tự đổi các port mapping này. Local không yêu cầu MinIO/S3 hay observability stack để bootstrap; chúng không nằm trong `compose.local.yml`.
 
 Xem đầy đủ tại [Environment and secrets]({{ '/admin/environment-and-secrets.html' | relative_url }}) và [Observability]({{ '/admin/observability.html' | relative_url }}). Không đưa `.env.local`, token, private key hoặc mật khẩu môi trường chung vào Git.
+
+## Keycloak/OIDC — setup và kiểm thử local (NIT-175)
+
+**Trạng thái trong Git:** `./scripts/local-up.sh` chạy PostgreSQL, RabbitMQ và bốn backend; **Keycloak cần khởi động riêng**. Trong `compose.local.yml`, chỉ Delivery được bật JWT Resource Server bằng `SPRING_APPLICATION_JSON`; Learner/Authoring/Notification phải cấu hình JWT riêng khi triển khai. Cổng Keycloak `8180`, realm `nitrogen`; admin credentials nằm trong `.env.local`, không đưa lên Git.
+
+```bash
+docker compose --env-file .env.local -f compose.local.yml up -d keycloak
+docker compose --env-file .env.local -f compose.local.yml ps
+curl -fsS http://localhost:8180/realms/nitrogen/.well-known/openid-configuration
+```
+
+**Chú ý:** `start-dev --import-realm` bỏ qua realm đã tồn tại trong `keycloak_db`. Thay đổi `infra/keycloak/realms/nitrogen-realm.json` không tự cập nhật dữ liệu Keycloak hiện tại. Chỉ thử import ở môi trường sạch sau khi đảm bảo sao lưu dữ liệu cần thiết; không reset volume như bước setup thông thường.
+
+### User token — PKCE
+
+Client `nitrogen-web` dùng Authorization Code + **PKCE S256** và callback `http://localhost:5173/auth/callback`. Cần frontend hoặc callback listener đang chạy. **`scripts/local-keycloak-pkce.py` chưa được commit trong repository**; nếu có script tự tạo trên máy, quản lý riêng. Không dùng password grant. Sau khi lấy access token, dùng endpoint **có thật** trên Swagger:
+
+```bash
+TOKEN='<user-access-token>' # Chỉ lưu trong terminal; không commit hoặc log
+curl -i -H "Authorization: Bearer $TOKEN" http://localhost:8083/api/v1/practice-attempts
+curl -i http://localhost:8083/api/v1/practice-attempts
+curl -i -H "Authorization: Bearer invalid-token" http://localhost:8083/api/v1/practice-attempts
+```
+
+Kỳ vọng: token hợp lệ đủ quyền → `200`; token thiếu hoặc không hợp lệ → `401`. Access token TTL **300 giây**; với `Jwt expired`, lấy token mới thay vì nới validation.
+
+### Service token — Client Credentials
+
+Lấy secret client `delivery-service` trong Keycloak Admin → realm `nitrogen` → Clients → Credentials; yêu cầu optional scope **`accounts:read`**:
+
+```bash
+read -s CLIENT_SECRET; echo
+SERVICE_TOKEN="$(
+  curl -fsS -X POST http://localhost:8180/realms/nitrogen/protocol/openid-connect/token \
+    -d grant_type=client_credentials -d client_id=delivery-service \
+    -d scope=accounts:read --data-urlencode "client_secret=$CLIENT_SECRET" |
+    jq -r '.access_token'
+)"
+```
+
+JWT service phải có `aud=nitrogen-learner-internal`, `azp=delivery-service`, `nitrogen_principal_type=service`, `scope=accounts:read`. Để gọi Learner, cấu hình `nitrogen.security.jwt.issuer-uri=http://localhost:8180/realms/nitrogen`, `jwk-set-uri=http://keycloak:8080/realms/nitrogen/protocol/openid-connect/certs`, `service-clients=[delivery-service]`, `service-audiences=[nitrogen-learner-internal]`. **`/internal/test-auth` không tồn tại mặc định trong repository**; chỉ gọi nếu có test controller gắn `@InternalAccountReadEndpoint` ở local, không phát hành lên staging/prod. Internal API thật thuộc NIT-178.
+
+### Troubleshooting nhanh
+
+| Lỗi | Kiểm tra |
+|---|---|
+| `401 Jwt expired` | Token TTL 300 giây; lấy token mới |
+| `401` sai issuer/audience | `iss` theo URL ngoài, JWKS theo hostname Docker, `aud` theo API đích |
+| `403` internal API | Thiếu scope `accounts:read` hoặc không phải service principal |
+| `503` user JWT | Chưa có `AccountResolver` production; không bật claim resolver ở staging/prod |
+| `404` test API | URL/controller chưa tồn tại; xem `/v3/api-docs` |
+| `500` với URL không tồn tại | Kiểm tra mapping `NoResourceFoundException` trong `GlobalExceptionHandler` |
+| Import realm không thay đổi | Realm đã tồn tại; `--import-realm` bỏ qua |
+
+Xem [ADR 0005]({{ '/developer/decisions/0005-identity-authentication-and-revocation.html' | relative_url }}) và [Authentication và authorization]({{ '/developer/security/authentication-and-authorization.html' | relative_url }}).
