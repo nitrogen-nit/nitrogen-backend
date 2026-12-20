@@ -269,7 +269,7 @@ jobs:
         env:
           PROJECT_KEY: ${{ steps.project.outputs.key }}
         run: >
-          ./mvnw $MAVEN_ARGS -pl "services/${{ matrix.service }}" verify sonar:sonar
+          ./mvnw $MAVEN_ARGS -f "services/${{ matrix.service }}/pom.xml" verify sonar:sonar
           -Dsonar.projectKey="$PROJECT_KEY"
           -Dsonar.host.url="$SONAR_HOST_URL"
           -Dsonar.organization="$SONAR_ORGANIZATION"
