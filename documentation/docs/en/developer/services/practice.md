@@ -2,7 +2,7 @@
 layout: default
 permalink: /en/developer/services/practice.html
 title: "Practice: attempts and grading data"
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-21
 lang: en
 ref: developer/services/practice
 ---
@@ -21,7 +21,7 @@ The `practice` module is the only business module of `delivery` (port 8083, data
 
 The caller comes from `AuthenticatedUser.id`, never from the body.
 
-> **Security limitation:** `GET /{attemptId}` does not check that the attempt belongs to the caller, so anyone with a valid token who knows an id can read another user's attempt. The service must filter by both `attemptId` and `userId` and return `404` when they do not match.
+> **Security requirement:** Every attempt lookup by ID must be scoped by both `attemptId` and the authenticated principal's `userId`. Never trust a caller-supplied user ID; return `404` for resources not owned by the caller.
 
 ## Starting an attempt
 
@@ -46,9 +46,9 @@ sequenceDiagram
 
 - An `IN_PROGRESS` attempt already exists for the same `originType`/`originId` → `409 ATTEMPT_ACTIVE_EXISTS`.
 - Two concurrent requests: a unique index blocks the second row; the service re-reads by `idempotencyKey` or returns `409`.
-- `originId` is not validated; any check must go through authoring's events or HTTP API, never authoring's database.
+- Validate `originId` through authoring-owned events or HTTP contracts, never by querying authoring's database.
 
-A new attempt is always `status = IN_PROGRESS`, `gradingStatus = NOT_REQUIRED`; no API moves it to another state.
+New attempts use `status = IN_PROGRESS` and `gradingStatus = NOT_REQUIRED`; subsequent transitions follow the corresponding use case and event contract.
 
 ## Data
 
@@ -64,7 +64,7 @@ The database diagram per service is in [system design]({{ '/en/developer/archite
 | `grading_runs` | Grading, regrading and manual override history |
 | `attempt_topic_results` | Per-topic score of each grading run |
 
-Open points in the migration are marked `TODO(BL-xx)`.
+Migration and versioning conventions are documented in [Local setup]({{ '/en/developer/setup.html' | relative_url }}#database-and-migrations).
 
 ## Tests
 
