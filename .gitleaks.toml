@@ -1,0 +1,11 @@
+title = "Nitrogen Secret Scanning Policy"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Approved public example files"
+
+paths = [
+    '''(^|/)\.env\.local\.example$''',
+]
