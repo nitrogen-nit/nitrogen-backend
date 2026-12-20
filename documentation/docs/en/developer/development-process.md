@@ -2,7 +2,7 @@
 layout: default
 permalink: /en/developer/development-process.html
 title: "Development process"
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-21
 lang: en
 ref: developer/development-process
 ---
@@ -110,3 +110,36 @@ A task moves to **Done** only when:
 ## Adding a module
 
 Declare `@ApplicationModule` and `allowedDependencies`, publish packages with `@NamedInterface`, add migrations under the module's folder and the matching architecture tests. Update the ownership table in [module ownership]({{ '/en/developer/architecture/module-ownership.html' | relative_url }}). If the module belongs to a new service or changes a service boundary, write an ADR first, following [architecture decisions]({{ '/en/developer/decisions/index.html' | relative_url }}).
+
+## Identity workflow and documentation-only direct-to-main exception
+
+Per [ADR 0005]({{ '/en/developer/decisions/0005-identity-authentication-and-revocation.html' | relative_url }}), dependency order is **NIT-195 → NIT-197 → NIT-198/NIT-177** (API contract/controller and JIT provisioning/outbox coordinated). Keycloak `sub` must not replace `identity.users.id`; never auto-link legacy accounts by email.
+
+1. Read **Objective, Functional Requirements, Acceptance Criteria, Dependencies** in Jira. Distinguish local evidence from staging and database migration requirements.
+2. Write **new Flyway migration files** for schema changes; update API/event contracts and `contracts/CHANGELOG.md` when relevant.
+3. Test JWTs using **real documented Swagger routes**. Include valid, missing, expired, wrong-audience and insufficient-role/scope cases; distinguish `401`, `403`, and `503`.
+4. NIT-197/NIT-177 require PostgreSQL/Testcontainers integration tests for UUID preservation, unique `(iss,sub)`, concurrency, idempotency and atomic outbox behavior.
+5. Attach commit links, commands and test evidence to Jira before marking a task Done.
+
+**Project-owner exception:** standalone `documentation/**` edits may be **committed directly to `main`**. Feature → `dev` → `main` remains recommended for code, schema or security changes; do not use this exception to bypass security review or tests.
+
+```bash
+git switch main
+git pull --ff-only origin main
+git status --short
+# Stage only task-related documentation files
+git add documentation/docs/vi/developer/setup.md documentation/docs/en/developer/setup.md
+git diff --cached --check
+git diff --cached
+git commit -m "NIT-195 docs(developer): update local setup guidance"
+git push origin main
+```
+
+**Actual CI:** `.github/workflows/ci.yml` has `changes`, `libs`, matrix `service`, `repo-checks` and conditional `sonar` jobs; it does not define independent jobs named `backend-unit-test` or `backend-coverage`. `documentation.yml` validates documentation and builds Jekyll on PR/push, and deploys GitHub Pages after pushes to `main`. A successful push does not prove that CI passed.
+
+```bash
+node --test documentation/scripts/check-docs.test.mjs
+node documentation/scripts/check-docs.mjs
+```
+
+Check **blank lines before Markdown tables**, front matter/permalinks, bilingual references and Mermaid diagrams. Verify the **Documentation** GitHub Actions run before declaring completion.
