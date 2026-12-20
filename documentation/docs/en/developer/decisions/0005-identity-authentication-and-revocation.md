@@ -11,7 +11,7 @@ last_reviewed: 2026-12-21
 
 ## Status
 
-**Accepted** — NIT-195. These are target architectural decisions, not a claim that all dependent features are implemented.
+**Accepted.** These authentication and authorization rules apply to Nitrogen services.
 
 ## Context
 
@@ -42,15 +42,15 @@ Nitrogen consists of `learner`, `authoring`, `delivery` and `notification` (ADR 
 
 - Access-token lifetime is **300 seconds**. Refresh rotation is enabled (`revokeRefreshToken=true`, `refreshTokenMaxReuse=0`). Do not pass refresh tokens to business APIs or log them.
 - `JwtDecoderConfig` validates **RS256** signatures against JWKS; `NitrogenJwtValidators` validates issuer, audience, subject, time and token type; `NitrogenJwtAuthenticationConverter` validates `azp`, type and audience. Signature validation alone never authorizes a call.
-- **JWKS rotation:** publish new keys before retiring old ones and allow JWKS reload for new `kid`. Fail closed on signature/unknown-key verification failures. Rotation drill is tracked by NIT-26.
+- **JWKS rotation:** publish new keys before retiring old ones and allow JWKS reload for new `kid`. Fail closed on signature/unknown-key verification failures. Verify key rotation by validating tokens issued before and after a new `kid` is published.
 
 ### Identity and principal mapping
 
 - External identity is the pair **(`iss`, `sub`)**, never email alone. Email may change or be unverified; matching emails do not authorize implicit legacy-account linking.
-- Learner owns `identity.oauth_accounts` and `identity.users.id`. NIT-197 adds issuer-aware uniqueness, proof-of-ownership linking, batch backfill, and preservation of existing business UUIDs and foreign keys.
+- Learner owns `identity.oauth_accounts` and `identity.users.id`. Identity linking requires issuer-aware uniqueness, proof of account ownership before legacy linking, and migration that preserves existing UUIDs and foreign keys.
 - `AccountResolver.resolve(jwt)` maps the pair to `NitrogenPrincipal(userId, issuer, subject, roles)`, returning `Active(userId)`, `Inactive`, `Unknown`, or `Unavailable`. Keycloak `sub` must not be substituted for `users.id` in production.
 - Learner uses an authoritative DB resolver; other services need a trusted projection or explicitly designed lookup. `ClaimAccountResolver` is allowed only in **local/dev/test** behind a flag, never staging/prod. Missing authoritative resolution fails closed.
-- `/api/v1/me` and JIT provisioning are NIT-198/NIT-177: new profiles require `email_verified=true`, unique (`iss`, `sub`) and atomic user/link/outbox writes.
+- `/api/v1/me` accesses the caller's profile. New profile provisioning requires `email_verified=true`, uniqueness on (`iss`, `sub`), and atomic writes for users, identity links and outbox events.
 
 ### Authorization and revocation
 
@@ -145,8 +145,8 @@ flowchart LR
 ## Consequences and verification
 
 - Existing building blocks: `JwtDecoderConfig`, `NitrogenJwtValidators`, `NitrogenJwtAuthenticationConverter`, `AccountResolver`, endpoint annotations.
-- NIT-175 local evidence: user JWT via PKCE → Delivery 200; service JWT with `accounts:read` → Learner test endpoint 200; missing/invalid/expired tokens → 401 (reported by developer). This does **not** prove production account resolvers, staging or all-four-service authorization are complete.
-- NIT-197 implements identity migration; NIT-177/NIT-198 implement `/me` and provisioning; NIT-178 implements internal account lookup/projections; NIT-26 covers JWKS rotation drills.
+- Authentication verification should cover user and service tokens, invalid/expired credentials, insufficient scopes, account-state checks and authorization integration tests.
+- Identity migration must preserve UUIDs through unique constraints, concurrency tests and backfill; account-state propagation uses transactional outbox and projections.
 - Relevant tests: `OidcResourceServerTest`, `JwtDecoderConfigTest`, `NitrogenJwtAuthenticationConverterTest`, `AccessPolicyTest`; identity mapping, concurrency and status revocation need additional integration tests.
 - Revisit this ADR for a different IdP, cookie-based BFF, or immediate access-token revocation requirements.
 
@@ -154,4 +154,4 @@ flowchart LR
 
 - [Authentication and authorization]({{ '/en/developer/security/authentication-and-authorization.html' | relative_url }})
 - [ADR 0004]({{ '/en/developer/decisions/0004-microservice-split.html' | relative_url }})
-- [NIT-195](https://nitrogenv2.atlassian.net/browse/NIT-195), [NIT-197](https://nitrogenv2.atlassian.net/browse/NIT-197), [NIT-177](https://nitrogenv2.atlassian.net/browse/NIT-177)
+- [Development process]({{ '/en/developer/development-process.html' | relative_url }})
