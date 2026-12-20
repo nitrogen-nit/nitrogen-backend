@@ -2,14 +2,14 @@
 layout: default
 permalink: /en/developer/guidelines/documentation.html
 title: "Writing documentation"
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-21
 lang: en
 ref: developer/guidelines/documentation
 ---
 
 # Writing documentation
 
-This page applies to every page under `documentation/`. The organization follows the Artemis documentation (split by audience, one sidebar per audience), but Nitrogen keeps Jekyll and Markdown instead of Docusaurus and MDX, and publishes two languages. Each rule states its reason, so that anyone changing it knows what they are trading off.
+This guide defines documentation standards for Nitrogen contributors and maintainers using Jekyll and Markdown. Documentation is bilingual and organized by audience.
 
 ## Two languages
 
@@ -48,15 +48,15 @@ Inside `developer/`, each kind of content has its place:
 | Rules to follow | `guidelines/` | Coding conventions, review checklist |
 | Decisions and their reasons | `decisions/` | ADRs |
 
-Do not commit draft design documents, plans or working notes. Those belong in the Jira task or the PR description; whatever has lasting value becomes a page for a named audience.
+Keep internal working notes, sprint plans, task lists and short-lived change logs out of public documentation. Track work in GitHub Issues/PRs; turn durable information into guides, specifications or ADRs.
 
 ## Frontmatter and title
 
 Every page has `layout: default`, `title`, `permalink`, `lang` (`vi` or `en`) and `ref`. `ref` is the Vietnamese permalink without the leading `/` and the `.html` suffix, for example `developer/setup`; the home page uses `home`.
 
-The current Jekyll layout does not generate a title, so the content starts with exactly one H1 equal to `title`. This differs from Artemis, where Docusaurus renders the H1 from `title`.
+The Jekyll layout expects an author-provided H1; each page begins with exactly one H1 matching its front matter `title`.
 
-Update `last_reviewed` only after checking the content against the code of the current branch. Fixing typos is not a review.
+Update `last_reviewed` only after verifying the document against the relevant source code, contracts, configuration and operating procedures. Typographical fixes alone are not technical reviews.
 
 A page shows up on the website only when it is in the sidebar of its language. Add it to the sidebars of both languages and link it from related pages in the same change.
 
@@ -81,7 +81,7 @@ Readers must be able to tell what runs today from what is only designed. This is
 ## Naming things
 
 - Use backticks for anything that is code: paths, class, method, table and column names, configuration keys, commands, enum values.
-- Use bold for labels on a user interface, spelled exactly as shown, for example **Start sprint** in Jira.
+- Use bold for interface labels as shown to users, for example **Sign in** or **Submit**.
 - Use the terms from the [glossary]({{ '/en/developer/glossary.html' | relative_url }}). Add a new term to both versions before using it on several pages.
 
 ## Diagrams and images
