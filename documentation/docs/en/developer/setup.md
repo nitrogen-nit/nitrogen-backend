@@ -2,6 +2,7 @@
 layout: default
 permalink: /en/developer/setup.html
 title: "Local setup and IntelliJ"
+last_reviewed: 2026-12-21
 lang: en
 ref: developer/setup
 ---
