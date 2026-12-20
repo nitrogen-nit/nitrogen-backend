@@ -21,8 +21,8 @@ sequenceDiagram
     G->>C: Chạy kiểm tra
     C-->>G: Kết quả CI
     D->>G: PR dev → main
-    G->>C: Build + Trivy
-    C->>R: Đẩy image
+    G->>C: Backend CI (chọn module)
+    C->>R: Backend Container → GHCR (khi đủ điều kiện)
 ```
 
 ## Nhận task
@@ -88,7 +88,7 @@ Nguồn sự thật là các file workflow trong `.github/workflows/`. **Các t�
 | `sonar-libs` | Phân tích SonarQube cho library theo điều kiện tương tự, khi `libs` thành công. |
 | `ci-result` | Tổng hợp trạng thái của các job để báo kết quả workflow. |
 
-**Không tồn tại** các job độc lập `backend-format`, `backend-unit-test`, `backend-architecture-test`, `backend-integration-test`, `backend-observability-test`, `backend-migration-test`, `backend-build`, `backend-coverage`, hay `backend-sonar` trong workflow hiện tại. Các bước tương ứng nằm trong job `libs`/`service` và Maven lifecycle; không được mặc định mỗi bước có một check riêng. Job bị `skipped` do không có module thay đổi không phải lỗi.
+Các kiểm tra unit, integration, kiến trúc, migration, định dạng, phân tích tĩnh và coverage chạy trong `libs`/`service` và Maven lifecycle, **không phải các job riêng**. Job `skipped` khi không có module thay đổi là bình thường. Không khẳng định có Trivy scan khi workflow không định nghĩa bước đó.
 
 **Documentation** (`documentation.yml`) chạy trên PR/push vào `dev`/`main` khi `documentation/**`, `README.md` hoặc workflow tài liệu thay đổi; chạy unit tests cho checker, kiểm sidebar/page/redirect, build Jekyll. Chỉ deploy GitHub Pages khi chạy ngoài PR trên `main` và build thành công.
 
