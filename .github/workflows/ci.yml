@@ -247,15 +247,26 @@ jobs:
         env:
           SERVICE: ${{ matrix.service }}
           PROJECT_KEY: ${{ steps.project.outputs.key }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
           set -euo pipefail
+
+          : "${PROJECT_KEY:?Missing PROJECT_KEY}"
+          : "${SONAR_ORGANIZATION:?Missing SONAR_ORGANIZATION}"
+          : "${SONAR_HOST_URL:?Missing SONAR_HOST_URL}"
+          : "${SONAR_TOKEN:?Missing SONAR_TOKEN}"
+
+          PROJECT_NAME="Nitrogen Backend - ${SERVICE}"
 
           ./mvnw $MAVEN_ARGS \
             -f "services/$SERVICE/pom.xml" \
             sonar:sonar \
             -Dsonar.projectKey="$PROJECT_KEY" \
-            -Dsonar.host.url="$SONAR_HOST_URL" \
+            -Dsonar.projectName="$PROJECT_NAME" \
             -Dsonar.organization="$SONAR_ORGANIZATION" \
+            -Dsonar.host.url="$SONAR_HOST_URL" \
             -Dsonar.token="$SONAR_TOKEN" \
             -Dsonar.qualitygate.wait=true
 
