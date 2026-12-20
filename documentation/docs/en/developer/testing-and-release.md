@@ -58,7 +58,7 @@ open services/delivery/target/site/jacoco/index.html
 
 ### SonarQube Cloud
 
-CI reads `SONAR_HOST_URL` and `SONAR_ORGANIZATION` from GitHub Actions Variables and `SONAR_TOKEN` from Actions Secrets. The project key is in `pom.xml`: `nitrogen-nit_nitrogen-backend`.
+CI reads `SONAR_HOST_URL` and `SONAR_ORGANIZATION` from GitHub Actions Variables and `SONAR_TOKEN` from Actions Secrets. **Project keys are configured per service** with `SONAR_PROJECT_KEY_LEARNER`, `SONAR_PROJECT_KEY_AUTHORING`, `SONAR_PROJECT_KEY_DELIVERY`, `SONAR_PROJECT_KEY_NOTIFICATION`, while `sonar-libs` uses `SONAR_PROJECT_KEY_LIBS`. Do not assume the root `pom.xml` project key is shared by the CI jobs.
 
 To run it manually, provide `SONAR_TOKEN` through a safe environment; never put the token directly in the command history or in a committed file:
 
