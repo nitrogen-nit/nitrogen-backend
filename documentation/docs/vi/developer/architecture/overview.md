@@ -2,7 +2,7 @@
 permalink: /developer/architecture/overview.html
 layout: default
 title: "Thiết kế hệ thống"
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-21
 lang: vi
 ref: developer/architecture/overview
 ---
@@ -21,7 +21,7 @@ Nitrogen gồm bốn service Spring Boot trong một Maven multi-module reposito
 
 ## Thiết kế tổng thể
 
-Compose local bật JWT cho Delivery. Tra cứu tài khoản thật, API nội bộ và đồng bộ trạng thái là phần triển khai tiếp theo.
+Luồng xác thực dùng OIDC để cấp token và JWT Resource Server tại các API. Các yêu cầu phân quyền áp dụng theo principal, scope và trạng thái tài khoản.
 
 ```mermaid
 flowchart LR
@@ -38,8 +38,8 @@ flowchart LR
 | `learner` (:8081) | Tài khoản, audit và security event, tiến độ, flashcard | REST, event |
 | `authoring` (:8082) | Chương trình, dữ liệu hoá học, nội dung, ngân hàng câu hỏi, đề thi, mô phỏng | REST, event |
 | `delivery` (:8083) | Lượt làm bài, câu trả lời, chấm điểm | REST, event |
-| `notification` (:8084) | Khung module email; chưa có consumer gửi thư | Health |
-| Keycloak | Đăng nhập và phát access token; MFA bắt buộc theo role thuộc kế hoạch | OIDC, JWKS |
+| `notification` (:8084) | Dịch vụ thông báo, giao tiếp email và xử lý message | REST, event |
+| Keycloak | Quản lý xác thực, phiên đăng nhập và cấp token | OIDC, JWKS |
 | PostgreSQL | Một database cho mỗi service và cho Keycloak | JDBC |
 | RabbitMQ | Chuyển event giữa service | AMQP |
 
@@ -50,7 +50,7 @@ flowchart LR
 | Mỗi service một database | Không service nào phụ thuộc schema của service khác | Không có khoá ngoại xuyên service; nhất quán theo kiểu eventual |
 | Event qua transactional outbox | Event không mất khi broker lỗi, không phát event của transaction đã rollback | Độ trễ phụ thuộc broker và retry; consumer phải idempotent |
 | Kiểm JWT cục bộ bằng JWKS | Không gọi Keycloak ở mỗi request | Quyền trong token có thể cũ tới khi token hết hạn |
-| `AccountResolver` ánh xạ `(iss, sub)` sang `users.id` | Thiết kế đích giữ UUID nghiệp vụ và kiểm trạng thái tài khoản | Thêm một lần tra cứu cho mỗi request của người dùng |
+| `AccountResolver` ánh xạ `(iss, sub)` sang `users.id` | Tách định danh bên ngoài khỏi UUID nghiệp vụ và kiểm tra trạng thái tài khoản | Cần nguồn trạng thái tin cậy và kiểm soát độ trễ projection |
 | Thư viện `nitrogen-platform` dùng chung | Security, outbox, observability giống nhau ở mọi service | Đổi thư viện phải build lại mọi service |
 
 Chi tiết quyết định ở [ADR 0004]({{ '/developer/decisions/0004-microservice-split.html' | relative_url }}).
