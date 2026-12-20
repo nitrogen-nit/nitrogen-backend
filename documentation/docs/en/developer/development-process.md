@@ -76,25 +76,31 @@ Merge with squash so each task is one commit on `dev`. After merging, move the J
 
 ## CI must be green
 
-The **Backend CI** workflow runs on PRs into `dev`/`main`, on pushes to `dev`/`main` and on manual dispatch. The following are **logical check categories**, not actual job names (checks are grouped into impacted-module `libs` and `service` jobs):
+The source of truth is `.github/workflows/`. **The names in this table are actual workflow jobs**, not the obsolete `backend-*` job list. **Backend CI** (`ci.yml`) runs on PRs targeting `dev`/`main`, pushes to those branches, and manual dispatch.
 
-| Check category | Checks |
+| Actual job | Responsibility |
 |---|---|
-| `backend-format` | Spotless and static analysis |
-| `backend-unit-test` | Unit tests |
-| `backend-architecture-test` | Spring Modulith and ArchUnit |
-| `backend-integration-test` | Integration tests with Testcontainers |
-| `backend-observability-test` | Observability contract tests |
-| `backend-migration-test` | Flyway on an empty PostgreSQL |
-| `backend-build` | JAR and SBOM for each service |
-| `backend-coverage` | All tests and the JaCoCo thresholds (`./mvnw verify`) |
-| `backend-sonar` | SonarQube Cloud, only for PRs into `main` and pushes to `main` (Free plan limit) |
+| `changes` | Run `scripts/ci/affected-modules.sh` to detect affected services and libraries. |
+| `libs` | When libraries change: `./mvnw -pl "<libs>" -am verify spotless:check spotbugs:check`; upload reports. |
+| `service (learner/authoring/delivery/notification)` | Matrix of affected services: install dependencies, `spotless:check`, `spotbugs:check`, `verify` (tests and Maven coverage checks), explicit observability tests; upload JAR and SBOM. |
+| `repo-checks` | Root-level `./mvnw -N spotless:check`. |
+| `sonar (service)` | Conditional SonarQube for affected services on pushes to `main`, same-repo PRs into `main`, or manual dispatch on `main`, after a successful `service` job. |
+| `sonar-libs` | Conditional library SonarQube analysis, after `libs` succeeds. |
+| `ci-result` | Aggregates the workflow job results. |
 
-The **Documentation** workflow runs when `documentation/`, `README.md` or the workflow itself changes; it checks sidebars, permalinks, links and translations, and builds Jekyll. The container workflow (`publish-image.yml`) builds and scans images on PRs; it publishes to GHCR only after Backend CI succeeds on `main`, from a `v*.*.*` tag or on manual dispatch.
+The current workflow **does not define** separate jobs `backend-format`, `backend-unit-test`, `backend-architecture-test`, `backend-integration-test`, `backend-observability-test`, `backend-migration-test`, `backend-build`, `backend-coverage`, or `backend-sonar`. The relevant checks run within `libs`/`service` and Maven lifecycle; do not misreport them as separate GitHub check names. An unaffected module being `skipped` is expected.
+
+**Documentation** (`documentation.yml`) runs on PRs/pushes to `dev`/`main` when `documentation/**`, `README.md` or the workflow itself changes. It unit-tests the documentation checker, validates pages/sidebar/redirects and builds Jekyll. GitHub Pages is deployed only for non-PR runs on `main` following a successful build.
+
+**Backend Container** (`publish-image.yml`) runs for PRs into `dev`/`main`, completed Backend CI runs on `main`, `v*.*.*` tags or manual dispatch. `changes` selects affected services; `backend-container (service)` creates JAR/SBOM and builds images, **pushing GHCR only on non-PR events**. A `workflow_run` publishes only after the triggering CI succeeds; tag and manual paths need independent verification. Conditional `deploy-dev` updates image digests in the GitOps infrastructure repository for successful eligible `main` builds with the necessary credentials; it is **not** a production deployment. `container-result` aggregates outcomes.
+
+**A successful commit or push does not mean CI passed.** Check the actual GitHub Actions runs, particularly `ci-result`, `Documentation / build`, and `Backend Container` when applicable.
 
 ## Release
 
-When `dev` is ready for a release, open a PR `dev → main`. After the merge, the container workflow can publish images tagged by SHA to `ghcr.io/nitrogen-nit/nitrogen-backend/<service>`. Publishing an image is not deploying it: production still needs a separate migration step, runtime secrets, a rollout and health checks. The tag and manual paths do not guarantee that the commit passed Backend CI, so release only verified commits.
+The recommended code workflow is feature PR → `dev` → `main`; documentation-only changes can use the direct-to-`main` exception below. When `dev` is release-ready, open `dev → main`, verify CI and merge. **Backend Container** may publish immutable `sha-<git SHA>` images to `ghcr.io/nitrogen-nit/nitrogen-backend/<service>`; a version tag may additionally use `v*.*.*`.
+
+**Image publication is not deployment.** Verify the DEV GitOps manifest update is eligible and points to the right build; other environments require separate DB migrations, runtime secrets, rollout and health checks. A tag/manual build is not evidence that Backend CI passed unless corresponding checks have been verified.
 
 ## Definition of Done
 
@@ -134,8 +140,6 @@ git diff --cached
 git commit -m "NIT-195 docs(developer): update local setup guidance"
 git push origin main
 ```
-
-**Actual CI:** `.github/workflows/ci.yml` has `changes`, `libs`, matrix `service`, `repo-checks` and conditional `sonar` jobs; it does not define independent jobs named `backend-unit-test` or `backend-coverage`. `documentation.yml` validates documentation and builds Jekyll on PR/push, and deploys GitHub Pages after pushes to `main`. A successful push does not prove that CI passed.
 
 ```bash
 node --test documentation/scripts/check-docs.test.mjs
