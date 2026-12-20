@@ -14,17 +14,14 @@ Accepted. The obsolete one-application ADR has been removed. Module
 encapsulation rules are maintained in [module ownership]({{ '/en/developer/architecture/module-ownership.html' | relative_url }});
 references and local transactions follow ADR 0002–0003.
 
-Amended 2026-12-10: services renamed. The first version of this ADR split into
-identity, authoring, practice and learning; plan v3 and Jira call these services
-core, content and learning-runtime. The current names describe the business
-capability each service owns:
+Services are named after the business capabilities they own:
 
-| Current name | Contains | Name in plan v3 / Jira |
-|---|---|---|
-| `learner` | identity, administration, progress, flashcard | `core` |
-| `authoring` | curriculum, chemistry, content, assessment, examination, simulation | `content` |
-| `delivery` | practice | `learning-runtime` |
-| `notification` | email | `notification` |
+| Service | Business modules |
+|---|---|
+| `learner` | identity, administration, progress, flashcard |
+| `authoring` | curriculum, chemistry, content, assessment, examination, simulation |
+| `delivery` | practice |
+| `notification` | email |
 
 The `authoring` / `delivery` pair follows the IMS QTI split: one system authors
 and publishes tests, the other delivers them, collects responses and scores
@@ -34,9 +31,7 @@ business noun in kebab-case and never repeats a module name inside the service.
 Local databases are now `learner_db`, `authoring_db` and `delivery_db`. Module
 boundaries and the rules below are unchanged.
 
-Amended 2026-12-15: rule 5 changes from "trust the `sub` claim" to mapping `(iss, sub)`
-through `AccountResolver`, because Keycloak's `sub` is not `users.id` and a valid token does
-not show that the account is still active. Details in
+External identities are mapped from `(iss, sub)` through `AccountResolver`, because Keycloak's `sub` is not `users.id` and a valid token does not show whether the account remains active. Details in
 [authentication and authorization]({{ '/en/developer/security/authentication-and-authorization.html' | relative_url }}).
 
 ## Context
@@ -47,9 +42,7 @@ modules into the business services `learner`, `authoring`,
 `delivery` and `notification`, each with its own database; sign-in is
 handled by Keycloak.
 
-Only `identity`, `administration`, `integration` and `practice` contained
-runtime code at the time of the split. Two couplings crossed the future service
-lines:
+Cross-service boundary constraints include:
 
 - `practice` called `identity.api.IdentityQueryApi.exists(userId)` in-process
   before starting an attempt.
@@ -85,9 +78,9 @@ Rules:
    `processed_messages` in its own database and publishes after commit, as in
    ADR 0003.
 4. **Audit and security events live in learner.** `administration` moved with
-   `identity`, which is its only caller today. Other services that need audit
-   later either get their own audit table or publish events learner consumes;
-   that is a separate decision.
+   `identity` as part of the same bounded context. Other services needing audit
+   either own their own audit tables or publish events for Learner to consume; this
+   requires an explicit design decision.
 5. **Services do not call learner to identify the caller.** The authenticated
    request's user id is read through `AuthenticatedUser.id(...)` in platform;
    `AccountResolver` maps the token's `(iss, sub)` to `users.id` and the account status. The practice
@@ -103,8 +96,7 @@ Rules:
    `nitrogen.security.public-post-endpoints`. Imported values win over the
    importing file, so per-service differences must go through these
    placeholders.
-7. **Simulation sits in authoring** for now (definitions). If a runtime part
-   appears it is a candidate for delivery; that split needs its own ADR.
+7. **Simulation definitions belong to authoring.** Runtime simulation capabilities may require a separate bounded context following a dedicated ADR.
 
 Package names do not change, so `vn.nitrogen.<module>` stays stable and Spring
 Modulith still verifies module boundaries inside each service.
@@ -118,15 +110,10 @@ Modulith still verifies module boundaries inside each service.
   `<service>_owner` (Flyway) and `<service>_app` (runtime, no DDL) roles. Existing local volumes do not automatically rerun database init scripts.
   Preserve needed data and provision/migrate the databases explicitly; reset is
   only an option for disposable local data.
-- `V202608301000__practice_attempt_runtime.sql` was edited to drop the FK. This
-  is acceptable only because every service starts from a fresh database. Any
-  environment that already applied the old version must be migrated by
-  copying the practice schema into `delivery_db` and dropping
-  `fk_attempt_user` there; Flyway will report a checksum mismatch on the old
-  shared database, which is expected and should not be repaired in place.
+- When migrating from a shared database into service-owned databases, preserve data and replace cross-service foreign keys with logical UUID references. Never rewrite applied Flyway migrations in shared environments; create new migrations and verify checksums.
 - Keycloak issues tokens; each service enables the JWT resource server when
   `nitrogen.security.jwt.issuer-uri` is set and validates tokens against the JWKS.
-- Coverage thresholds now apply per Maven module.
+- Coverage thresholds apply to each Maven module.
 - Splitting services does not by itself add ownership checks, role-based
   authorization or audience validation; each service applies them through the
   platform library.
