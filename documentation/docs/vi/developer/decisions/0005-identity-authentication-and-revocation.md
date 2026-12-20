@@ -10,7 +10,7 @@ last_reviewed: 2026-12-21
 # 0005 Xác thực danh tính và thu hồi quyền
 
 ## Trạng thái
-**Accepted** — NIT-195. Quyết định kiến trúc đích; các tính năng chưa triển khai được theo dõi ở các task phụ thuộc.
+**Accepted.** Quyết định xác thực và phân quyền áp dụng cho các service Nitrogen.
 
 ## Bối cảnh
 Nitrogen gồm bốn service `learner`, `authoring`, `delivery`, `notification` (ADR 0004). Keycloak quản lý danh tính, nhưng `identity.users.id` là UUID nghiệp vụ cần giữ ổn định. JWT hợp lệ không tự chứng minh tài khoản chưa bị khóa hay quyền chưa thay đổi.
@@ -39,14 +39,14 @@ Nitrogen gồm bốn service `learner`, `authoring`, `delivery`, `notification` 
 
 - Access token TTL **300 giây**. Bật refresh rotation (`revokeRefreshToken=true`, `refreshTokenMaxReuse=0`). Refresh token không gửi tới API nghiệp vụ hay ghi log.
 - `JwtDecoderConfig` kiểm tra chữ ký **RS256** bằng JWKS; `NitrogenJwtValidators` xác minh issuer, audience, subject, expiry và `typ`; `NitrogenJwtAuthenticationConverter` xác minh `azp`, audience và loại principal.
-- **JWKS rotation:** công bố khóa mới trước khi bỏ khóa cũ, resource server phải làm mới JWKS theo `kid`. Không tắt signature validation nếu không lấy được khóa. Kiểm thử luân chuyển khóa theo NIT-26.
+- **JWKS rotation:** công bố khóa mới trước khi bỏ khóa cũ, resource server phải làm mới JWKS theo `kid`. Không tắt signature validation nếu không lấy được khóa. Kiểm thử luân chuyển khóa bằng cách xác minh JWT trước và sau khi đổi `kid`.
 
 ### Liên kết định danh và principal
 - Khóa danh tính là **(`iss`, `sub`)**; email không phải khóa danh tính, tuyệt đối không tự động liên kết legacy user chỉ vì trùng email.
-- Learner sở hữu `identity.oauth_accounts` và `identity.users.id`; NIT-197 bổ sung issuer/constraint, quy trình xác minh quyền sở hữu, backfill giữ nguyên UUID và foreign key.
+- Learner sở hữu `identity.oauth_accounts` và `identity.users.id`. Liên kết danh tính cần có issuer, unique constraint, xác minh quyền sở hữu trước khi liên kết legacy account và quy trình migration bảo toàn UUID cùng foreign key.
 - `AccountResolver.resolve(jwt)` chuyển (`iss`, `sub`) sang `NitrogenPrincipal(userId, issuer, subject, roles)`, trả `Active(userId)`, `Inactive`, `Unknown`, `Unavailable`. Dùng Keycloak `sub` trực tiếp làm `users.id` trong production bị cấm.
 - Learner resolver đọc DB; service khác dùng projection/tra cứu có nguồn tin cậy. `ClaimAccountResolver` chỉ cho **local/dev/test** nếu bật cấu hình; cấm staging/prod. Nếu không có resolver đáng tin cậy thì từ chối (fail closed).
-- `/api/v1/me` và JIT provisioning thuộc NIT-198/NIT-177: chỉ tạo hồ sơ khi `email_verified=true`, unique (`iss`, `sub`), ghi user/link/outbox trong cùng transaction.
+- `/api/v1/me` là điểm truy cập hồ sơ của người gọi; khi tạo hồ sơ mới, chỉ sử dụng danh tính có `email_verified=true`, đảm bảo unique (`iss`, `sub`) và ghi user/link/outbox trong cùng transaction.
 
 ### Phân quyền và thu hồi quyền
 - User principal có `PRINCIPAL_USER`, `ROLE_*`, `SCOPE_*`; service principal chỉ có `SCOPE_*`. `@InternalAccountReadEndpoint` yêu cầu **service principal + SCOPE_accounts:read**, user token kể cả ADMIN không được truy cập.
@@ -139,12 +139,12 @@ flowchart LR
 
 ## Hệ quả và kiểm chứng
 - Code nền đã có: `JwtDecoderConfig`, `NitrogenJwtValidators`, `NitrogenJwtAuthenticationConverter`, `AccountResolver`, annotations.
-- NIT-175 đã kiểm thử local: PKCE/User JWT → Delivery 200; Client Credentials/Service JWT (`accounts:read`) → Learner test endpoint 200; token thiếu/sai/hết hạn → 401 theo kết quả developer. Đây **không phải** bằng chứng đã triển khai production resolver, staging hay đồng bộ trạng thái trên cả 4 service.
-- NIT-197 triển khai migration, linking và UUID mapping; NIT-177/NIT-198 triển khai bootstrap/outbox; NIT-178 triển khai internal lookup/projection; NIT-26 kiểm thử JWKS rotation.
+- Kiểm thử xác thực phải bao phủ user token, service token, token không hợp lệ, token hết hạn và scope không đủ; xác minh trạng thái tài khoản và chính sách quyền bằng integration tests.
+- Bảo vệ tính nhất quán của liên kết danh tính qua migration, ràng buộc unique, kiểm thử đồng thời và backfill; áp dụng transactional outbox và projection cho đồng bộ trạng thái.
 - Test liên quan: `OidcResourceServerTest`, `JwtDecoderConfigTest`, `NitrogenJwtAuthenticationConverterTest`, `AccessPolicyTest`; bổ sung integration tests mapping, concurrency, revocation theo từng task.
 - Xem lại ADR khi thay đổi Identity Provider, dùng cookie BFF hoặc cần immediate access-token revocation.
 
 ## Tham chiếu
 - [Authentication và authorization]({{ '/developer/security/authentication-and-authorization.html' | relative_url }})
 - [ADR 0004]({{ '/developer/decisions/0004-microservice-split.html' | relative_url }})
-- [NIT-195](https://nitrogenv2.atlassian.net/browse/NIT-195), [NIT-197](https://nitrogenv2.atlassian.net/browse/NIT-197), [NIT-177](https://nitrogenv2.atlassian.net/browse/NIT-177)
+- [Hướng dẫn phát triển]({{ '/developer/development-process.html' | relative_url }})
