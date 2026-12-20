@@ -65,7 +65,7 @@ Nitrogen mở REST API qua tầng `web` của từng module nghiệp vụ. Contr
 
 - Nhận `X-Correlation-ID` từ bên gọi khi hợp lệ; tự sinh khi thiếu (xem [observability]({{ '/admin/observability.html' | relative_url }})).
 - Trả correlation ID trong header response `X-Correlation-ID`.
-- Endpoint lệnh quan trọng nên idempotent và ghi rõ cách xử lý khi gửi lại. Cách làm hiện tại nhận khoá trong body request: `StartPracticeAttemptRequest.idempotencyKey`.
+- Endpoint lệnh quan trọng nên idempotent và ghi rõ cách xử lý khi gửi lại. Ví dụ, một endpoint tạo attempt có thể nhận khóa idempotency trong `StartPracticeAttemptRequest.idempotencyKey`.
 
 ## Bảo mật
 
