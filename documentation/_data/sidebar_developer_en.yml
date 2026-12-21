@@ -46,3 +46,5 @@
       url: /en/developer/decisions/0003-transaction-and-outbox-boundaries.html
     - title: "ADR 0004 · Service split"
       url: /en/developer/decisions/0004-microservice-split.html
+    - title: "ADR 0005 · Identity and revocation"
+      url: /en/developer/decisions/0005-identity-authentication-and-revocation.html

@@ -2,14 +2,14 @@
 layout: default
 permalink: /en/developer/guidelines/documentation.html
 title: "Writing documentation"
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-21
 lang: en
 ref: developer/guidelines/documentation
 ---
 
 # Writing documentation
 
-This page applies to every page under `documentation/`. The organization follows the Artemis documentation (split by audience, one sidebar per audience), but Nitrogen keeps Jekyll and Markdown instead of Docusaurus and MDX, and publishes two languages. Each rule states its reason, so that anyone changing it knows what they are trading off.
+This guide defines documentation standards for Nitrogen contributors and maintainers using Jekyll and Markdown. Documentation is bilingual and organized by audience.
 
 ## Two languages
 
@@ -48,15 +48,15 @@ Inside `developer/`, each kind of content has its place:
 | Rules to follow | `guidelines/` | Coding conventions, review checklist |
 | Decisions and their reasons | `decisions/` | ADRs |
 
-Do not commit draft design documents, plans or working notes. Those belong in the Jira task or the PR description; whatever has lasting value becomes a page for a named audience.
+Keep internal working notes, sprint plans, task lists and short-lived change logs out of public documentation. Track work in GitHub Issues/PRs; turn durable information into guides, specifications or ADRs.
 
 ## Frontmatter and title
 
 Every page has `layout: default`, `title`, `permalink`, `lang` (`vi` or `en`) and `ref`. `ref` is the Vietnamese permalink without the leading `/` and the `.html` suffix, for example `developer/setup`; the home page uses `home`.
 
-The current Jekyll layout does not generate a title, so the content starts with exactly one H1 equal to `title`. This differs from Artemis, where Docusaurus renders the H1 from `title`.
+The Jekyll layout expects an author-provided H1; each page begins with exactly one H1 matching its front matter `title`.
 
-Update `last_reviewed` only after checking the content against the code of the current branch. Fixing typos is not a review.
+Update `last_reviewed` only after verifying the document against the relevant source code, contracts, configuration and operating procedures. Typographical fixes alone are not technical reviews.
 
 A page shows up on the website only when it is in the sidebar of its language. Add it to the sidebars of both languages and link it from related pages in the same change.
 
@@ -68,20 +68,19 @@ A heading's anchor is generated from its text, and the table of contents on the 
 - **Do not skip levels.** H2 follows H1; an H4 directly under an H2 breaks the table of contents.
 - **Keep headings unique within a page**, because duplicates become `#name` and `#name-1`, which readers cannot tell apart.
 
-## Current state and design
+## Evergreen, reader-oriented documentation
 
-Readers must be able to tell what runs today from what is only designed. This is the most expensive documentation mistake: a flow without an endpoint described as finished sends integrators searching for something that does not exist.
-
-- Pages under `developer/` describe the behavior of the code on the main branch, stated as fact: no Jira task keys and no progress narrative ("not done yet", "added in NIT-xxx"). Progress belongs in Jira; plans and designs without code belong in tasks or ADRs.
-- Do not describe a feature without code as if it existed; when it must be mentioned, state what the code does today (for example "no API moves an attempt to another state").
-- Domain terms without code in the glossary are marked *(planned)* (Vietnamese: *(dự kiến)*).
-- Security limitations go in a `> **Security limitation:** ...` block right next to the affected API, not at the bottom of the page.
-- When quoting figures (ports, database names, table counts), take them from the code and say where, for example "from each service's `application.yml`".
+- Developer guides document **how to use, extend and maintain** the software: workflows, contracts, architecture, security and conventions. Do not embed issue identifiers, sprint progress, implementation status or development diaries.
+- Specify behavior and constraints with reproducible examples and stable contracts. Do not describe an undefined endpoint as ready for integration.
+- Keep architectural rationale in ADRs and discussions/proposals in GitHub Issues and pull requests.
+- Glossary entries define concepts useful to readers without "planned" or "TODO" labels.
+- Put security requirements and warnings next to their relevant API, using `> **Security requirement:** ...` or `> **Security warning:** ...`.
+- Verify ports, database names, configuration and commands against repository source rather than making assumptions.
 
 ## Naming things
 
 - Use backticks for anything that is code: paths, class, method, table and column names, configuration keys, commands, enum values.
-- Use bold for labels on a user interface, spelled exactly as shown, for example **Start sprint** in Jira.
+- Use bold for interface labels as shown to users, for example **Sign in** or **Submit**.
 - Use the terms from the [glossary]({{ '/en/developer/glossary.html' | relative_url }}). Add a new term to both versions before using it on several pages.
 
 ## Diagrams and images

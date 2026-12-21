@@ -2,14 +2,14 @@
 permalink: /developer/security/authentication-and-authorization.html
 layout: default
 title: "Authentication và authorization"
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-21
 lang: vi
 ref: developer/security/authentication-and-authorization
 ---
 
 # Authentication và authorization
 
-Keycloak phát access token. Service được cấu hình issuer kiểm JWT qua JWKS đã cache. Trong Compose local hiện tại, Delivery được cấu hình thử luồng này.
+Keycloak cấp access token qua OIDC. Mỗi API bật Resource Server bằng issuer và JWKS để xác minh JWT, sau đó kiểm tra principal, role, scope và quyền sở hữu tài nguyên.
 
 ## Request của người dùng
 
@@ -41,7 +41,7 @@ sequenceDiagram
 | annotation từ chối | 403 ProblemDetail `ACCESS_DENIED` |
 | `AccessPolicy` từ chối | 403, hoặc 404 nếu policy ghi đè `denied()` |
 
-## Service gọi service (luồng đích)
+## Xác thực giữa các service
 
 ```mermaid
 sequenceDiagram
@@ -50,9 +50,9 @@ sequenceDiagram
     participant L as Learner
     D->>K: client_credentials
     K-->>D: JWT · aud=nitrogen-learner-internal
-    Note over D,L: API lookup đang chờ NIT-178
+    Note over D,L: Nội bộ yêu cầu principal service và scope accounts:read
     D->>L: Bearer JWT · accounts:read
-    L-->>D: Kết quả tra cứu dự kiến
+    L-->>D: Kết quả API hoặc 401/403
 ```
 
 Token service không đi qua `AccountResolver` và chỉ có authority `SCOPE_*`.
@@ -72,7 +72,7 @@ Role đọc từ `realm_access.roles` và claim `roles`, chỉ giữ `STUDENT`, 
 
 `AccountResolver.resolve(jwt)` trả `Active(userId)`, `Inactive`, `Unknown` hoặc `Unavailable`. `JwtDecoderConfig` chọn resolver theo thứ tự:
 
-1. Bean `AccountResolver` của service khi có. Learner tra DB và các service khác tra projection là thiết kế đích, đang chờ triển khai.
+1. Bean `AccountResolver` do service cung cấp; sử dụng nguồn trạng thái người dùng có thẩm quyền (database sở hữu hoặc projection được đồng bộ).
 2. `ClaimAccountResolver`, chỉ khi `allow-claim-account-resolver=true` và profile là `local`, `dev` hoặc `test` (không kèm `staging` hoặc `prod`): đọc UUID từ claim `user-id-claim`.
 3. Resolver luôn trả `Unavailable`, để thiếu cấu hình thì từ chối chứ không cho qua.
 
@@ -94,7 +94,7 @@ Lấy người gọi bằng `@AuthenticationPrincipal NitrogenPrincipal` trong c
 
 ## Cấu hình
 
-Resource server chỉ bật khi có `nitrogen.security.jwt.issuer-uri` (profile `dev`, `prod`). Profile `local` và `test` bỏ cấu hình JWT mặc định. Compose local truyền issuer và JWKS riêng cho Delivery qua `SPRING_APPLICATION_JSON`.
+Resource Server được bật khi cấu hình `nitrogen.security.jwt.issuer-uri` và JWKS hợp lệ. Các môi trường local/test có thể cung cấp cấu hình qua biến môi trường hoặc Docker Compose; không dùng resolver dựa trên claim trong staging/production.
 
 | Thuộc tính `nitrogen.security.jwt.*` | Biến môi trường | Mặc định |
 |---|---|---|

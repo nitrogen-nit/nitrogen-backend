@@ -2,7 +2,7 @@
 permalink: /en/developer/architecture/overview.html
 layout: default
 title: "System design"
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-21
 lang: en
 ref: developer/architecture/overview
 ---
@@ -21,7 +21,7 @@ Nitrogen consists of four Spring Boot services in one Maven multi-module reposit
 
 ## Top-level design
 
-Local Compose enables JWT for Delivery. Business account resolution, the internal lookup API and account-state synchronization are planned.
+Authentication uses OIDC for token issuance and JWT Resource Servers at APIs. Authorization is based on principal type, scopes and account state.
 
 ```mermaid
 flowchart LR
@@ -38,8 +38,8 @@ flowchart LR
 | `learner` (:8081) | Accounts, audit and security events, progress, flashcards | REST, events |
 | `authoring` (:8082) | Curriculum, chemistry data, content, question bank, exams, simulations | REST, events |
 | `delivery` (:8083) | Attempts, answers, grading | REST, events |
-| `notification` (:8084) | Email module skeleton; email consumer is pending | Health |
-| Keycloak | Sign-in and access tokens; role-based MFA is planned | OIDC, JWKS |
+| `notification` (:8084) | Notifications, email delivery and message processing | REST, events |
+| Keycloak | Authentication, session management and token issuance | OIDC, JWKS |
 | PostgreSQL | One database per service and one for Keycloak | JDBC |
 | RabbitMQ | Moves events between services | AMQP |
 
@@ -50,7 +50,7 @@ flowchart LR
 | One database per service | No service depends on another service's schema | No cross-service foreign keys; eventual consistency |
 | Events through a transactional outbox | Events survive broker failures and rolled-back transactions publish nothing | Delivery latency depends on broker health and retries; consumers must be idempotent |
 | Local JWT validation against the JWKS | No call to Keycloak per request | Permissions in a token can be stale until it expires |
-| `AccountResolver` maps `(iss, sub)` to `users.id` | Target design preserves the business UUID and checks account status | One extra lookup per user request |
+| `AccountResolver` maps `(iss, sub)` to `users.id` | Decouples external identity from stable business UUIDs and checks account state | Requires trusted state and bounded projection staleness |
 | Shared `nitrogen-platform` library | Security, outbox and observability behave the same in every service | A library change means rebuilding every service |
 
 The decision record is [ADR 0004]({{ '/en/developer/decisions/0004-microservice-split.html' | relative_url }}).

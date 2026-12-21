@@ -19,6 +19,7 @@ An ADR (Architecture Decision Record) captures one architectural decision: the c
 | [0002]({{ '/en/developer/decisions/0002-cross-module-references.html' | relative_url }}) | Reference other modules by UUID, not by JPA association | Accepted |
 | [0003]({{ '/en/developer/decisions/0003-transaction-and-outbox-boundaries.html' | relative_url }}) | No external calls inside a transaction; events go through the outbox | Accepted |
 | [0004]({{ '/en/developer/decisions/0004-microservice-split.html' | relative_url }}) | Split into services: learner, authoring, delivery, notification | Accepted |
+| [0005]({{ '/en/developer/decisions/0005-identity-authentication-and-revocation.html' | relative_url }}) | Identity authentication and revocation | Accepted |
 
 ADR numbers are never reused, even after an ADR is retired.
 

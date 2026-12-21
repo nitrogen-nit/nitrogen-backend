@@ -2,14 +2,14 @@
 layout: default
 permalink: /developer/glossary.html
 title: "Thuật ngữ"
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-21
 lang: vi
 ref: developer/glossary
 ---
 
 # Thuật ngữ
 
-Bảng thuật ngữ dùng chung cho code, tài liệu, task Jira và review. Khi một từ có tên trong code, dùng đúng tên đó (enum, bảng, class) để người đọc tìm được trong repository. Thuật ngữ đánh dấu *(dự kiến)* chưa có code.
+Bảng thuật ngữ dùng chung cho mã nguồn, API và tài liệu Nitrogen. Tên enum, bảng và class được giữ nguyên để người đóng góp tìm kiếm trong repository.
 
 ## Kỳ thi và nội dung
 
@@ -20,10 +20,8 @@ Bảng thuật ngữ dùng chung cho code, tài liệu, task Jira và review. Kh
 | TSA | Kỳ thi đánh giá tư duy của Đại học Bách khoa Hà Nội. |
 | Curriculum node | Một nút trong cây chương trình: lớp, chương, bài hoặc chủ đề. Là một giá trị của `OriginType` (`CURRICULUM_NODE`). |
 | Exercise | Một câu hỏi. Nội dung, đáp án và lời giải nằm trong *exercise version* bất biến. |
-| Stimulus | Ngữ liệu dùng chung cho một nhóm câu hỏi (câu chùm), dùng nhiều trong HSA/TSA. *(dự kiến)* |
 | Exam variant | Một mã đề cụ thể đã khoá thứ tự câu và phương án. Là một giá trị của `OriginType` (`EXAM_VARIANT`). |
 | Custom set | Bộ câu do người học hoặc giáo viên tự chọn (`CUSTOM_SET`). |
-| Scoring policy | Quy tắc đổi kết quả chấm thành điểm, có version. *(dự kiến)* |
 
 ## Luyện tập và chấm điểm
 
@@ -42,7 +40,7 @@ Bảng thuật ngữ dùng chung cho code, tài liệu, task Jira và review. Kh
 
 | Thuật ngữ | Nghĩa |
 |---|---|
-| Service | Một ứng dụng Spring Boot triển khai độc lập dưới `services/`, có database riêng. Hiện có learner, authoring, delivery và notification. |
+| Service | Ứng dụng Spring Boot triển khai độc lập dưới `services/`, sở hữu database riêng (`learner`, `authoring`, `delivery`, `notification`). |
 | Module | Một gói nghiệp vụ trong service (`vn.nitrogen.<module>`), sở hữu một schema PostgreSQL. Ranh giới được Spring Modulith và ArchUnit kiểm tra. |
 | Facade | Class trong package `api` của module, implement `ModuleApi`. Chỉ module khác trong cùng service được gọi. |
 | Named interface | Package được module công bố cho module khác (`api`, `dto`, `events`), khai báo bằng `@NamedInterface`. |

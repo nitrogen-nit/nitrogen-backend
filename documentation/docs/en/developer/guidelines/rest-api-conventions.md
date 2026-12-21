@@ -67,7 +67,7 @@ code must not drift away from that contract.
 
 - Accept `X-Correlation-ID` from callers when valid; generate one when missing (see [Observability]({{ '/en/admin/observability.html' | relative_url }})).
 - Return the correlation ID in the `X-Correlation-ID` response header.
-- Important command endpoints should be idempotent and document the replay semantics. The current implementation takes the key in the request body: `StartPracticeAttemptRequest.idempotencyKey`.
+- Important command endpoints should be idempotent and document the replay semantics. For example, an attempt-creation endpoint may accept an idempotency key through `StartPracticeAttemptRequest.idempotencyKey`.
 
 ## Security
 
@@ -79,7 +79,7 @@ code must not drift away from that contract.
 
 ## Enforcement
 
-Automated rules currently enforce:
+Automated architecture rules enforce:
 
 - `@RestController` classes live under `web`.
 - REST controllers do not depend on repositories or `EntityManager`.
