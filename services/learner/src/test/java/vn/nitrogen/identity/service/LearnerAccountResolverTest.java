@@ -1,7 +1,10 @@
 package vn.nitrogen.identity.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
@@ -9,6 +12,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -93,6 +98,50 @@ class LearnerAccountResolverTest {
         AccountResolver.Resolution result = resolver.resolve(createJwt(anotherIssuer, SUBJECT));
 
         assertThat(result).isInstanceOf(AccountResolver.Unknown.class);
+    }
+
+    @Test
+    void shouldReturnUnknownWhenIssuerClaimIsMissing() {
+        Jwt jwt = Jwt.withTokenValue("test-token")
+                .header("alg", "RS256")
+                .subject(SUBJECT)
+                .build();
+
+        AccountResolver.Resolution result = resolver.resolve(jwt);
+
+        assertThat(result).isInstanceOf(AccountResolver.Unknown.class);
+        verify(repository, never()).findWithUserByIssuerAndProviderSubject(any(), any());
+    }
+
+    @Test
+    void shouldReturnUnknownWhenSubjectClaimIsMissing() {
+        Jwt jwt = Jwt.withTokenValue("test-token")
+                .header("alg", "RS256")
+                .claim("iss", ISSUER)
+                .build();
+
+        AccountResolver.Resolution result = resolver.resolve(jwt);
+
+        assertThat(result).isInstanceOf(AccountResolver.Unknown.class);
+        verify(repository, never()).findWithUserByIssuerAndProviderSubject(any(), any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   "})
+    void shouldReturnUnknownWhenIssuerIsBlank(String issuer) {
+        AccountResolver.Resolution result = resolver.resolve(createJwt(issuer, SUBJECT));
+
+        assertThat(result).isInstanceOf(AccountResolver.Unknown.class);
+        verify(repository, never()).findWithUserByIssuerAndProviderSubject(any(), any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   "})
+    void shouldReturnUnknownWhenSubjectIsBlank(String subject) {
+        AccountResolver.Resolution result = resolver.resolve(createJwt(ISSUER, subject));
+
+        assertThat(result).isInstanceOf(AccountResolver.Unknown.class);
+        verify(repository, never()).findWithUserByIssuerAndProviderSubject(any(), any());
     }
 
     private Jwt createJwt(String issuer, String subject) {

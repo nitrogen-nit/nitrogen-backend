@@ -2,6 +2,7 @@ package vn.nitrogen.identity.service;
 
 import org.springframework.dao.DataAccessException;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import vn.nitrogen.identity.domain.OAuthAccount;
@@ -20,7 +21,7 @@ public class LearnerAccountResolver implements AccountResolver {
     @Override
     @Transactional(readOnly = true)
     public Resolution resolve(Jwt jwt) {
-        String issuer = jwt.getIssuer() == null ? null : jwt.getIssuer().toString();
+        String issuer = jwt.getClaimAsString(JwtClaimNames.ISS);
         String subject = jwt.getSubject();
         if (issuer == null || issuer.isBlank() || subject == null || subject.isBlank()) {
             return new Unknown();
