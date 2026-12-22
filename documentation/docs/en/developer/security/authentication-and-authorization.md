@@ -2,14 +2,14 @@
 layout: default
 permalink: /en/developer/security/authentication-and-authorization.html
 title: "Authentication and authorization"
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-21
 lang: en
 ref: developer/security/authentication-and-authorization
 ---
 
 # Authentication and authorization
 
-Keycloak issues access tokens. Services configured with an issuer validate JWTs against cached JWKS. Local Compose currently enables this flow for Delivery.
+Keycloak issues tokens using OIDC. Each configured resource server validates JWT signatures with JWKS and applies principal-type, role, scope, and resource-ownership policies.
 
 ## User request
 
@@ -41,7 +41,7 @@ sequenceDiagram
 | annotation denies | 403 ProblemDetail `ACCESS_DENIED` |
 | `AccessPolicy` denies | 403, or 404 if the policy overrides `denied()` |
 
-## Service-to-service call (target flow)
+## Service-to-service authentication
 
 ```mermaid
 sequenceDiagram
@@ -50,7 +50,7 @@ sequenceDiagram
     participant L as Learner
     D->>K: client_credentials
     K-->>D: JWT · aud=nitrogen-learner-internal
-    Note over D,L: Lookup API planned in NIT-178
+    Note over D,L: Internal API requires service principal and accounts:read
     D->>L: Bearer JWT · accounts:read
     L-->>D: Expected lookup result
 ```
@@ -72,7 +72,7 @@ Roles come from `realm_access.roles` and a `roles` claim, keeping only `STUDENT`
 
 `AccountResolver.resolve(jwt)` returns `Active(userId)`, `Inactive`, `Unknown` or `Unavailable`. `JwtDecoderConfig` picks the resolver in this order:
 
-1. The service's `AccountResolver` bean when present. A learner DB resolver and account projections in the other services are planned.
+1. A service-provided `AccountResolver` backed by authoritative account state: the owning database or a synchronized projection.
 2. `ClaimAccountResolver`, only when `allow-claim-account-resolver=true` and the profile is `local`, `dev` or `test` (without `staging` or `prod`): reads the UUID from the `user-id-claim` claim.
 3. A resolver that always returns `Unavailable`, so missing configuration denies instead of letting requests through.
 
@@ -94,7 +94,7 @@ Get the caller with `@AuthenticationPrincipal NitrogenPrincipal` in controllers,
 
 ## Configuration
 
-The resource server is enabled only when `nitrogen.security.jwt.issuer-uri` is set (profiles `dev`, `prod`). The `local` and `test` profiles omit it by default. Local Compose supplies it to Delivery through `SPRING_APPLICATION_JSON`.
+Resource Servers are enabled when `nitrogen.security.jwt.issuer-uri` and JWKS are configured. Local/test environments can supply these through environment variables or Docker Compose; never use claim-based account resolution in staging/production.
 
 | Property `nitrogen.security.jwt.*` | Environment variable | Default |
 |---|---|---|

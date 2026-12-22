@@ -2,111 +2,100 @@
 layout: default
 permalink: /developer/development-process.html
 title: "Quy trình phát triển"
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-21
 lang: vi
 ref: developer/development-process
 ---
 
 # Quy trình phát triển
 
-Trang này mô tả đường đi của một thay đổi, từ task trên Jira tới nhánh `main`. Quy ước đặt tên nhánh và commit lấy từ lịch sử Git của repository; danh sách job lấy từ `.github/workflows/`.
+Hướng dẫn dành cho người đóng góp vào Nitrogen: từ việc đề xuất thay đổi đến kiểm thử, review và phát hành. Bắt đầu với [Setup local]({{ '/developer/setup.html' | relative_url }}) và [Quy ước viết code]({{ '/developer/guidelines/coding-conventions.html' | relative_url }}).
 
-```mermaid
-sequenceDiagram
-    participant D as Developer
-    participant G as GitHub
-    participant C as CI
-    participant R as GHCR
-    D->>G: PR feature → dev
-    G->>C: Chạy kiểm tra
-    C-->>G: Kết quả CI
-    D->>G: PR dev → main
-    G->>C: Build + Trivy
-    C->>R: Đẩy image
-```
+## Chuẩn bị thay đổi
 
-## Nhận task
+1. Xác định vấn đề, mục tiêu, hành vi mong muốn, phạm vi service và các phụ thuộc. Với tính năng mới hoặc thay đổi lớn, thảo luận qua GitHub Issue/Discussion trước khi triển khai.
+2. Tìm các API/event contracts, migration và quyết định kiến trúc có liên quan; tránh tạo dependency giữa các service.
+3. Với thay đổi kiến trúc khó đảo ngược, đề xuất [ADR]({{ '/developer/decisions/index.html' | relative_url }}).
 
-Mỗi thay đổi bắt đầu từ một task trên Jira (space `NIT`). Task cần đủ thông tin để làm mà không phải đoán: mô tả, tiêu chí hoàn thành, service bị ảnh hưởng và task phụ thuộc. Nếu thiếu, bổ sung trên Jira trước khi viết code. Chuyển task sang **In Progress** khi bắt đầu.
+## Branch và commit
 
-## Tạo nhánh
-
-Bắt đầu từ `dev` mới nhất, khi working tree sạch:
+Đồng bộ nhánh tích hợp `dev` rồi tạo branch chuyên biệt:
 
 ```bash
 git switch dev
 git pull --ff-only origin dev
-git switch -c feat/nit-xxx-mo-ta-ngan
+git switch -c feat/short-description
 ```
 
-| Tiền tố | Dùng khi | Ví dụ trong repo |
-|---|---|---|
-| `feat/` | Tính năng hoặc thay đổi hành vi | `feat/nit-70-outbox-publisher` |
-| `fix/` | Sửa lỗi | |
-| `refactor/` | Đổi cấu trúc, không đổi hành vi | `refactor/microservice-repo-layout` |
-| `docs/` | Chỉ sửa tài liệu | `docs/design-site-update` |
-| `chore/`, `ci/`, `build/` | Công cụ, pipeline, dependency | |
-
-Tên nhánh viết thường, có Jira key khi nhánh gắn với một task, phần mô tả ngắn và nối bằng dấu gạch ngang.
-
-## Commit
-
-Commit theo dạng `NIT-xxx type(scope): mô tả`, ví dụ `NIT-70 feat(platform): publish outbox events with leases`. Đặt Jira key ở đầu để Jira nhận diện commit.
-
-- `type` theo Conventional Commits: `feat`, `fix`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`.
-- `scope` là module hoặc thư viện bị thay đổi, ví dụ `identity`, `practice`, `platform`.
-- Mô tả ở thể mệnh lệnh, nói thay đổi làm gì, không nói đã sửa file nào.
-
-Chỉ stage file của task và đọc lại `git diff --cached` trước khi commit. Không commit `.env.local`, secret, thư mục `target/` hay file cấu hình IDE cá nhân.
-
-## Kiểm tra trước khi mở PR
-
-Chạy các lệnh trong [kiểm thử và phát hành]({{ '/developer/testing-and-release.html' | relative_url }}), rồi tự review theo [review checklist]({{ '/developer/guidelines/review-checklist.html' | relative_url }}). Nếu thay đổi chạm API, event, cấu hình, command hoặc quy trình vận hành, sửa tài liệu (cả hai ngôn ngữ) và contract trong cùng PR.
-
-## Pull request
-
-PR đi vào `dev`. Tiêu chí:
-
-- **Tiêu đề** cùng dạng với commit: `NIT-xxx type(scope): mô tả`.
-- **Mô tả** gồm link task Jira, thay đổi chính, cách đã kiểm tra (lệnh đã chạy, request mẫu) và phần tài liệu đã sửa.
-- **Checklist** chỉ đánh dấu khi đã có kết quả thật, không đánh dấu trước.
-- **Kích thước** vừa đủ để review trong một lần. Tách PR khi một thay đổi gồm nhiều mục tiêu độc lập.
-
-Merge bằng squash để mỗi task là một commit trên `dev`. Sau khi merge, chuyển task Jira sang **Done** và xoá nhánh feature; giữ lại `dev` và `main`.
-
-## CI phải xanh
-
-Workflow **Backend CI** chạy trên PR vào `dev`/`main`, push lên `dev`/`main` và khi kích hoạt thủ công:
-
-| Job | Kiểm tra |
+| Prefix | Mục đích |
 |---|---|
-| `backend-format` | Spotless và phân tích tĩnh |
-| `backend-unit-test` | Unit test |
-| `backend-architecture-test` | Spring Modulith và ArchUnit |
-| `backend-integration-test` | Integration test với Testcontainers |
-| `backend-observability-test` | Observability contract test |
-| `backend-migration-test` | Flyway trên PostgreSQL trống |
-| `backend-build` | Đóng gói JAR và SBOM từng service |
-| `backend-coverage` | Toàn bộ test và ngưỡng JaCoCo (`./mvnw verify`) |
-| `backend-sonar` | SonarQube Cloud, chỉ cho PR vào `main` và push `main` (giới hạn gói Free) |
+| `feat/` | Tính năng |
+| `fix/` | Sửa lỗi |
+| `refactor/` | Tái cấu trúc, không đổi hành vi |
+| `docs/` | Tài liệu |
+| `test/` | Kiểm thử |
+| `build/`, `ci/`, `chore/` | Build, pipeline, bảo trì |
 
-Workflow **Documentation** chạy khi `documentation/`, `README.md` hoặc chính workflow thay đổi; workflow này kiểm tra sidebar, permalink, liên kết, bản dịch và build Jekyll. Workflow container (`publish-image.yml`) build và scan image trên PR; chỉ publish lên GHCR sau khi Backend CI thành công trên `main`, từ tag `v*.*.*` hoặc khi chạy thủ công.
+Dùng [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), ví dụ `feat(identity): validate external account mapping` hoặc `docs(developer): explain local OIDC setup`. Nếu thay đổi liên quan đến issue, tham chiếu issue **trong PR**; tài liệu hướng dẫn không phụ thuộc vào issue tracker.
+
+```bash
+git status --short
+git add path/to/changed-file
+git diff --cached --check
+git diff --cached
+git commit -m "feat(identity): validate external account mapping"
+```
+
+Không commit credentials, `.env.local`, token, private key, `target/` hoặc tệp IDE cá nhân.
+
+## Triển khai và kiểm thử
+
+- Giữ ranh giới module/service trong [kiến trúc]({{ '/developer/architecture/overview.html' | relative_url }}). Database mỗi service là độc lập; giao tiếp bằng HTTP hoặc messaging.
+- Khi thay đổi schema, tạo **Flyway migration mới**; không sửa migration đã áp dụng. Thử cả database mới và nâng cấp từ schema cũ khi liên quan dữ liệu.
+- Khi thay đổi API/event, cập nhật OpenAPI/JSON Schema trong `contracts/`, fixtures và `contracts/CHANGELOG.md`.
+- Thêm unit/integration/architecture tests; sử dụng Testcontainers với PostgreSQL/RabbitMQ khi cần kiểm thử thực tế.
+- Nếu thay đổi contract, cấu hình hoặc hành vi công khai, cập nhật tài liệu **tiếng Việt và tiếng Anh** cùng thay đổi.
+
+Chạy các kiểm tra phù hợp từ [Kiểm thử và phát hành]({{ '/developer/testing-and-release.html' | relative_url }}) và tự review bằng [Review checklist]({{ '/developer/guidelines/review-checklist.html' | relative_url }}).
+
+## Pull request và review
+
+Theo luồng đóng góp mặc định, tạo PR **feature → `dev`**. PR cần có mô tả vấn đề, giải pháp, ảnh hưởng tới API/schema/event, hướng dẫn tái hiện, kết quả kiểm thử và thay đổi tài liệu. Giữ PR nhỏ, không trộn refactor không liên quan. Chỉ squash/merge sau khi các kiểm tra bắt buộc thành công và review hoàn tất.
+
+**Đối với người bảo trì:** tài liệu độc lập có thể được push trực tiếp lên `main` khi được phép theo repository rules và đã chạy kiểm tra tài liệu. Đây không phải ngoại lệ cho code bảo mật, migration hoặc thay đổi nghiệp vụ; contributor bên ngoài nên dùng PR.
+
+## CI/CD
+
+Nguồn cấu hình: `.github/workflows/ci.yml`, `.github/workflows/documentation.yml` và `.github/workflows/publish-image.yml`.
+
+| Workflow/job | Chức năng |
+|---|---|
+| Backend CI — `changes` | Xác định Maven module bị ảnh hưởng |
+| `libs` | Verify, Spotless, SpotBugs cho thư viện bị ảnh hưởng |
+| `service (<name>)` | Tests, coverage, kiểm tra observability, JAR và SBOM của service |
+| `repo-checks` | Kiểm tra Spotless tại root |
+| `sonar`, `sonar-libs` | SonarQube theo điều kiện và module |
+| `ci-result` | Tổng hợp kết quả pipeline |
+| Documentation | Kiểm tra cấu trúc tài liệu, liên kết, bản dịch và build Jekyll; triển khai Pages từ `main` |
+| Backend Container | Build image, publish GHCR khi điều kiện cho phép và cập nhật GitOps manifest DEV theo cấu hình |
+
+Backend CI chạy trên PR/push vào `dev` và `main` hoặc chạy thủ công. Sonar chỉ chạy khi điều kiện workflow thỏa mãn (ví dụ push `main` hoặc PR vào `main` từ cùng repository). Job bị bỏ qua vì module không thay đổi là bình thường. Việc commit/push thành công **không** chứng minh CI đã pass; kiểm tra kết quả GitHub Actions.
 
 ## Release
 
-Khi `dev` đủ cho một bản phát hành, tạo PR `dev → main`. Sau khi merge, workflow container có thể publish image theo SHA vào `ghcr.io/nitrogen-nit/nitrogen-backend/<service>`. Publish image không có nghĩa là đã triển khai: production còn cần migration riêng, secret runtime, rollout và kiểm tra health. Luồng tag hoặc chạy thủ công không tự bảo đảm commit đã qua Backend CI, nên chỉ release commit đã được xác minh.
+Khi nhánh `dev` đạt yêu cầu, người bảo trì tạo PR **`dev` → `main`**, review và kiểm tra CI. Image được định danh theo SHA (`ghcr.io/nitrogen-nit/nitrogen-backend/<service>:sha-<commit>`); tag phiên bản có thể thêm nhãn `v*.*.*`.
+
+Publish image **không đồng nghĩa** triển khai môi trường sản xuất. Một bản release cần migration, secrets, rollout, health check và giám sát sau triển khai. Không coi tag/manual build là bằng chứng đã vượt qua mọi quality gate.
 
 ## Definition of Done
 
-Một task chỉ chuyển sang **Done** khi:
+Một thay đổi được coi là hoàn tất khi kiểm thử liên quan thành công; boundary/architecture constraints không bị vi phạm; migration và contracts được cập nhật; tài liệu song ngữ phản ánh hành vi đã phát hành; PR được review; và có cách tái hiện/kiểm chứng rõ ràng.
 
-1. Code và test (unit; Testcontainers khi chạm database hoặc broker) xanh trong CI.
-2. Spring Modulith và ArchUnit xanh.
-3. Contract OpenAPI hoặc JSON Schema đã cập nhật nếu đổi API hoặc event, kèm dòng trong `contracts/CHANGELOG.md`.
-4. Migration là file mới; không sửa migration đã chạy.
-5. Tài liệu (tiếng Việt và tiếng Anh) và ADR đã cập nhật nếu đổi hành vi, cấu hình hoặc quyết định.
-6. Đã tự review theo review checklist và có cách kiểm tra thủ công.
+### Kiểm tra tài liệu
 
-## Thêm module mới
+```bash
+node --test documentation/scripts/check-docs.test.mjs
+node documentation/scripts/check-docs.mjs
+```
 
-Khai báo `@ApplicationModule` và `allowedDependencies`, công bố package bằng `@NamedInterface`, bổ sung migration dưới thư mục của module và test kiến trúc tương ứng. Cập nhật bảng ownership trong [module ownership]({{ '/developer/architecture/module-ownership.html' | relative_url }}). Nếu module thuộc service mới hoặc đổi ranh giới service, viết ADR trước theo [quyết định kiến trúc]({{ '/developer/decisions/index.html' | relative_url }}).
+Bảo đảm bảng Markdown có dòng trống phía trước, các đường dẫn `permalink`, sidebar và Mermaid hợp lệ. Chạy workflow Documentation để xác minh Jekyll build; xem thêm [Hướng dẫn viết tài liệu]({{ '/developer/guidelines/documentation.html' | relative_url }}).

@@ -2,14 +2,14 @@
 layout: default
 permalink: /developer/guidelines/documentation.html
 title: "Quy định viết tài liệu"
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-21
 lang: vi
 ref: developer/guidelines/documentation
 ---
 
 # Quy định viết tài liệu
 
-Trang này áp dụng cho mọi trang dưới `documentation/`. Cách tổ chức tham khảo tài liệu của Artemis (chia theo người đọc, mỗi nhóm một sidebar), nhưng Nitrogen giữ Jekyll và Markdown thay vì Docusaurus và MDX, và có hai bản ngôn ngữ. Mỗi quy tắc đều kèm lý do, để khi cần thay đổi thì biết mình đang đánh đổi điều gì.
+Hướng dẫn biên soạn tài liệu dự án Nitrogen bằng Jekyll và Markdown, dành cho cộng tác viên và người bảo trì. Tài liệu hỗ trợ tiếng Việt và tiếng Anh, phân loại theo nhóm độc giả.
 
 ## Hai bản ngôn ngữ
 
@@ -48,15 +48,15 @@ Trong `developer/`, mỗi loại nội dung có chỗ riêng:
 | Quy tắc phải tuân theo | `guidelines/` | Coding conventions, review checklist |
 | Quyết định và lý do | `decisions/` | ADR |
 
-Không commit tài liệu thiết kế nháp, kế hoạch hay ghi chú làm việc. Những thứ đó thuộc về task Jira hoặc mô tả PR; phần nào còn giá trị lâu dài thì viết thành trang cho một người đọc cụ thể.
+Không đưa ghi chú nội bộ, kế hoạch sprint, danh sách công việc hoặc lịch sử chỉnh sửa ngắn hạn vào tài liệu công khai. Thảo luận và theo dõi công việc trong GitHub Issues/PR; thông tin có giá trị lâu dài được biên soạn thành hướng dẫn, đặc tả hoặc ADR.
 
 ## Frontmatter và tiêu đề
 
 Mọi trang có `layout: default`, `title`, `permalink`, `lang` (`vi` hoặc `en`) và `ref`. `ref` là đường dẫn của bản tiếng Việt bỏ dấu `/` đầu và đuôi `.html`, ví dụ `developer/setup`; trang chủ dùng `home`.
 
-Layout Jekyll hiện tại không tự sinh tiêu đề, nên nội dung bắt đầu bằng đúng một H1 trùng với `title`. Đây là điểm khác Artemis: Docusaurus sinh H1 từ `title`, còn ở đây phải viết tay.
+Layout Jekyll sử dụng H1 do tác giả viết; bắt đầu mỗi trang bằng đúng một H1 tương ứng `title` trong front matter.
 
-`last_reviewed` chỉ cập nhật khi đã đối chiếu nội dung với code của nhánh hiện tại. Sửa chính tả không phải là review.
+`last_reviewed` chỉ được cập nhật sau khi xác minh tài liệu với source code, contracts, cấu hình và quy trình vận hành tương ứng. Sửa chính tả không phải là review kỹ thuật.
 
 Trang chỉ xuất hiện trên website khi có trong sidebar của ngôn ngữ đó. Thêm vào sidebar của cả hai ngôn ngữ và liên kết từ các trang liên quan trong cùng thay đổi.
 
@@ -68,20 +68,19 @@ Anchor của heading sinh ra từ nội dung heading, và mục lục bên phả
 - **Không nhảy cấp.** Sau H1 là H2; H4 nằm ngay dưới H2 làm hỏng mục lục.
 - **Không trùng heading trong một trang**, vì hai anchor trùng sẽ thành `#ten` và `#ten-1` mà người đọc không phân biệt được.
 
-## Hiện trạng và thiết kế
+## Nội dung bền vững, hướng đến người đọc
 
-Người đọc phải phân biệt được cái đã chạy và cái mới là thiết kế. Đây là lỗi tài liệu tốn kém nhất: một luồng chưa có endpoint được mô tả như đã xong sẽ khiến người tích hợp mất công tìm.
-
-- Trang trong `developer/` mô tả hành vi của code trên nhánh chính, viết như sự thật: không ghi mã task Jira, không kể tiến độ ("chưa làm", "sẽ thêm ở NIT-xxx"). Tiến độ thuộc về Jira; kế hoạch và thiết kế chưa có code thuộc về task hoặc ADR.
-- Tính năng chưa có code thì không mô tả như đã có; nếu cần nhắc tới, nói rõ hành vi hiện tại của code (ví dụ "không API nào chuyển attempt sang trạng thái khác").
-- Thuật ngữ miền chưa có code trong bảng thuật ngữ đánh dấu *(dự kiến)* (bản tiếng Anh: *(planned)*).
+- Trang `developer/` cung cấp hướng dẫn thực hiện, API/contracts, nguyên tắc kiến trúc và quy ước phát triển. **Không đính kèm mã công việc, tiến độ sprint, trạng thái triển khai hoặc nhật ký phát triển.**
+- Viết các quy định như hành vi và ràng buộc rõ ràng, có thể kiểm chứng. Không trình bày thiết kế chưa có giao diện hoặc contract như khả năng có thể sử dụng ngay.
+- Quyết định thiết kế và lý do nằm trong ADR; các vấn đề đang thảo luận hoặc chưa chốt nằm trong GitHub Issues/PR.
+- Bảng thuật ngữ chỉ định nghĩa các khái niệm cần thiết để đọc tài liệu; không dùng nhãn tiến độ như “planned” hoặc “TODO”.
 - Giới hạn bảo mật đặt trong khối `> **Giới hạn bảo mật:** ...` ngay cạnh API liên quan, không dồn xuống cuối trang.
 - Khi trích số liệu (cổng, tên database, số bảng), lấy từ code và nói nguồn, ví dụ "theo `application.yml` của từng service".
 
 ## Gọi tên
 
 - Dùng backtick cho thứ là code: đường dẫn, tên class, method, bảng, cột, khoá cấu hình, lệnh, giá trị enum.
-- Dùng chữ đậm cho nhãn trên giao diện, viết đúng như giao diện hiển thị, ví dụ **Start sprint** trên Jira.
+- Dùng chữ đậm cho nhãn trên giao diện, viết đúng như sản phẩm hiển thị, ví dụ **Sign in** hoặc **Submit**.
 - Dùng thuật ngữ trong [thuật ngữ]({{ '/developer/glossary.html' | relative_url }}). Thêm từ mới vào cả hai bản trước khi dùng ở nhiều trang.
 
 ## Sơ đồ và hình ảnh

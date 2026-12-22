@@ -2,6 +2,7 @@
 layout: default
 permalink: /en/developer/testing-and-release.html
 title: "Testing and release"
+last_reviewed: 2026-12-21
 lang: en
 ref: developer/testing-and-release
 ---
@@ -15,7 +16,7 @@ Commands run from the `nitrogen-backend` root.
 ### Checks before committing
 
 ```bash
-# Formatting and static analysis, matching the backend-format job.
+# Formatting and static analysis, matching the formatting and static-analysis steps in CI.
 ./mvnw -B --no-transfer-progress -DskipTests compile spotless:check spotbugs:check
 
 # All tests, packaging and the JaCoCo thresholds; Docker must be running.
@@ -57,7 +58,7 @@ open services/delivery/target/site/jacoco/index.html
 
 ### SonarQube Cloud
 
-CI reads `SONAR_HOST_URL` and `SONAR_ORGANIZATION` from GitHub Actions Variables and `SONAR_TOKEN` from Actions Secrets. The project key is in `pom.xml`: `nitrogen-nit_nitrogen-backend`.
+CI reads `SONAR_HOST_URL` and `SONAR_ORGANIZATION` from GitHub Actions Variables and `SONAR_TOKEN` from Actions Secrets. **Project keys are configured per service** with `SONAR_PROJECT_KEY_LEARNER`, `SONAR_PROJECT_KEY_AUTHORING`, `SONAR_PROJECT_KEY_DELIVERY`, `SONAR_PROJECT_KEY_NOTIFICATION`, while `sonar-libs` uses `SONAR_PROJECT_KEY_LIBS`. Do not assume the root `pom.xml` project key is shared by the CI jobs.
 
 To run it manually, provide `SONAR_TOKEN` through a safe environment; never put the token directly in the command history or in a committed file:
 
@@ -71,7 +72,7 @@ Analyze only branches your plan supports. According to the [SonarQube Cloud subs
 
 If you see `Organization is not allowed to access data from non main branches`, the report may have uploaded successfully but the organization cannot read results for that branch. Check the plan and the main branch in Sonar; do not work around it by renaming the branch to `main` or by treating a skipped Quality Gate wait as a pass.
 
-With the `feature → dev → main` flow and the Free plan, CI splits the work into two jobs: `backend-coverage` runs all tests and the JaCoCo thresholds on every PR/push, while `backend-sonar` runs only for PRs into `main`, pushes to `main` and manual runs on `main`. PRs into `dev` therefore have no Sonar result; the Sonar quality view comes with the `dev → main` PR.
+With the `feature → dev → main` workflow, **Backend CI** (`.github/workflows/ci.yml`) uses `changes` to detect affected modules. The `libs` and matrix `service` jobs perform tests, formatting, static analysis, Maven `verify`/JaCoCo checks and artifact packaging as applicable. The actual Sonar jobs are **`sonar`** (service matrix) and **`sonar-libs`** (libraries); they run conditionally on pushes to `main`, same-repository PRs targeting `main`, and manual dispatch on `main` after the relevant build job succeeds. PRs targeting `dev` do not trigger these Sonar jobs. See [development process]({{ '/en/developer/development-process.html' | relative_url }}) for the job list and container workflow.
 
 ## Development and release process
 

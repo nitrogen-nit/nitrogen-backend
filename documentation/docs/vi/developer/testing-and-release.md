@@ -2,7 +2,7 @@
 permalink: /developer/testing-and-release.html
 layout: default
 title: "Kiểm thử và phát hành"
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-21
 lang: vi
 ref: developer/testing-and-release
 ---
@@ -16,7 +16,7 @@ Các lệnh chạy từ gốc nitrogen-backend.
 ### Kiểm tra trước khi commit
 
 ```bash
-# Format và phân tích tĩnh, tương ứng job backend-format.
+# Format và phân tích tĩnh, tương ứng bước format và phân tích tĩnh trong CI.
 ./mvnw -B --no-transfer-progress -DskipTests compile spotless:check spotbugs:check
 
 # Toàn bộ test, đóng gói và kiểm tra ngưỡng JaCoCo; cần Docker đang chạy.
@@ -58,7 +58,7 @@ open services/delivery/target/site/jacoco/index.html
 
 ### SonarQube Cloud
 
-CI đọc `SONAR_HOST_URL`, `SONAR_ORGANIZATION` từ GitHub Actions Variables và `SONAR_TOKEN` từ Actions Secrets. Project key nằm trong `pom.xml`: `nitrogen-nit_nitrogen-backend`.
+CI đọc `SONAR_HOST_URL`, `SONAR_ORGANIZATION` từ GitHub Actions Variables và `SONAR_TOKEN` từ Actions Secrets. **Project key được cấu hình riêng theo service** bằng `SONAR_PROJECT_KEY_LEARNER`, `SONAR_PROJECT_KEY_AUTHORING`, `SONAR_PROJECT_KEY_DELIVERY`, `SONAR_PROJECT_KEY_NOTIFICATION`; job `sonar-libs` dùng `SONAR_PROJECT_KEY_LIBS`. Không mặc định sử dụng một project key chung từ root `pom.xml`.
 
 Khi cần chạy thủ công, cung cấp `SONAR_TOKEN` qua môi trường an toàn, không ghi token trực tiếp vào command history hoặc file được commit:
 
@@ -72,7 +72,7 @@ Chỉ chạy phân tích cho nhánh được gói dịch vụ hỗ trợ. Theo [
 
 Nếu gặp `Organization is not allowed to access data from non main branches`, báo cáo có thể đã upload thành công nhưng organization không được đọc kết quả của nhánh đó. Kiểm tra gói dịch vụ và nhánh chính trên Sonar; không xử lý bằng cách giả tên nhánh thành `main` hoặc coi bỏ chờ Quality Gate là đã đạt chất lượng.
 
-Với flow `feature → dev → main` và Free plan, CI tách làm hai job: `backend-coverage` chạy toàn bộ test và ngưỡng JaCoCo trên mọi PR/push, còn `backend-sonar` chỉ chạy cho PR vào `main`, push lên `main` và chạy thủ công trên `main`. Vì vậy PR vào `dev` không có kết quả Sonar; chất lượng theo Sonar được xem ở PR `dev → main`.
+Với flow `feature → dev → main`, **Backend CI** (`.github/workflows/ci.yml`) dùng job `changes` để xác định module ảnh hưởng; job `libs` và matrix `service` thực thi kiểm thử, format, phân tích tĩnh, `verify`/JaCoCo và đóng gói artifact theo phạm vi tương ứng. Job Sonar thực tế là **`sonar`** (matrix service) và **`sonar-libs`** (library); chỉ chạy có điều kiện với push `main`, PR vào `main` từ cùng repository và manual dispatch trên `main` sau khi các job tương ứng thành công. PR vào `dev` không kích hoạt Sonar trong cấu hình này. Đọc danh sách job thực tế và quy trình container tại [quy trình phát triển]({{ '/developer/development-process.html' | relative_url }}).
 
 ## Quy trình phát triển và release
 

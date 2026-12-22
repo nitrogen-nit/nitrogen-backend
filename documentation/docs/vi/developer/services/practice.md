@@ -2,7 +2,7 @@
 layout: default
 permalink: /developer/services/practice.html
 title: "Practice: lượt làm bài và dữ liệu chấm"
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-21
 lang: vi
 ref: developer/services/practice
 ---
@@ -21,7 +21,7 @@ Module `practice` là module nghiệp vụ duy nhất của `delivery` (cổng 8
 
 Người gọi lấy từ `AuthenticatedUser.id`, không lấy từ body.
 
-> **Giới hạn bảo mật:** `GET /{attemptId}` không kiểm attempt có thuộc người gọi hay không, nên ai có token hợp lệ và biết id đều đọc được attempt của người khác. Service phải lọc theo cả `attemptId` và `userId`, trả `404` khi không khớp.
+> **Yêu cầu bảo mật:** Mọi truy vấn attempt theo ID phải giới hạn theo `attemptId` và `userId` của principal. Không được sử dụng ID trong request để thay thế người gọi; trả `404` khi tài nguyên không thuộc người gọi.
 
 ## Mở attempt
 
@@ -46,9 +46,9 @@ sequenceDiagram
 
 - Đã có attempt `IN_PROGRESS` cho cùng `originType`/`originId` → `409 ATTEMPT_ACTIVE_EXISTS`.
 - Hai request đồng thời: unique index chặn bản ghi thứ hai; service đọc lại theo `idempotencyKey` hoặc trả `409`.
-- `originId` không được kiểm tra; nếu cần, kiểm qua event hoặc HTTP của authoring, không đọc database của authoring.
+- Mọi kiểm tra tính hợp lệ của `originId` phải sử dụng contract/event hoặc HTTP API do authoring cung cấp, không truy vấn trực tiếp database của authoring.
 
-Attempt mới luôn ở `status = IN_PROGRESS`, `gradingStatus = NOT_REQUIRED`; không API nào chuyển sang trạng thái khác.
+Attempt được tạo với `status = IN_PROGRESS` và `gradingStatus = NOT_REQUIRED`. Các chuyển trạng thái phải tuân thủ use case và event contract tương ứng.
 
 ## Dữ liệu
 
@@ -64,7 +64,7 @@ Sơ đồ database theo service ở [thiết kế hệ thống]({{ '/developer/a
 | `grading_runs` | Lịch sử chấm, chấm lại, sửa điểm thủ công |
 | `attempt_topic_results` | Điểm theo chủ đề của từng lần chấm |
 
-Các điểm còn mở trong migration được đánh dấu `TODO(BL-xx)`.
+Migration và versioning tuân thủ [quy định database]({{ '/developer/setup.html' | relative_url }}#database-và-migration).
 
 ## Test
 

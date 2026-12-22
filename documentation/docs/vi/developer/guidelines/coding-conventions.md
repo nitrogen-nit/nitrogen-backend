@@ -23,7 +23,7 @@ Các quy ước này áp dụng bên trong từng service trong hệ thống. AP
 - Dùng constructor injection.
 - Không dùng field injection.
 - Không dùng `@Lazy` hay `ObjectProvider` để che vòng phụ thuộc.
-- Facade API của module nằm trong `api`, implement `ModuleApi`, gắn `@Controller` + `@Profile("core")`, và đa số có `@Lazy`. Facade còn là khung thì ném `UnsupportedOperationException("TODO: ...")` và giữ TODO trong Javadoc cho tới khi có service thật phía sau.
+- Facade API của module nằm trong `api`, triển khai `ModuleApi`, sử dụng `@Controller` + `@Profile("core")` theo lifecycle của module. Mỗi facade phải có contract rõ ràng và kiểm thử hành vi; không đưa stub hoặc TODO vào API công khai.
 - Tên class và method mô tả ý định nghiệp vụ, không mô tả đường ống kỹ thuật.
 - Hằng số dùng `SCREAMING_SNAKE_CASE`.
 - Trường logger khai báo tay đặt tên `log`.
@@ -78,4 +78,4 @@ Phụ thuộc trong một module chỉ đi một chiều: `web → service → r
 - SpotBugs bắt lỗi bytecode có độ tin cậy cao.
 - ArchUnit và Spring Modulith kiểm ranh giới, quyền sở hữu transaction và repository, chữ ký REST chỉ dùng DTO, và quy tắc persistence.
 - JaCoCo làm `verify` thất bại khi coverage dưới 80% dòng và 70% nhánh (loại trừ `*Application*`, `*Config*`, `api/` và `dto/`).
-- CI (`.github/workflows/ci.yml`) chạy các job format, unit, architecture, integration, observability, migration, build, coverage và Sonar.
+- CI (`.github/workflows/ci.yml`) gom các bước format, tests, phân tích tĩnh, coverage và đóng gói vào job theo module bị ảnh hưởng; Sonar chạy theo điều kiện workflow.

@@ -14,17 +14,14 @@ Accepted. ADR cũ về một ứng dụng duy nhất đã được gỡ. Quy t�
 được duy trì trong [module ownership]({{ '/developer/architecture/module-ownership.html' | relative_url }});
 tham chiếu và transaction cục bộ theo ADR 0002–0003.
 
-Sửa đổi 10/12/2026: đổi tên service. Bản đầu của ADR tách thành identity,
-authoring, practice và learning; kế hoạch v3 và Jira gọi các service này là
-core, content và learning-runtime. Tên hiện hành đặt theo năng lực nghiệp vụ mà
-service sở hữu:
+Service được đặt tên theo năng lực nghiệp vụ mà nó sở hữu:
 
-| Tên hiện hành | Gồm | Tên trong kế hoạch v3 / Jira |
-|---|---|---|
-| `learner` | identity, administration, progress, flashcard | `core` |
-| `authoring` | curriculum, chemistry, content, assessment, examination, simulation | `content` |
-| `delivery` | practice | `learning-runtime` |
-| `notification` | email | `notification` |
+| Service | Module nghiệp vụ |
+|---|---|
+| `learner` | identity, administration, progress, flashcard |
+| `authoring` | curriculum, chemistry, content, assessment, examination, simulation |
+| `delivery` | practice |
+| `notification` | email |
 
 Cặp `authoring` / `delivery` theo cách chia của IMS QTI: một hệ soạn và xuất bản
 đề, một hệ giao đề, nhận bài và chấm. Một tên dùng thống nhất cho thư mục
@@ -33,9 +30,7 @@ image; tên là một danh từ nghiệp vụ, kebab-case, không trùng tên mo
 Database local đổi thành `learner_db`, `authoring_db`, `delivery_db`, `notification_db`. Ranh giới
 module và các quy tắc dưới đây không đổi.
 
-Sửa đổi 15/12/2026: quy tắc 5 đổi từ "tin claim `sub`" sang ánh xạ `(iss, sub)` qua
-`AccountResolver`, vì `sub` của Keycloak không phải `users.id` và token hợp lệ không cho
-biết tài khoản còn hoạt động. Chi tiết ở
+Quy tắc định danh: ánh xạ `(iss, sub)` qua `AccountResolver`, vì `sub` của Keycloak không phải `users.id` và token hợp lệ không cho biết tài khoản còn hoạt động. Chi tiết ở
 [authentication và authorization]({{ '/developer/security/authentication-and-authorization.html' | relative_url }}).
 
 ## Bối cảnh
@@ -46,8 +41,7 @@ hữu một schema PostgreSQL trong cùng một database. Kiến trúc đích go
 `delivery` và `notification`, mỗi service có database riêng; đăng nhập
 do Keycloak đảm nhận.
 
-Lúc tách, chỉ `identity`, `administration`, `integration` và `practice` có code
-chạy thật. Có hai điểm phụ thuộc vượt qua ranh giới service tương lai:
+Các điểm phụ thuộc cần được xử lý ở ranh giới service bao gồm:
 
 - `practice` gọi `identity.api.IdentityQueryApi.exists(userId)` trong cùng tiến trình trước khi mở attempt.
 - `practice.practice_attempts.user_id` có khoá ngoại tới `identity.users(id)`.
@@ -81,7 +75,7 @@ Quy tắc:
    `nitrogen-platform`, nên mỗi service ghi `outbox_events` và
    `processed_messages` trong database của mình và publish sau commit, theo ADR 0003.
 4. **Audit và security event nằm ở learner.** `administration` đi cùng
-   `identity`, nơi duy nhất gọi nó hiện nay. Service khác cần audit sau này thì
+   `identity` vì đây là cùng một bounded context. Service khác cần audit thì
    hoặc có bảng audit riêng, hoặc publish event để learner tiêu thụ; đó là một
    quyết định riêng.
 5. **Service không gọi learner để biết người gọi.** User id của request đã xác thực
@@ -98,8 +92,7 @@ Quy tắc:
    báo thêm `nitrogen.security.public-post-endpoints`. Giá trị được import thắng
    giá trị của file import, nên khác biệt giữa các service phải đi qua các
    placeholder này.
-7. **Simulation tạm nằm ở authoring** (phần định nghĩa). Nếu xuất hiện phần chạy
-   thí nghiệm, đó là ứng viên cho delivery; việc tách cần ADR riêng.
+7. **Simulation definitions thuộc authoring.** Các chức năng thực thi mô phỏng có thể được tách theo boundary runtime sau một ADR riêng.
 
 Tên package không đổi, nên `vn.nitrogen.<module>` giữ nguyên và Spring Modulith
 vẫn kiểm ranh giới module bên trong từng service.
@@ -114,14 +107,10 @@ vẫn kiểm ranh giới module bên trong từng service.
   có sẵn không tự chạy lại script khởi tạo database. Hãy giữ dữ liệu cần thiết rồi
   tạo và migrate database một cách tường minh; reset chỉ là lựa chọn khi dữ liệu
   local không cần giữ.
-- `V202608301000__practice_attempt_runtime.sql` đã bị sửa để bỏ khoá ngoại. Việc
-  này chỉ chấp nhận được vì mọi service khởi đầu từ database mới. Môi trường nào
-  đã chạy phiên bản cũ phải được migrate bằng cách chép schema practice sang
-  `delivery_db` rồi bỏ `fk_attempt_user` ở đó; Flyway sẽ báo lệch checksum
-  trên database dùng chung cũ, điều này là dự kiến và không được sửa tại chỗ.
+- Khi tách dữ liệu từ database dùng chung sang các database riêng, migration phải giữ dữ liệu và thay khóa ngoại xuyên service bằng tham chiếu UUID logic. Không sửa migration Flyway đã áp dụng trên môi trường dùng chung; dùng migration mới và kiểm tra checksum.
 - Keycloak phát token; mỗi service bật JWT resource server khi có
   `nitrogen.security.jwt.issuer-uri` và tự kiểm token bằng JWKS.
-- Ngưỡng coverage giờ áp dụng theo từng Maven module.
+- Ngưỡng coverage áp dụng theo từng Maven module.
 - Tách service không tự đem lại kiểm tra chủ sở hữu, phân quyền theo role hay
   kiểm audience; mỗi service phải áp dụng chúng qua thư viện platform.
 

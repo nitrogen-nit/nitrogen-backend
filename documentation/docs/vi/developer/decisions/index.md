@@ -19,6 +19,7 @@ ADR (Architecture Decision Record) ghi lại một quyết định kiến trúc:
 | [0002]({{ '/developer/decisions/0002-cross-module-references.html' | relative_url }}) | Tham chiếu giữa module bằng UUID, không dùng association JPA | Accepted |
 | [0003]({{ '/developer/decisions/0003-transaction-and-outbox-boundaries.html' | relative_url }}) | Không gọi hệ thống ngoài trong transaction; event đi qua outbox | Accepted |
 | [0004]({{ '/developer/decisions/0004-microservice-split.html' | relative_url }}) | Tách thành các service: learner, authoring, delivery, notification | Accepted |
+| [0005]({{ '/developer/decisions/0005-identity-authentication-and-revocation.html' | relative_url }}) | Xác thực danh tính và thu hồi quyền | Accepted |
 
 Số ADR không dùng lại, kể cả khi ADR đã bị gỡ.
 
