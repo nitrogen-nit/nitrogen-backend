@@ -10,6 +10,7 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import java.util.Objects;
 import vn.nitrogen.common.domain.AbstractIdentifiableEntity;
 
 /**
@@ -26,6 +27,9 @@ public class OAuthAccount extends AbstractIdentifiableEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
+
+    @Column(name = "issuer", nullable = false, length = 512)
+    private String issuer;
 
     @Column(name = "provider", nullable = false, length = 64)
     private String provider;
@@ -49,8 +53,14 @@ public class OAuthAccount extends AbstractIdentifiableEntity {
     protected OAuthAccount() {
     }
 
-    private OAuthAccount(User user, String provider, String providerSubject, String providerEmail) {
+    private OAuthAccount(
+            User user,
+            String issuer,
+            String provider,
+            String providerSubject,
+            String providerEmail) {
         this.user = user;
+        this.issuer = Objects.requireNonNull(issuer);
         this.provider = provider;
         this.providerSubject = providerSubject;
         this.providerEmail = providerEmail;
@@ -58,14 +68,28 @@ public class OAuthAccount extends AbstractIdentifiableEntity {
 
     public static OAuthAccount link(
             User user,
+            String issuer,
             String provider,
             String providerSubject,
             String providerEmail) {
-        return new OAuthAccount(user, provider, providerSubject, providerEmail);
+        if(issuer == null || issuer.isBlank()){
+            throw new IllegalArgumentException("Issuer must not be blank");
+        }
+        if(provider == null || provider.isBlank()){
+            throw new IllegalArgumentException("Provider must not be blank");
+        }
+        if(providerSubject == null || providerSubject.isBlank()){
+            throw new IllegalArgumentException("Subject must not be blank");
+        }
+        return new OAuthAccount(user, issuer, provider, providerSubject, providerEmail);
     }
 
     public User getUser() {
         return user;
+    }
+
+    public String getIssuer() {
+        return issuer;
     }
 
     public String getProvider() {

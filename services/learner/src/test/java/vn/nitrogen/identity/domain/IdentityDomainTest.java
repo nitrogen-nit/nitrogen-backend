@@ -7,6 +7,9 @@ import java.time.Instant;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Luật nghiệp vụ của các entity trong module identity.
@@ -274,13 +277,18 @@ class IdentityDomainTest {
     @Nested
     class OAuthAccountRules {
 
+        private static final String GOOGLE_ISSUER = "https://accounts.google.com";
+
+        private static final String APPLE_ISSUER = "https://appleid.apple.com";
+
         @Test
         void carriesLinkedStateFromFactory() {
             User user = newUser();
 
-            OAuthAccount account = OAuthAccount.link(user, "google", "google-sub-1", user.getEmail());
+            OAuthAccount account = OAuthAccount.link(user, GOOGLE_ISSUER, "google", "google-sub-1", user.getEmail());
 
             assertThat(account.getUser()).isSameAs(user);
+            assertThat(account.getIssuer()).isEqualTo(GOOGLE_ISSUER);
             assertThat(account.getProvider()).isEqualTo("google");
             assertThat(account.getProviderSubject()).isEqualTo("google-sub-1");
             assertThat(account.getProviderEmail()).isEqualTo("learner@example.test");
@@ -289,15 +297,48 @@ class IdentityDomainTest {
 
         @Test
         void allowsMissingProviderEmail() {
-            OAuthAccount account = OAuthAccount.link(newUser(), "apple", "apple-sub-1", null);
+            OAuthAccount account = OAuthAccount.link(newUser(), APPLE_ISSUER, "apple", "apple-sub-1", null);
 
             assertThat(account.getProviderEmail()).isNull();
+        }
+
+        @ParameterizedTest
+        @NullAndEmptySource
+        @ValueSource(strings = "   ")
+        void rejectsBlankIssuer(String issuer) {
+            User user = newUser();
+
+            assertThatThrownBy(() -> OAuthAccount.link(user, issuer, "google", "google-sub", null))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Issuer must not be blank");
+        }
+
+        @ParameterizedTest
+        @NullAndEmptySource
+        @ValueSource(strings = "   ")
+        void rejectsBlankProvider(String provider) {
+            User user = newUser();
+
+            assertThatThrownBy(() -> OAuthAccount.link(user, GOOGLE_ISSUER, provider, "google-sub", null))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Provider must not be blank");
+        }
+
+        @ParameterizedTest
+        @NullAndEmptySource
+        @ValueSource(strings = "   ")
+        void rejectsBlankSubject(String subject) {
+            User user = newUser();
+
+            assertThatThrownBy(() -> OAuthAccount.link(user, GOOGLE_ISSUER, "google", subject, null))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Subject must not be blank");
         }
 
         @Test
         void populatesTimestampsOnPersist() {
             OAuthAccount account =
-                    OAuthAccount.link(newUser(), "google", "google-sub-2", "learner@example.test");
+                    OAuthAccount.link(newUser(), GOOGLE_ISSUER, "google", "google-sub-2", "learner@example.test");
 
             account.onCreate();
 
@@ -308,7 +349,7 @@ class IdentityDomainTest {
         @Test
         void advancesUpdatedAtOnUpdateAndKeepsLinkedAt() {
             OAuthAccount account =
-                    OAuthAccount.link(newUser(), "google", "google-sub-3", "learner@example.test");
+                    OAuthAccount.link(newUser(), GOOGLE_ISSUER, "google", "google-sub-3", "learner@example.test");
             account.onCreate();
             Instant linkedAt = account.getLinkedAt();
 
