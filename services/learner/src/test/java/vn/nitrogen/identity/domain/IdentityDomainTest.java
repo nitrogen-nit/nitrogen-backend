@@ -7,6 +7,9 @@ import java.time.Instant;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Luật nghiệp vụ của các entity trong module identity.
@@ -297,6 +300,39 @@ class IdentityDomainTest {
             OAuthAccount account = OAuthAccount.link(newUser(), APPLE_ISSUER, "apple", "apple-sub-1", null);
 
             assertThat(account.getProviderEmail()).isNull();
+        }
+
+        @ParameterizedTest
+        @NullAndEmptySource
+        @ValueSource(strings = "   ")
+        void rejectsBlankIssuer(String issuer) {
+            User user = newUser();
+
+            assertThatThrownBy(() -> OAuthAccount.link(user, issuer, "google", "google-sub", null))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Issuer must not be blank");
+        }
+
+        @ParameterizedTest
+        @NullAndEmptySource
+        @ValueSource(strings = "   ")
+        void rejectsBlankProvider(String provider) {
+            User user = newUser();
+
+            assertThatThrownBy(() -> OAuthAccount.link(user, GOOGLE_ISSUER, provider, "google-sub", null))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Provider must not be blank");
+        }
+
+        @ParameterizedTest
+        @NullAndEmptySource
+        @ValueSource(strings = "   ")
+        void rejectsBlankSubject(String subject) {
+            User user = newUser();
+
+            assertThatThrownBy(() -> OAuthAccount.link(user, GOOGLE_ISSUER, "google", subject, null))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Subject must not be blank");
         }
 
         @Test
