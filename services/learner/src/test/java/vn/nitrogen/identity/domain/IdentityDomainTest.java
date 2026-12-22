@@ -274,13 +274,18 @@ class IdentityDomainTest {
     @Nested
     class OAuthAccountRules {
 
+        private static final String GOOGLE_ISSUER = "https://accounts.google.com";
+
+        private static final String APPLE_ISSUER = "https://appleid.apple.com";
+
         @Test
         void carriesLinkedStateFromFactory() {
             User user = newUser();
 
-            OAuthAccount account = OAuthAccount.link(user, "google", "google-sub-1", user.getEmail());
+            OAuthAccount account = OAuthAccount.link(user, GOOGLE_ISSUER, "google", "google-sub-1", user.getEmail());
 
             assertThat(account.getUser()).isSameAs(user);
+            assertThat(account.getIssuer()).isEqualTo(GOOGLE_ISSUER);
             assertThat(account.getProvider()).isEqualTo("google");
             assertThat(account.getProviderSubject()).isEqualTo("google-sub-1");
             assertThat(account.getProviderEmail()).isEqualTo("learner@example.test");
@@ -289,7 +294,7 @@ class IdentityDomainTest {
 
         @Test
         void allowsMissingProviderEmail() {
-            OAuthAccount account = OAuthAccount.link(newUser(), "apple", "apple-sub-1", null);
+            OAuthAccount account = OAuthAccount.link(newUser(), APPLE_ISSUER, "apple", "apple-sub-1", null);
 
             assertThat(account.getProviderEmail()).isNull();
         }
@@ -297,7 +302,7 @@ class IdentityDomainTest {
         @Test
         void populatesTimestampsOnPersist() {
             OAuthAccount account =
-                    OAuthAccount.link(newUser(), "google", "google-sub-2", "learner@example.test");
+                    OAuthAccount.link(newUser(), GOOGLE_ISSUER, "google", "google-sub-2", "learner@example.test");
 
             account.onCreate();
 
@@ -308,7 +313,7 @@ class IdentityDomainTest {
         @Test
         void advancesUpdatedAtOnUpdateAndKeepsLinkedAt() {
             OAuthAccount account =
-                    OAuthAccount.link(newUser(), "google", "google-sub-3", "learner@example.test");
+                    OAuthAccount.link(newUser(), GOOGLE_ISSUER, "google", "google-sub-3", "learner@example.test");
             account.onCreate();
             Instant linkedAt = account.getLinkedAt();
 

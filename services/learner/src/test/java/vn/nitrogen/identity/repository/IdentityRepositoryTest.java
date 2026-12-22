@@ -22,6 +22,8 @@ import nitrogen.testing.support.TestcontainersBase;
 @Tag("docker")
 class IdentityRepositoryTest extends TestcontainersBase {
 
+    private static final String GOOGLE_ISSUER = "https://accounts.google.com";
+
     @Autowired
     private UserRepository users;
 
@@ -59,6 +61,7 @@ class IdentityRepositoryTest extends TestcontainersBase {
         User user = users.saveAndFlush(User.active(uniqueEmail("oauth"), "OAuth User"));
         OAuthAccount account = OAuthAccount.link(
                 user,
+                GOOGLE_ISSUER,
                 "google",
                 "google-sub-%s".formatted(UUID.randomUUID()),
                 user.getEmail());
@@ -74,10 +77,11 @@ class IdentityRepositoryTest extends TestcontainersBase {
         User firstUser = users.saveAndFlush(User.active(uniqueEmail("oauth-first"), "First OAuth User"));
         User secondUser = users.saveAndFlush(User.active(uniqueEmail("oauth-second"), "Second OAuth User"));
         String providerSubject = "duplicate-sub-%s".formatted(UUID.randomUUID());
-        oauthAccounts.saveAndFlush(OAuthAccount.link(firstUser, "google", providerSubject, firstUser.getEmail()));
+        oauthAccounts.saveAndFlush(
+                OAuthAccount.link(firstUser, GOOGLE_ISSUER, "google", providerSubject, firstUser.getEmail()));
 
         assertThatThrownBy(() -> oauthAccounts.saveAndFlush(
-                OAuthAccount.link(secondUser, "google", providerSubject, secondUser.getEmail())))
+                OAuthAccount.link(secondUser, GOOGLE_ISSUER, "google", providerSubject, secondUser.getEmail())))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
@@ -161,6 +165,31 @@ class IdentityRepositoryTest extends TestcontainersBase {
                 now.minusSeconds(30),
                 now.plusSeconds(1200))))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void shouldAllowSameSubjectFromDifferentIssuers() {
+        User firstUser = users.saveAndFlush(User.active(uniqueEmail("issuer-one"), "Issuer One User"));
+        User secondUser = users.saveAndFlush(User.active(uniqueEmail("issuer-two"), "Issuer Two User"));
+        String subject = UUID.randomUUID().toString();
+        String firstIssuer = "https://auth.example.com/realms/one";
+        String secondIssuer = "https://auth.example.com/realms/two";
+
+        oauthAccounts.saveAndFlush(
+                OAuthAccount.link(firstUser, firstIssuer, "keycloak", subject, firstUser.getEmail()));
+        oauthAccounts.saveAndFlush(
+                OAuthAccount.link(secondUser, secondIssuer, "keycloak", subject, secondUser.getEmail()));
+
+        assertThat(oauthAccounts.findWithUserByIssuerAndProviderSubject(firstIssuer, subject))
+                .isPresent()
+                .get()
+                .extracting(account -> account.getUser().getId())
+                .isEqualTo(firstUser.getId());
+        assertThat(oauthAccounts.findWithUserByIssuerAndProviderSubject(secondIssuer, subject))
+                .isPresent()
+                .get()
+                .extracting(account -> account.getUser().getId())
+                .isEqualTo(secondUser.getId());
     }
 
     private static String uniqueEmail(String prefix) {
