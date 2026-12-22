@@ -98,12 +98,13 @@ class MigrateFromEmptyDbTest extends AbstractMigrateFromEmptyDbTest {
                 WHERE schemaname = 'identity'
                 """)).contains(
                 "ix_user_roles_role",
-                "uk_oauth_provider_subject",
+                "uk_oauth_issuer_subject",
                 "ix_oauth_user_id",
                 "uk_refresh_tokens_hash",
                 "ix_refresh_tokens_user_active",
                 "uk_password_reset_tokens_hash",
-                "ix_password_reset_tokens_user_active");
+                "ix_password_reset_tokens_user_active")
+                .doesNotContain("uk_oauth_provider_subject");
     }
 
     @Test
