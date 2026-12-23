@@ -18,7 +18,7 @@ Nitrogen gồm các service learner, authoring, delivery và notification ([ADR 
 | | | `administration` | `administration` | `audit_logs`, `security_events` |
 | | | `progress` | `progress` | Chỉ có schema, không có bảng |
 | | | `flashcard` | `flashcard` | Chỉ có schema, không có bảng |
-| `authoring` | `authoring_db` | `curriculum` | `curriculum` | Chỉ có schema, không có bảng |
+| `authoring` | `authoring_db` | `curriculum` | `curriculum` | `curricula`, `curriculum_nodes` |
 | | | `chemistry` | `chemistry` | Chỉ có schema, không có bảng |
 | | | `content` | `content` | Chỉ có schema, không có bảng |
 | | | `assessment` | `assessment` | Chỉ có schema, không có bảng |
