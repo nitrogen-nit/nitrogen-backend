@@ -22,7 +22,7 @@ repositories, services and REST surface. Other modules may call only `api`,
 | | | `administration` | `administration` | `audit_logs`, `security_events` |
 | | | `progress` | `progress` | Schema only, no tables |
 | | | `flashcard` | `flashcard` | Schema only, no tables |
-| `authoring` | `authoring_db` | `curriculum` | `curriculum` | Schema only, no tables |
+| `authoring` | `authoring_db` | `curriculum` | `curriculum` | `curricula`, `curriculum_nodes` |
 | | | `chemistry` | `chemistry` | Schema only, no tables |
 | | | `content` | `content` | Schema only, no tables |
 | | | `assessment` | `assessment` | Schema only, no tables |
