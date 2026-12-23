@@ -99,11 +99,6 @@ class CurriculumNodeServiceIntegrationTest extends TestcontainersBase {
         CurriculumNode chuong1 = service.addChild(
                 lop10.getId(), CurriculumNodeType.CHAPTER, "HOA10-C1", "Cấu tạo nguyên tử", 1);
 
-        System.out.println(">>> Đã lưu: " + chuong1.getTitle()
-                + " | mã " + chuong1.getCode()
-                + " | lớp " + chuong1.getGrade()
-                + " | nằm dưới: " + lop10.getTitle());
-
         assertThat(nodes.findByCode("HOA10-C1")).isPresent();
         assertThat(chuong1.getParentId()).isEqualTo(lop10.getId());
         assertThat(chuong1.getGrade()).isEqualTo(10);
@@ -116,8 +111,7 @@ class CurriculumNodeServiceIntegrationTest extends TestcontainersBase {
         assertThatThrownBy(() -> service.addChild(
                 lop10.getId(), CurriculumNodeType.LESSON, "HOA10-B1", "Bài đặt sai chỗ", 1))
                 .isInstanceOf(BusinessException.class)
-                .hasMessage("LESSON cannot be placed under GRADE.")
-                .satisfies(loi -> System.out.println(">>> Bị chặn: " + loi.getMessage()));
+                .hasMessage("LESSON cannot be placed under GRADE.");
     }
 
     @Test
