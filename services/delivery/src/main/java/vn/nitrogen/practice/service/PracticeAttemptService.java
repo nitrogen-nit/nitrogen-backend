@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.nitrogen.common.error.BusinessException;
 import vn.nitrogen.common.error.ErrorCode;
+import vn.nitrogen.platform.security.NitrogenPrincipal;
 import vn.nitrogen.practice.domain.AttemptKind;
 import vn.nitrogen.practice.domain.AttemptStatus;
 import vn.nitrogen.practice.domain.GradingStatus;
@@ -25,9 +26,11 @@ import vn.nitrogen.practice.repository.PracticeAttemptRepository;
 public class PracticeAttemptService {
 
     private final PracticeAttemptRepository attempts;
+    private final PracticeAttemptAccessPolicy access;
 
-    public PracticeAttemptService(PracticeAttemptRepository attempts) {
+    PracticeAttemptService(PracticeAttemptRepository attempts, PracticeAttemptAccessPolicy access) {
         this.attempts = attempts;
+        this.access = access;
     }
 
     /**
@@ -81,23 +84,10 @@ public class PracticeAttemptService {
         }
     }
 
-    public PracticeAttemptSummary findById(
-            UUID attemptId,
-            UUID userId) {
-
-        return attempts
-                .findByIdAndUserId(attemptId, userId)
-                .map(PracticeAttemptService::toSummary)
-                .orElseThrow(() -> new BusinessException(
-                        ErrorCode.ATTEMPT_NOT_FOUND,
-                        ErrorCode.ATTEMPT_NOT_FOUND.status(),
-                        "Attempt was not found."
-                ));
-    }
-
-    private Optional<PracticeAttemptSummary> findOptionalById(UUID attemptId) {
-        return attempts.findById(attemptId)
-                .map(PracticeAttemptService::toSummary);
+    public PracticeAttemptSummary findById(UUID attemptId, NitrogenPrincipal principal) {
+        PracticeAttempt attempt = attempts.findById(attemptId).orElseThrow(PracticeAttemptAccessPolicy::notFound);
+        access.requireRead(principal, attempt);
+        return toSummary(attempt);
     }
 
     public List<PracticeAttemptSummary> findRecentByUser(UUID userId, int limit) {

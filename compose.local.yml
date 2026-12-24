@@ -22,10 +22,14 @@ x-service-environment: &service-environment
   NITROGEN_TRACING_SAMPLING_PROBABILITY: ${NITROGEN_TRACING_SAMPLING_PROBABILITY:-0.0}
   NITROGEN_OTLP_ENDPOINT: ${NITROGEN_DOCKER_OTLP_ENDPOINT:-http://host.docker.internal:4318/v1/traces}
   NITROGEN_LOG_LEVEL: ${NITROGEN_LOG_LEVEL:-INFO}
+  NITROGEN_JWT_JWK_SET_URI: http://keycloak:8080/realms/nitrogen/protocol/openid-connect/certs
+  # API nội bộ của learner; service có bản sao tài khoản gọi bằng client <service>-service của nó.
+  NITROGEN_LEARNER_BASE_URL: http://learner:8081
+  NITROGEN_LEARNER_TOKEN_URI: http://keycloak:8080/realms/nitrogen/protocol/openid-connect/token
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     restart: unless-stopped
     environment:
       # Superuser chỉ dùng cho init script và quản trị; service không dùng nó.
@@ -42,7 +46,7 @@ services:
       timeout: 3s
       retries: 24
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - postgres18-data:/var/lib/postgresql
       # Chỉ chạy khi volume còn rỗng. Volume tạo từ trước NIT-156 (chưa có role
       # owner/app) thì chạy ./scripts/local-reset.sh --yes một lần.
       - ./scripts/postgres-init:/docker-entrypoint-initdb.d:ro
@@ -81,6 +85,10 @@ services:
       NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/learner_db
       NITROGEN_DB_USER: learner_app
       NITROGEN_DB_MIGRATION_USER: learner_owner
+      # Admin API: khoá tài khoản và gán role bằng client learner-service.
+      NITROGEN_KEYCLOAK_ADMIN_REALM_URL: http://keycloak:8080/admin/realms/nitrogen
+      NITROGEN_KEYCLOAK_ADMIN_TOKEN_URI: http://keycloak:8080/realms/nitrogen/protocol/openid-connect/token
+      NITROGEN_KEYCLOAK_ADMIN_CLIENT_SECRET: ${NITROGEN_LEARNER_SERVICE_CLIENT_SECRET:-}
       NITROGEN_WEB_PORT: "8081"
     ports:
       - "127.0.0.1:8081:8081"
@@ -112,6 +120,7 @@ services:
       NITROGEN_DB_USER: authoring_app
       NITROGEN_DB_MIGRATION_USER: authoring_owner
       NITROGEN_WEB_PORT: "8082"
+      NITROGEN_LEARNER_CLIENT_SECRET: ${NITROGEN_AUTHORING_SERVICE_CLIENT_SECRET:-}
     ports:
       - "127.0.0.1:8082:8082"
     depends_on:
@@ -142,21 +151,7 @@ services:
       NITROGEN_DB_USER: delivery_app
       NITROGEN_DB_MIGRATION_USER: delivery_owner
       NITROGEN_WEB_PORT: "8083"
-      SPRING_APPLICATION_JSON: >-
-        {
-          "nitrogen": {
-            "security": {
-              "jwt": {
-                "issuer-uri": "http://localhost:8180/realms/nitrogen",
-                "jwk-set-uri": "http://keycloak:8080/realms/nitrogen/protocol/openid-connect/certs",
-                "audience": "nitrogen-api",
-                "user-clients": ["nitrogen-web"],
-                "service-clients": ["delivery-service"],
-                "allow-claim-account-resolver": true
-              }
-            }
-          }
-        }
+      NITROGEN_LEARNER_CLIENT_SECRET: ${NITROGEN_DELIVERY_SERVICE_CLIENT_SECRET:-}
     ports:
       - "127.0.0.1:8083:8083"
     depends_on:
@@ -187,6 +182,7 @@ services:
       NITROGEN_DB_USER: notification_app
       NITROGEN_DB_MIGRATION_USER: notification_owner
       NITROGEN_WEB_PORT: "8084"
+      NITROGEN_LEARNER_CLIENT_SECRET: ${NITROGEN_NOTIFICATION_SERVICE_CLIENT_SECRET:-}
     ports:
       - "127.0.0.1:8084:8084"
     depends_on:
@@ -196,6 +192,73 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8084/actuator/health/readiness | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks:
+      - nitrogen-local
+
+  # Consumer của từng service: cập nhật replica.known_users của chính nó từ event core.User*.
+  authoring-worker:
+    image: nitrogen-authoring:local
+    restart: unless-stopped
+    environment:
+      <<: *service-environment
+      SPRING_PROFILES_ACTIVE: worker,local
+      NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/authoring_db
+      NITROGEN_DB_USER: authoring_app
+      NITROGEN_DB_MIGRATION_USER: authoring_owner
+      NITROGEN_WORKER_PORT: "9082"
+    depends_on:
+      authoring:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9082/actuator/health/readiness | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks:
+      - nitrogen-local
+
+  delivery-worker:
+    image: nitrogen-delivery:local
+    restart: unless-stopped
+    environment:
+      <<: *service-environment
+      SPRING_PROFILES_ACTIVE: worker,local
+      NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/delivery_db
+      NITROGEN_DB_USER: delivery_app
+      NITROGEN_DB_MIGRATION_USER: delivery_owner
+      NITROGEN_WORKER_PORT: "9083"
+    depends_on:
+      delivery:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9083/actuator/health/readiness | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks:
+      - nitrogen-local
+
+  notification-worker:
+    image: nitrogen-notification:local
+    restart: unless-stopped
+    environment:
+      <<: *service-environment
+      SPRING_PROFILES_ACTIVE: worker,local
+      NITROGEN_DB_URL: jdbc:postgresql://postgres:5432/notification_db
+      NITROGEN_DB_USER: notification_app
+      NITROGEN_DB_MIGRATION_USER: notification_owner
+      NITROGEN_WORKER_PORT: "9084"
+    depends_on:
+      notification:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9084/actuator/health/readiness | grep -q '\"status\":\"UP\"'"]
       interval: 10s
       timeout: 5s
       retries: 30
@@ -221,11 +284,14 @@ services:
       - "127.0.0.1:8180:8080"
     volumes:
       - ./infra/keycloak/realms:/opt/keycloak/data/import:ro
+      - ./infra/keycloak/themes/nitrogen-local:/opt/keycloak/themes/nitrogen-local:ro
+      # JAR theme login, build từ nitrogen-web (npm run build:theme).
+      - ./infra/keycloak/providers:/opt/keycloak/providers:ro
     networks:
       - nitrogen-local
 
 volumes:
-  postgres-data:
+  postgres18-data:
   rabbitmq-data:
 
 networks:

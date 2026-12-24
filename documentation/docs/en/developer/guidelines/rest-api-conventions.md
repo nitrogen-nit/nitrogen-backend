@@ -42,7 +42,7 @@ code must not drift away from that contract.
 
 ## Errors
 
-- Error responses are RFC 7807 `application/problem+json` produced by `GlobalExceptionHandler`:
+- Error responses are RFC 7807 `application/problem+json` produced by `GlobalExceptionHandler`; authentication errors raised in the filter chain come from `ProblemAuthenticationEntryPoint` in the same format:
 
   | Field | Meaning |
   |---|---|
@@ -73,7 +73,7 @@ code must not drift away from that contract.
 
 - Every endpoint requires authentication by default; anonymous requests get `401`, not `403`.
 - Public endpoints are listed explicitly in `platform/security/SecurityConfig`: `POST /api/v1/auth/registrations`, `POST /api/v1/auth/email-verifications`, `GET /actuator/health/**`, `/actuator/info`, `/actuator/prometheus` and OpenAPI/Swagger UI. The matching methods carry `@PublicEndpoint`.
-- JWT resource server activates when `nitrogen.security.jwt.issuer-uri` is set. Every endpoint carries exactly one permission annotation (`@PublicEndpoint`, `@AuthenticatedEndpoint`, `@TeacherEndpoint`, `@AdminEndpoint`, `@InternalAccountReadEndpoint`); per-record permissions use `AccessPolicy`; see [authentication and authorization]({{ '/en/developer/security/authentication-and-authorization.html' | relative_url }}).
+- JWT resource server activates when `nitrogen.security.jwt.issuer-uri` is set. Every endpoint carries exactly one permission annotation (`@PublicEndpoint`, `@ProfileBootstrapEndpoint`, `@AuthenticatedEndpoint`, `@TeacherEndpoint`, `@AdminEndpoint`, `@InternalAccountReadEndpoint`); per-record permissions use `AccessPolicy`; see [authentication and authorization]({{ '/en/developer/security/authentication-and-authorization.html' | relative_url }}).
 - CSRF is disabled because the API authenticates only through the `Authorization: Bearer` header. Any future cookie-based path (BFF, session) must re-enable CSRF.
 - Opening management and Swagger in the filter chain does not replace access control at the production gateway.
 

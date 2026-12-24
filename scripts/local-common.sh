@@ -28,6 +28,8 @@ fi
 
 # Service (ADR 0004): tên thư mục dưới services/ → cổng web và database local.
 NITROGEN_SERVICES=(learner authoring delivery notification)
+# Service có worker (container <service>-worker) nhận event tài khoản.
+NITROGEN_WORKER_SERVICES=(authoring delivery notification)
 
 service_port() {
   case "$1" in

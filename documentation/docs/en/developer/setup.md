@@ -2,7 +2,7 @@
 layout: default
 permalink: /en/developer/setup.html
 title: "Local setup and IntelliJ"
-last_reviewed: 2026-12-21
+last_reviewed: 2026-12-25
 lang: en
 ref: developer/setup
 ---
@@ -16,10 +16,10 @@ Commands run from the `nitrogen-backend` repository root unless noted otherwise.
 | Tool | Needed for |
 |---|---|
 | Git | Cloning the repository and working on branches |
-| Docker Engine / Docker Desktop, Compose v2 | Running PostgreSQL, RabbitMQ, backend containers and Testcontainers |
+| Docker Engine / Docker Desktop, Compose v2 | Running PostgreSQL, RabbitMQ, Keycloak, backend containers and Testcontainers |
 | JDK 21 | Running Maven, the backend or tests on the host; not required if everything runs in Docker |
 | Bash and curl | Running the local scripts and smoke test |
-| jq | Extracting an access token for Keycloak Client Credentials smoke tests |
+| jq | Extracting an access token for Keycloak Client Credentials checks |
 | IntelliJ IDEA, DataGrip or DBeaver | Optional, for development and browsing the database |
 
 The Maven Wrapper is included, so Maven does not need to be installed. The commands below run from the `nitrogen-backend` folder in Bash or zsh on macOS/Linux; on Windows, use WSL2.
@@ -72,7 +72,7 @@ This is an excerpt of the example file, not a replacement for it. The sample cre
 ./scripts/local-up.sh
 ```
 
-The script creates `.env.local` if missing, starts PostgreSQL/RabbitMQ, builds and runs the services, then checks the health endpoints and the Flyway history in each service's database. Run it again after changing code to rebuild the containers.
+The script creates `.env.local` if missing, starts PostgreSQL and RabbitMQ, builds and starts all four web services, then starts the authoring, delivery and notification workers. It runs the smoke checks after the containers are healthy. Run it again after changing code to rebuild the containers.
 
 PostgreSQL runs `scripts/postgres-init/01-create-service-databases.sh` **only when the volume is empty**. It creates:
 
@@ -97,14 +97,7 @@ Default addresses:
 
 OpenAPI JSON and readiness use the same port: `/v3/api-docs`, `/actuator/health/readiness`. RabbitMQ Management is at http://localhost:15672 with the sample account `nitrogen` / `nitrogen`. PostgreSQL is at `localhost:5432`.
 
-Start Keycloak separately:
-
-```bash
-docker compose -f compose.local.yml --env-file .env.local \
-  up -d keycloak
-```
-
-Keycloak runs at [http://localhost:8180](http://localhost:8180). On first startup, it imports the `nitrogen` realm from `infra/keycloak/realms/`. The admin credentials come from `NITROGEN_KEYCLOAK_ADMIN_USERNAME` and `NITROGEN_KEYCLOAK_ADMIN_PASSWORD`.
+To sign in or call protected APIs, start Keycloak as shown below.
 
 ### Option B: backend on the host, infrastructure in Docker
 
@@ -133,7 +126,7 @@ A backend on the host connects to `localhost`; a backend in Compose connects to 
 docker compose --env-file .env.local -f compose.local.yml ps
 docker compose --env-file .env.local -f compose.local.yml logs --tail=100 learner
 
-# Rerun the smoke test; works for both Docker and host backends.
+# Rerun the smoke test with all four web services and the account-event workers running.
 ./scripts/local-smoke.sh
 
 # Stop the containers, keep the PostgreSQL and RabbitMQ data.
@@ -239,11 +232,11 @@ curl -fsS http://localhost:8081/actuator/health/readiness
 curl -fsS http://localhost:8081/v3/api-docs
 ```
 
-The health endpoints return JSON with `"status":"UP"` when the matching components are ready. Readiness checks the application state and the database; use the smoke test to also check RabbitMQ.
+The health endpoints return JSON with `"status":"UP"` when the matching components are ready. Readiness checks application state and the database. The smoke script also checks RabbitMQ, Flyway history, the replica tables and active consumers on the three account queues.
 
-Replace `8081` with the port of the service you are checking. Open [Swagger UI of learner](http://localhost:8081/swagger-ui.html) to browse endpoints, requests and responses. The contract is stored in [`contracts/openapi/nitrogen-api.yaml`](https://github.com/nitrogen-nit/nitrogen-backend/blob/main/contracts/openapi/nitrogen-api.yaml).
+Replace `8081` with the port of the service you are checking. Open [Swagger UI of learner](http://localhost:8081/swagger-ui.html) to browse endpoints, requests and responses. The contract is stored in `contracts/openapi/nitrogen-api.yaml`.
 
-**Authentication when running locally:** shared `SecurityConfig` exposes health/info/prometheus and Swagger/OpenAPI; other routes require authentication. To enable the OAuth2 Resource Server for a service, configure `nitrogen.security.jwt.issuer-uri`, `jwk-set-uri`, audience and client allowlists via its environment or Compose. Do not enable HTTP Basic or form login for these APIs. Use `/actuator/health` to check the application. To call the API with real tokens, run Keycloak and pass the `nitrogen.security.jwt.*` settings described in [authentication and authorization]({{ '/en/developer/security/authentication-and-authorization.html' | relative_url }}).
+With the `local` profile, each service already has JWT resource-server settings. The issuer is `http://localhost:8180/realms/nitrogen`. Host processes also fetch JWKS from `localhost:8180`, and Compose services fetch them from `keycloak:8080` on the Docker network. Health, info, Prometheus, Swagger and the two learner registration endpoints are public. See [authentication and authorization]({{ '/en/developer/security/authentication-and-authorization.html' | relative_url }}).
 
 Classes in the `api` package are internal Java facades between modules; HTTP endpoints live in the `web` package. Not every module API appears in Swagger.
 
@@ -254,7 +247,7 @@ Each service is one artifact that combines a **role profile** with an **environm
 | Profile | Meaning |
 |---|---|
 | `web` | Runs the HTTP API and scheduler; pulls in `core` |
-| `worker` | Consumer role; pulls in `core`, still has servlet/Actuator on the web port + 1000 (learner `9081`, …) |
+| `worker` | Runs RabbitMQ listeners and Actuator on the configured worker port. Compose runs account-event workers for authoring (`9082`), delivery (`9083`) and notification (`9084`) without publishing these ports on the host. |
 | `local` | Local connection defaults, Flyway on, tracing off by default |
 | `dev` | Endpoints and credentials from environment variables, Flyway on |
 | `prod` | Secrets from the deployment environment, Flyway off, Hibernate `validate` |
@@ -264,7 +257,7 @@ Examples: `web,local`, `worker,dev`, `web,prod`. A Git branch named `dev` does n
 Run the worker role on the host, with `.env.local` and the infrastructure ready:
 
 ```bash
-SPRING_PROFILES_ACTIVE=worker,local ./scripts/run-web-dev.sh learner
+SPRING_PROFILES_ACTIVE=worker,local ./scripts/run-web-dev.sh delivery
 ```
 
 Profiles select process responsibilities; enable only required consumers and monitor health checks and logs.
@@ -293,28 +286,54 @@ After configuring `.env.local` and PostgreSQL:
 
 ```bash
 docker compose --env-file .env.local -f compose.local.yml up -d keycloak
-curl -fsS http://localhost:8180/realms/nitrogen/.well-known/openid-configuration
+curl --retry 10 --retry-connrefused -fsS http://localhost:8180/realms/nitrogen/.well-known/openid-configuration
 ```
 
 The administration console is at `http://localhost:8180`, with administrator credentials sourced from `NITROGEN_KEYCLOAK_ADMIN_*`. The `nitrogen` realm is imported from `infra/keycloak/realms/` during initialization. **Import does not overwrite an existing realm**; apply configuration changes through Keycloak administration rather than resetting a persistent volume.
 
-### User access token — Authorization Code and PKCE
+### Configure account replica clients
 
-Public client `nitrogen-web` uses Authorization Code + **PKCE S256**, with a local redirect URI `http://localhost:5173/auth/callback`. Run a web client or OIDC callback listener at this URI; sign in via the browser and exchange the authorization code and `code_verifier` for an access token. Do not use the password grant.
+In the Keycloak Admin Console, open the `nitrogen` realm and copy each client’s secret from **Clients → Credentials** into the matching entry in `.env.local`.
 
-Once `TOKEN` contains a user access token in your shell (never commit or log it):
+| Client | Local variable |
+|---|---|
+| `authoring-service` | `NITROGEN_AUTHORING_SERVICE_CLIENT_SECRET` |
+| `delivery-service` | `NITROGEN_DELIVERY_SERVICE_CLIENT_SECRET` |
+| `notification-service` | `NITROGEN_NOTIFICATION_SERVICE_CLIENT_SECRET` |
+
+Reload the affected host process or run `docker compose --env-file .env.local -f compose.local.yml up -d authoring delivery notification` to apply the changes to the running stack. Each web process uses its secret to obtain an `accounts:read` token for learner when it needs to fill or refresh its replica. A missing secret can cause `503 SERVICE_UNAVAILABLE` for users whose replica entry is missing or stale.
+
+### Client for the Keycloak Admin API {#keycloak-admin-client}
+
+Learner locks accounts and assigns roles through the `learner-service` client. Copy its secret into `NITROGEN_LEARNER_SERVICE_CLIENT_SECRET` in `.env.local`. Without it, account administration returns 503.
+
+Keycloak reads the realm file only when the realm does not exist yet. To bring an existing realm up to date, run the script below. It only reports differences until you add `--apply`, and never touches users, client secrets or SMTP.
 
 ```bash
-curl -i -H "Authorization: Bearer $TOKEN" \
+KEYCLOAK_ADMIN_USERNAME=... KEYCLOAK_ADMIN_PASSWORD=... scripts/keycloak-apply.py
+```
+
+After that, `TEACHER` and `ADMIN` accounts must set up a one-time code at their next sign-in.
+
+### User access token and profile
+
+Public client `nitrogen-web` uses Authorization Code with **PKCE S256** and redirects to `http://localhost:5173/auth/callback`. Run a web client or OIDC callback listener there to exchange the code and `code_verifier` for an access token.
+
+The realm requires verified email. It points to `mailpit:1025` for SMTP, and the Compose file has no Mailpit service. To exercise email verification, configure an SMTP server reachable from Keycloak. For a local API check, create a test user with an email and mark it verified in the Keycloak Admin Console, then sign in as that user.
+
+With the access token in the shell variable `TOKEN`, call learner first and then delivery:
+
+```bash
+curl -fsS -H "Authorization: Bearer $TOKEN" \
+  http://localhost:8081/api/v1/me
+
+curl -fsS -H "Authorization: Bearer $TOKEN" \
   http://localhost:8083/api/v1/practice-attempts
 
 curl -i http://localhost:8083/api/v1/practice-attempts
-
-curl -i -H "Authorization: Bearer invalid-token" \
-  http://localhost:8083/api/v1/practice-attempts
 ```
 
-Expected responses: `200` for a valid authorized request; `401` for missing or invalid tokens. Access tokens have a 300-second TTL; obtain a new token on expiry.
+The first request creates or reads the profile. Both authenticated requests return `200` on success. The last request returns `401` because it has no token.
 
 ### Service access token — Client Credentials
 
@@ -333,13 +352,21 @@ SERVICE_TOKEN="$(
 )"
 ```
 
-A JWT for a Learner internal API should contain `aud=nitrogen-learner-internal`, `azp=delivery-service`, `nitrogen_principal_type=service` and `scope=accounts:read`. Configure the receiving resource server's `issuer-uri`, `jwk-set-uri`, `service-clients` and `service-audiences`. The local issuer URL is `http://localhost:8180/realms/nitrogen`; the Docker-internal JWKS URL is `http://keycloak:8080/realms/nitrogen/protocol/openid-connect/certs`. Test against an **OpenAPI-documented internal endpoint** protected by the required service scope.
+Use the token to request the first page of learner account state:
+
+```bash
+curl -fsS -H "Authorization: Bearer $SERVICE_TOKEN" \
+  'http://localhost:8081/internal/v1/accounts?limit=1'
+unset CLIENT_SECRET SERVICE_TOKEN
+```
+
+Learner checks `aud=nitrogen-learner-internal`, `azp=delivery-service`, `nitrogen_principal_type=service` and the `accounts:read` scope. A successful response contains `items` and `nextCursor`. See `contracts/openapi/learner-internal-api.yaml`.
 
 ### Authentication troubleshooting
 
 | HTTP / symptom | What to check |
 |---|---|
-| `401 Jwt expired` | Access token lifetime; obtain a new token |
+| `401 UNAUTHENTICATED` after expiry | Obtain a new access token |
 | `401 invalid_token` | Signature, issuer, audience, `typ`, `azp`, expiry |
 | `403 ACCESS_DENIED` | Missing role, scope or resource ownership |
 | `503` | Trusted account state unavailable; inspect AccountResolver |

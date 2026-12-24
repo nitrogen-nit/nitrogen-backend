@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.nitrogen.vn/messages/core.user-status-changed.v1.json",
+  "title": "core.UserStatusChanged payload",
+  "description": "Trạng thái tài khoản thay đổi tại learner. Routing key core.user.status-changed.",
+  "type": "object",
+  "required": ["userId", "issuer", "subject", "previousStatus", "status", "version", "changedAt"],
+  "additionalProperties": false,
+  "properties": {
+    "userId": { "type": "string", "format": "uuid" },
+    "issuer": { "type": "string", "minLength": 1 },
+    "subject": { "type": "string", "minLength": 1 },
+    "previousStatus": { "enum": ["ACTIVE", "PENDING", "LOCKED", "DISABLED"] },
+    "status": { "enum": ["ACTIVE", "PENDING", "LOCKED", "DISABLED"] },
+    "version": { "type": "integer", "minimum": 0 },
+    "changedAt": { "type": "string", "format": "date-time" }
+  }
+}

@@ -1,4 +1,4 @@
-# Cấu hình mặc định dùng chung cho mọi service (learner, authoring, delivery).
+# Cấu hình mặc định dùng chung cho mọi service (learner, authoring, delivery, notification).
 # Mỗi service nạp file này qua `spring.config.import` trong
 # application.yml của nó và chỉ khai báo các giá trị `nitrogen.service.*`.
 #
@@ -98,8 +98,6 @@ management:
         readiness:
           include: readinessState,db
   health:
-    # Rabbit không phải điều kiện readiness của web replica: web vẫn phục vụ
-    # được request đọc khi broker chết, đẩy event thì đã có outbox đỡ.
     rabbit:
       enabled: ${NITROGEN_RABBIT_HEALTH_ENABLED:false}
   info:
@@ -132,8 +130,6 @@ springdoc:
 
 nitrogen:
   contracts:
-    # Backend đọc JSON Schema từ classpath — resource này được map từ
-    # contracts/json-schema qua <resource> trong pom.xml, không copy tay.
     json-schema-location: classpath:json-schema/
 
 application:
@@ -272,6 +268,15 @@ logging:
     vn.nitrogen: ${NITROGEN_LOG_LEVEL:INFO}
     org.hibernate.SQL: ${NITROGEN_HIBERNATE_SQL_LOG_LEVEL:WARN}
 
+nitrogen:
+  security:
+    jwt:
+      issuer-uri: ${NITROGEN_JWT_ISSUER_URI:http://localhost:8180/realms/nitrogen}
+      jwk-set-uri: ${NITROGEN_JWT_JWK_SET_URI:http://localhost:8180/realms/nitrogen/protocol/openid-connect/certs}
+      audience: ${NITROGEN_JWT_AUDIENCE:nitrogen-api}
+      user-clients: ${NITROGEN_JWT_USER_CLIENTS:nitrogen-web}
+      service-clients: ${NITROGEN_JWT_SERVICE_CLIENTS:authoring-service,delivery-service,notification-service}
+
 ---
 # Shared development environment profile. All endpoints and credentials must be
 # provided by environment variables or secret stores.
@@ -284,8 +289,6 @@ spring:
       on-profile: dev
   flyway:
     enabled: true
-    # Flyway chạy bằng role owner của database (DDL); datasource dùng role app
-    # (chỉ DML). Thiếu biến riêng thì dùng chung credential datasource.
     user: ${NITROGEN_DB_MIGRATION_USER:${NITROGEN_DB_USER}}
     password: ${NITROGEN_DB_MIGRATION_PASSWORD:${NITROGEN_DB_PASSWORD}}
   jpa:
@@ -298,12 +301,10 @@ nitrogen:
       issuer-uri: ${NITROGEN_JWT_ISSUER_URI}
       jwk-set-uri: ${NITROGEN_JWT_JWK_SET_URI}
       audience: ${NITROGEN_JWT_AUDIENCE:nitrogen-api}
-      token-type: ${NITROGEN_JWT_TOKEN_TYPE:Bearer}
       user-id-claim: ${NITROGEN_JWT_USER_ID_CLAIM:sub}
       # Client (azp) được gửi token người dùng / gọi với tư cách service; phân cách bằng dấu phẩy.
       user-clients: ${NITROGEN_JWT_USER_CLIENTS:nitrogen-web}
-      service-clients: ${NITROGEN_JWT_SERVICE_CLIENTS:delivery-service}
-      allow-claim-account-resolver: true
+      service-clients: ${NITROGEN_JWT_SERVICE_CLIENTS:authoring-service,delivery-service,notification-service}
 
 management:
   endpoint:
@@ -353,11 +354,10 @@ nitrogen:
       issuer-uri: ${NITROGEN_JWT_ISSUER_URI}
       jwk-set-uri: ${NITROGEN_JWT_JWK_SET_URI}
       audience: ${NITROGEN_JWT_AUDIENCE:nitrogen-api}
-      token-type: ${NITROGEN_JWT_TOKEN_TYPE:Bearer}
       user-id-claim: ${NITROGEN_JWT_USER_ID_CLAIM:sub}
-      # Thiếu hai danh sách này thì mọi token bị 401. Không bật allow-claim-account-resolver ở prod.
+      # Thiếu hai danh sách này thì mọi token bị 401.
       user-clients: ${NITROGEN_JWT_USER_CLIENTS:nitrogen-web}
-      service-clients: ${NITROGEN_JWT_SERVICE_CLIENTS:delivery-service}
+      service-clients: ${NITROGEN_JWT_SERVICE_CLIENTS:authoring-service,delivery-service,notification-service}
 
 management:
   opentelemetry:

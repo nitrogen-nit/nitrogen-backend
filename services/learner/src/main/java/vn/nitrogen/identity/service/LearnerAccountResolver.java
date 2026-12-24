@@ -4,7 +4,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.TransactionException;
 import vn.nitrogen.identity.domain.OAuthAccount;
 import vn.nitrogen.identity.repository.OAuthAccountRepository;
 import vn.nitrogen.platform.security.AccountResolver;
@@ -19,7 +19,6 @@ public class LearnerAccountResolver implements AccountResolver {
     }
 
     @Override
-    @Transactional(readOnly = true)
     public Resolution resolve(Jwt jwt) {
         String issuer = jwt.getClaimAsString(JwtClaimNames.ISS);
         String subject = jwt.getSubject();
@@ -30,7 +29,7 @@ public class LearnerAccountResolver implements AccountResolver {
             return oauthAccounts.findWithUserByIssuerAndProviderSubject(issuer, subject)
                     .map(this::resolveAccount)
                     .orElseGet(Unknown::new);
-        } catch (DataAccessException exception) {
+        } catch (DataAccessException | TransactionException exception) {
             return new Unavailable();
         }
     }

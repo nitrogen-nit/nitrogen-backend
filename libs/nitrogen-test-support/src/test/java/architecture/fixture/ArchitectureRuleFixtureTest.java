@@ -16,6 +16,7 @@ import nitrogen.testing.architecture.rules.ArchitectureRules;
 class ArchitectureRuleFixtureTest {
 
     private static final Set<String> FIXTURE_MODULES = Set.of("alpha", "beta");
+    private static final String ACCESS_PACKAGE = "architecture.fixture.access";
 
     @Test
     void validFixturePassesRepresentativeRules() {
@@ -33,6 +34,7 @@ class ArchitectureRuleFixtureTest {
             ArchitectureRules.restControllersShouldBeStateless().check(classes);
             ArchitectureRules.restControllersShouldNotDependOnRepositoriesOrEntityManagers().check(classes);
             ArchitectureRules.restControllerMethodsShouldNotExposeEntities(rootPackage).check(classes);
+            ArchitectureRules.endpointsShouldDeclareExactlyOneAccessAnnotation(ACCESS_PACKAGE).check(classes);
         });
     }
 
@@ -68,6 +70,22 @@ class ArchitectureRuleFixtureTest {
                 classes,
                 "mutable instance state",
                 "MutableController.requestCount");
+    }
+
+    @Test
+    void missingDuplicateOrCustomEndpointAccessFixtureIsRejected() {
+        JavaClasses classes = importPackages("architecture.fixture.bad.endpointaccess");
+
+        assertThatThrownBy(() -> ArchitectureRules
+                .endpointsShouldDeclareExactlyOneAccessAnnotation(ACCESS_PACKAGE).check(classes))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContainingAll(
+                        "UnclearAccessController.missing() must declare exactly one access annotation but declares []",
+                        "UnclearAccessController.duplicate()",
+                        "UnclearAccessController.custom()",
+                        "unsupported @RolesAllowed",
+                        "ClassAndMethodAccessController.overridden()")
+                .hasMessageNotContainingAny("correct()", "inherited()");
     }
 
     @Test

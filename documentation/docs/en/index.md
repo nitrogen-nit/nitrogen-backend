@@ -16,7 +16,7 @@ Development and operations documentation for the current Maven multi-module layo
 | Understand the services and libraries | [System architecture]({{ '/en/developer/architecture/overview.html' | relative_url }}) |
 | Set up Docker, run one service or debug in IntelliJ | [Local setup]({{ '/en/developer/setup.html' | relative_url }}) |
 | Pick up a task, create a branch, commit and open a PR | [Development process]({{ '/en/developer/development-process.html' | relative_url }}) |
-| Configure authentication and understand current limits | [Authentication and authorization]({{ '/en/developer/security/authentication-and-authorization.html' | relative_url }}) |
+| Configure authentication and check endpoint permissions | [Authentication and authorization]({{ '/en/developer/security/authentication-and-authorization.html' | relative_url }}) |
 | Run tests, read coverage and CI | [Testing and release]({{ '/en/developer/testing-and-release.html' | relative_url }}) |
 | Find the data each service owns | [Service/module ownership]({{ '/en/developer/architecture/module-ownership.html' | relative_url }}) |
 | Understand the API and data of a service | [Identity]({{ '/en/developer/services/identity.html' | relative_url }}), [Practice]({{ '/en/developer/services/practice.html' | relative_url }}) |

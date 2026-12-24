@@ -2,7 +2,7 @@
 permalink: /developer/testing-and-release.html
 layout: default
 title: "Kiểm thử và phát hành"
-last_reviewed: 2026-12-21
+last_reviewed: 2026-12-25
 lang: vi
 ref: developer/testing-and-release
 ---
@@ -38,6 +38,20 @@ Chạy nhanh từng nhóm:
 ```
 
 Testcontainers tạo container riêng cho kiểm thử, không cần bật stack Compose local. PostgreSQL thật được dùng để kiểm tra JSONB, partial index và constraint. Chạy nhóm test riêng hoặc `no-docker` không thay thế kiểm thử đầy đủ trước merge; `verify -Pno-docker` vẫn kiểm tra coverage và có thể không đạt ngưỡng do bỏ qua integration test.
+
+### Chiến lược và test đại diện
+
+| Nhóm | Bằng chứng trong source |
+|---|---|
+| Unit | `nitrogen-common` kiểm base entity, `BusinessException`, JSONB converter và handler. Learner có `IdentityDomainTest`, `UserRegistrationServiceTest`, `EmailVerificationServiceTest`. Delivery có `PracticeAttemptServiceTest`. Platform kiểm `JwtDecoderConfig`, converter, `AccessPolicy`, retry policy và envelope. Replica kiểm resolver, listener, HTTP client và backfill. |
+| Integration | `TestcontainersBase` cung cấp PostgreSQL 18 và RabbitMQ 3.13 qua `@ServiceConnection` trong harness. `UserEventListenerIntegrationTest` chạy qua broker và database. `CurriculumNodeServiceIntegrationTest` và `CurriculumOptimisticLockTest` kiểm cây và concurrent persistence. |
+| Web / Security | `MeBootstrapWebIntegrationTest` và `PracticeAttemptWebIntegrationTest` dùng MockMvc với PostgreSQL. `MeAccessTokenWebIntegrationTest` đi qua JWT filter. Mỗi service có `AccessTokenTest` và `EndpointAuthorizationTest` dùng harness của test-support, token test và inventory route. Authoring/notification thêm controller probe trong test để kiểm method security. |
+| Keycloak lifecycle | `KeycloakTokenLifecycleTest` dùng `GenericContainer` Keycloak và realm repository để kiểm TTL, refresh rotation, logout và đổi key. `KeycloakAdminClientRealmTest` dùng Keycloak cho role/status admin. `AdminUserIntegrationTest` dùng PostgreSQL và `FakeKeycloak` cho transaction, audit, reconciliation, đồng thời và retry. Các suite này tách khỏi test dùng local token issuer/JWKS giả lập. |
+| Migration | `MigrateFromEmptyDbTest` chạy Flyway với PostgreSQL rỗng. `DatabaseRoleTest` kiểm grants. `CurriculumUpgradeMigrationTest` kiểm upgrade giữa hai phiên bản schema trong dự án greenfield. `FlywayMigrationOwnershipTest` kiểm migration thuộc đúng service. |
+| Contract | `JsonSchemaContractTest` ở delivery validate payload response fixture. `AuthRegistrationWebIntegrationTest`, `MeBootstrapWebIntegrationTest`, `MeAccessTokenWebIntegrationTest` và `IdentityEventPublisherTest` kiểm schema hoặc metadata đã công bố. `UserEventListenerIntegrationTest.fixturePayloadMatchesItsSchema` validate payload từ fixture envelope. |
+| Architecture | `ApplicationModules.verify()` trong `ModularityTest` kiểm dependency module. `GlobalArchitectureTest` và các `*ArchitectureTest` kiểm package, DTO/entity, endpoint annotation và transaction boundary. `ArchitectureRuleFixtureTest` kiểm luật với fixture hợp lệ và vi phạm. |
+
+Source test đặt dưới `src/test/java` của từng module. Harness chia sẻ ở `libs/nitrogen-test-support/src/main/java/nitrogen/testing/`. Docker-tagged tests yêu cầu daemon Testcontainers truy cập được. Danh sách trên mô tả coverage theo thiết kế test trong checkout. Kết quả chạy phải đối chiếu báo cáo Surefire/JaCoCo hoặc CI tương ứng với commit cần xác minh. `EndpointAuthorizationTest` của learner liệt kê auth, profile, internal account và sáu mapping admin. `everyEndpointIsInTheMatrix` đối chiếu danh sách khai báo với mapping thực tế.
 
 ### Báo cáo
 

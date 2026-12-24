@@ -11,6 +11,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
 
 import com.tngtech.archunit.core.domain.Dependency;
+import com.tngtech.archunit.core.domain.JavaAnnotation;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaField;
 import com.tngtech.archunit.core.domain.JavaMethod;
@@ -26,6 +27,7 @@ import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -33,7 +35,9 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.repository.Repository;
+import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import nitrogen.testing.architecture.NitrogenModules;
 import vn.nitrogen.common.domain.ModuleReference;
@@ -184,6 +188,18 @@ public final class ArchitectureRules {
         return methods().that()
                 .areDeclaredInClassesThat().areAnnotatedWith(RestController.class)
                 .should(notExposeEntityInSignature(rootPackage))
+                .allowEmptyShould(true);
+    }
+
+    /**
+     * Mỗi endpoint khai quyền bằng đúng một annotation trong {@code accessPackage}, trên method hoặc
+     * trên class. Khai cả hai nơi cũng là trùng: Spring Security chỉ áp dụng cái trên method.
+     */
+    public static ArchRule endpointsShouldDeclareExactlyOneAccessAnnotation(String accessPackage) {
+        return classes().that()
+                .areMetaAnnotatedWith(Controller.class)
+                .or().areAnnotatedWith(Controller.class)
+                .should(declareOneAccessAnnotationPerEndpoint(accessPackage))
                 .allowEmptyShould(true);
     }
 
@@ -365,6 +381,45 @@ public final class ArchitectureRules {
                                         .formatted(controller.getName(), target.getName()))));
             }
         };
+    }
+
+    private static ArchCondition<JavaClass> declareOneAccessAnnotationPerEndpoint(String accessPackage) {
+        return new ArchCondition<>("declare exactly one access annotation of " + accessPackage + " per endpoint") {
+
+            @Override
+            public void check(JavaClass controller, ConditionEvents events) {
+                List<String> onClass = accessAnnotations(controller.getAnnotations(), accessPackage);
+                controller.getAllMethods().stream()
+                        .filter(method -> method.isAnnotatedWith(RequestMapping.class)
+                                || method.isMetaAnnotatedWith(RequestMapping.class))
+                        .forEach(method -> {
+                            List<String> declared = new ArrayList<>(onClass);
+                            declared.addAll(accessAnnotations(method.getAnnotations(), accessPackage));
+                            boolean custom = declared.stream().anyMatch(name -> !name.startsWith("@"));
+                            if (declared.size() != 1 || custom) {
+                                events.add(SimpleConditionEvent.violated(method,
+                                        "%s must declare exactly one access annotation but declares %s"
+                                                .formatted(method.getFullName(), declared)));
+                            }
+                        });
+            }
+        };
+    }
+
+    /** Annotation quyền, kể cả {@code @PreAuthorize} và tương tự gắn thẳng: chúng không thuộc ma trận quyền. */
+    private static List<String> accessAnnotations(
+            Collection<? extends JavaAnnotation<?>> annotations, String accessPackage) {
+        List<String> found = new ArrayList<>();
+        for (JavaAnnotation<?> annotation : annotations) {
+            JavaClass type = annotation.getRawType();
+            if (type.getPackageName().equals(accessPackage)) {
+                found.add("@" + type.getSimpleName());
+            } else if (NitrogenModules.isInsidePackage(type.getPackageName(), "org.springframework.security.access")
+                    || type.getPackageName().equals("jakarta.annotation.security")) {
+                found.add("unsupported @" + type.getSimpleName());
+            }
+        }
+        return found;
     }
 
     private static ArchCondition<JavaMethod> notExposeEntityInSignature(String rootPackage) {

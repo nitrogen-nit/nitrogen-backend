@@ -2,7 +2,7 @@
 permalink: /en/developer/architecture/overview.html
 layout: default
 title: "System design"
-last_reviewed: 2026-12-21
+last_reviewed: 2026-12-25
 lang: en
 ref: developer/architecture/overview
 ---
@@ -36,9 +36,9 @@ flowchart LR
 | Component | Responsibility | Interfaces |
 |---|---|---|
 | `learner` (:8081) | Accounts, audit and security events, progress, flashcards | REST, events |
-| `authoring` (:8082) | Curriculum, chemistry data, content, question bank, exams, simulations | REST, events |
+| `authoring` (:8082) | Curriculum trees and local account replica | Learner internal API, account events |
 | `delivery` (:8083) | Attempts, answers, grading | REST, events |
-| `notification` (:8084) | Notifications, email delivery and message processing | REST, events |
+| `notification` (:8084) | Local account replica | Learner internal API, account events |
 | Keycloak | Authentication, session management and token issuance | OIDC, JWKS |
 | PostgreSQL | One database per service and one for Keycloak | JDBC |
 | RabbitMQ | Moves events between services | AMQP |
@@ -75,7 +75,7 @@ flowchart TB
 
 - `compose.local.yml` runs the containers in the `nitrogen-local` network; ports are bound to `127.0.0.1` only.
 - Service images are built from one `Dockerfile` with `--build-arg SERVICE=<service>` and pushed to `ghcr.io/nitrogen-nit/nitrogen-backend/<service>`. CI builds the JAR once outside Docker and uses `--target prebuilt` to copy that exact JAR into the image; the default build (local, Compose) builds the JAR inside Docker.
-- Each service has two roles: `web` (HTTP, outbox publisher) and `worker` (RabbitMQ listeners). Compose runs the `web` role.
+- Local startup runs all four services in the `web` role for HTTP and scheduled tasks. Authoring, delivery and notification also run separate `worker` containers for account events.
 - Commands and configuration are in [setup]({{ '/en/developer/setup.html' | relative_url }}).
 
 ## Data model

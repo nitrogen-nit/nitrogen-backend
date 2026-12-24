@@ -1,0 +1,14 @@
+# Cấu hình cho test của thư viện nitrogen-account-replica: một "service" giả tên replica-test.
+
+spring:
+  config:
+    import:
+      - classpath:nitrogen-defaults.yml
+      - classpath:nitrogen-account-replica.yml
+
+nitrogen:
+  service:
+    name: replica-test
+    database: nitrogen_replica_test
+    web-port: 8091
+    worker-port: 9091

@@ -72,10 +72,12 @@ Các biến này không có giá trị mặc định ngoài `local` và phải �
 | `NITROGEN_JWT_ISSUER_URI` | Biến | `https://auth.example/realms/nitrogen` | Biến GitHub Environment; env runtime trên Hetzner | Claim `iss` chấp nhận. Bắt buộc ở dev/prod |
 | `NITROGEN_JWT_JWK_SET_URI` | Biến | `https://auth.example/realms/nitrogen/protocol/openid-connect/certs` | Biến GitHub Environment; env runtime trên Hetzner | Khoá công khai kiểm chữ ký. Bắt buộc ở dev/prod |
 | `NITROGEN_JWT_AUDIENCE` | Biến | `nitrogen-api` | Biến GitHub Environment | Giá trị phải có trong claim `aud`. Mặc định `nitrogen-api` |
-| `NITROGEN_JWT_TOKEN_TYPE` | Biến | `Bearer` | — | Claim `typ` chấp nhận; rỗng = bỏ kiểm. Mặc định `Bearer` |
-| `NITROGEN_JWT_USER_ID_CLAIM` | Biến | `sub` | — | Claim chứa user id (UUID). Chỉ `ClaimAccountResolver` dùng (dev/test, khi `allow-claim-account-resolver=true`) |
+| `NITROGEN_JWT_USER_ID_CLAIM` | Biến | `sub` | — | Claim chứa user id (UUID). Chỉ `ClaimAccountResolver` dùng (chỉ profile test, khi `allow-claim-account-resolver=true`) |
 | `NITROGEN_JWT_USER_CLIENTS` | Biến | `nitrogen-web` | Biến GitHub Environment | Client (`azp`) được gửi token người dùng, phân cách bằng dấu phẩy. Mặc định `nitrogen-web` |
-| `NITROGEN_JWT_SERVICE_CLIENTS` | Biến | `delivery-service` | Biến GitHub Environment | Client (`azp`) được gọi với tư cách service, phân cách bằng dấu phẩy. Mặc định `delivery-service` |
+| `NITROGEN_JWT_SERVICE_CLIENTS` | Biến | `delivery-service` | Biến GitHub Environment | Client (`azp`) được gọi với tư cách service, phân cách bằng dấu phẩy. Mặc định `authoring-service`, `delivery-service`, `notification-service` |
+| `NITROGEN_LEARNER_BASE_URL` | Biến | `http://learner.internal:8081` | Env runtime của authoring, delivery, notification | API nội bộ của learner. Bắt buộc ở dev/prod |
+| `NITROGEN_LEARNER_TOKEN_URI` | Biến | `https://auth.example/realms/nitrogen/protocol/openid-connect/token` | Env runtime của authoring, delivery, notification | Nơi service xin token service. Bắt buộc ở dev/prod |
+| `NITROGEN_LEARNER_CLIENT_SECRET` | Secret | — | Secret riêng của từng service | Secret của client `<service>-service`, mỗi service một giá trị. Bắt buộc ở dev/prod. Local: `NITROGEN_<SERVICE>_SERVICE_CLIENT_SECRET` trong `.env.local` |
 | `NITROGEN_RABBIT_HOST` | Biến | `rabbitmq.internal` | Biến GitHub Environment; AWS SSM `/nitrogen/dev/rabbit/host`; env runtime trên Hetzner | Spring AMQP |
 | `NITROGEN_RABBIT_PORT` | Biến | `5672` | Biến GitHub Environment; AWS SSM `/nitrogen/dev/rabbit/port`; env runtime trên Hetzner | Spring AMQP |
 | `NITROGEN_RABBIT_USER` | Biến | `nitrogen_app` | Biến GitHub Environment; AWS SSM `/nitrogen/dev/rabbit/user`; env runtime trên Hetzner | Spring AMQP |
@@ -107,6 +109,9 @@ ngoài máy developer, vì giá trị mặc định là `http://localhost:4318/v
 | `NITROGEN_OUTBOX_MAX_RETRIES` | `8` | | | | Outbox publisher |
 | `NITROGEN_OUTBOX_RETRY_BASE_DELAY` | `PT5S` | | | | Outbox publisher |
 | `NITROGEN_OUTBOX_RETRY_MAX_DELAY` | `PT15M` | | | | Outbox publisher |
+| `NITROGEN_REPLICA_MAX_STALENESS` | `PT4M` | | | | Authoring, delivery và notification hỏi lại learner khi bản sao quá hạn. Đặt khoảng thời gian lớn hơn 0 và tối đa `PT5M`. |
+| `NITROGEN_REPLICA_BACKFILL_ENABLED` | `true` | | | | Các service có bản sao (profile web) chép tài khoản từ learner |
+| `NITROGEN_REPLICA_BACKFILL_INTERVAL` | `PT6H` | | | | Khoảng cách giữa các lần backfill thành công |
 
 Ý nghĩa các cấu hình outbox nằm ở [messaging]({{ '/developer/architecture/messaging.html' | relative_url }}).
 
@@ -121,7 +126,7 @@ ngoài máy developer, vì giá trị mặc định là `http://localhost:4318/v
 | `NITROGEN_WEB_HOST` | `localhost` | Như trên |
 | `NITROGEN_RABBIT_MANAGEMENT_PORT` | `15672` | Cổng host của RabbitMQ Management UI |
 | `NITROGEN_KEYCLOAK_VERSION` | `26.5.6` | Tag image Keycloak trong `compose.local.yml` |
-| `NITROGEN_KEYCLOAK_OWNER_PASSWORD` | `NITROGEN_SERVICE_DB_PASSWORD`, rồi `nitrogen` | Mật khẩu role `keycloak_owner` mà Keycloak dùng để kết nối `keycloak_db` |
+| `NITROGEN_KEYCLOAK_OWNER_PASSWORD` | `NITROGEN_SERVICE_DB_PASSWORD`, rồi `nitrogen` | Mật khẩu Keycloak gửi cho role `keycloak_owner`. Container Postgres khởi tạo role bằng `NITROGEN_SERVICE_DB_PASSWORD`, nên hai giá trị phải khớp trừ khi đã đổi mật khẩu role trong PostgreSQL. |
 | `NITROGEN_KEYCLOAK_ADMIN_USERNAME` | rỗng | Tài khoản admin bootstrap của Keycloak local (`KC_BOOTSTRAP_ADMIN_USERNAME`) |
 | `NITROGEN_KEYCLOAK_ADMIN_PASSWORD` | rỗng | Mật khẩu admin bootstrap của Keycloak local |
 | `NITROGEN_HIBERNATE_SQL_LOG_LEVEL` | `WARN` | Mức log `org.hibernate.SQL` ở `local` |
@@ -130,7 +135,6 @@ ngoài máy developer, vì giá trị mặc định là `http://localhost:4318/v
 ## Quy trình local
 
 ```bash
-cp .env.local.example .env.local
 ./scripts/local-up.sh
 ./scripts/local-smoke.sh
 ./scripts/local-down.sh
@@ -138,15 +142,15 @@ cp .env.local.example .env.local
 
 | Script | Việc làm |
 |---|---|
-| `local-up.sh` | Tạo `.env.local` từ file mẫu nếu chưa có, khởi động PostgreSQL 16 và RabbitMQ Management, build và chạy learner, authoring, delivery, notification, chờ health rồi chạy smoke test |
-| `local-smoke.sh` | Kiểm tra PostgreSQL và RabbitMQ, liveness/readiness của backend, `/actuator/info`, và Flyway đã chạy migration SQL không lỗi |
+| `local-up.sh` | Tạo `.env.local` từ file mẫu nếu chưa có, khởi động PostgreSQL 18 và RabbitMQ Management, build và chạy learner, authoring, delivery, notification, khởi động ba worker nhận event tài khoản rồi chạy smoke test khi các container sẵn sàng |
+| `local-smoke.sh` | Kiểm tra PostgreSQL và RabbitMQ, liveness/readiness của backend, `/actuator/info`, migration Flyway thành công, bảng bản sao và consumer đang nghe trên các queue tài khoản |
 | `local-down.sh` | Dừng Compose stack |
 | `local-reset.sh --yes` | Dừng stack và xoá volume PostgreSQL, RabbitMQ |
 | `run-web-dev.sh <service>` | Chạy một service trên máy: `./scripts/run-web-dev.sh delivery`; cài các thư viện reactor cần thiết trước (profile lấy từ `SPRING_PROFILES_ACTIVE`, mặc định `web,local`) |
 | `open-browser-when-ready.sh [path]` | Chờ readiness rồi mở trình duyệt (mặc định `/swagger-ui.html`, cổng 8081; đặt `NITROGEN_WEB_PORT` cho service khác) |
 
 Cổng PostgreSQL, RabbitMQ và backend chỉ bind vào `127.0.0.1`. RabbitMQ
-Management mặc định ở `http://localhost:15672`.
+Management mặc định ở `http://localhost:15672`. Xem [setup local]({{ '/developer/setup.html' | relative_url }}) để khởi động Keycloak và cấu hình secret cho các client đồng bộ tài khoản.
 
 ## Cấu hình chạy trong IntelliJ
 
@@ -175,6 +179,19 @@ Nơi lưu khuyến nghị cho thiết lập học tập hiện tại:
 
 Profile `dev` yêu cầu cấp đủ mọi endpoint và credential, không có giá trị dự
 phòng trỏ về localhost.
+
+## Kết nối Keycloak Admin API
+
+Các biến sau thuộc process learner. Secret của `learner-service` không dùng chung với client account replica hay tài khoản bootstrap của Keycloak.
+
+| Biến | Mục đích |
+|---|---|
+| `NITROGEN_KEYCLOAK_ADMIN_REALM_URL` | Base URL Admin API của realm. |
+| `NITROGEN_KEYCLOAK_ADMIN_TOKEN_URI` | Token endpoint để `ServiceTokenInterceptor` lấy service token. |
+| `NITROGEN_KEYCLOAK_ADMIN_CLIENT_SECRET` | Secret của client `learner-service`, cung cấp từ secret store. |
+| `nitrogen.keycloak-admin.sync-interval` | Fixed delay job sync, mặc định `PT5S`. |
+
+Cả ba biến môi trường được tham chiếu ở profile dev/prod. Compose local đặt hai URL trong mạng Docker và lấy secret từ `NITROGEN_LEARNER_SERVICE_CLIENT_SECRET`. Xem [setup Keycloak Admin]({{ '/developer/setup.html' | relative_url }}#keycloak-admin-client) cho local và [luồng đồng bộ]({{ '/developer/services/identity.html' | relative_url }}#admin-accounts) cho retry/lease.
 
 ## Production
 

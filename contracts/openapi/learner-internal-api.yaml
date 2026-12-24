@@ -1,0 +1,88 @@
+openapi: 3.1.0
+info:
+  title: Nitrogen learner internal API
+  version: 0.0.1-SNAPSHOT
+  description: >-
+    API nội bộ giữa các service, không mở qua gateway. Cần token client credentials có
+    aud=nitrogen-learner-internal, nitrogen_principal_type=service và scope accounts:read.
+security:
+  - serviceToken: []
+paths:
+  /internal/v1/accounts/lookup:
+    get:
+      operationId: lookupAccount
+      summary: Current state of the account linked to (issuer, subject)
+      parameters:
+        - { name: issuer, in: query, required: true, schema: { type: string } }
+        - { name: subject, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Account state read from the authoritative database.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountState"
+        "401":
+          description: Missing or invalid token.
+        "403":
+          description: Not a service token, or scope accounts:read is missing.
+        "404":
+          description: >-
+            No account is linked to this identity (errorCode ACCOUNT_NOT_FOUND). A 404 with
+            any other errorCode is not an answer about the account.
+  /internal/v1/accounts:
+    get:
+      operationId: listAccounts
+      summary: Page through every linked account, for backfill
+      parameters:
+        - name: after
+          in: query
+          description: nextCursor of the previous page; omit for the first page.
+          schema: { type: string, format: uuid }
+        - name: limit
+          in: query
+          description: Values outside 1..1000 are clamped.
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 500 }
+      responses:
+        "200":
+          description: One page, ordered by a stable key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountStatePage"
+        "401":
+          description: Missing or invalid token.
+        "403":
+          description: Not a service token, or scope accounts:read is missing.
+components:
+  securitySchemes:
+    serviceToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    AccountState:
+      type: object
+      required: [userId, issuer, subject, status, version]
+      properties:
+        userId: { type: string, format: uuid }
+        issuer: { type: string }
+        subject: { type: string }
+        status: { type: string, enum: [ACTIVE, PENDING, LOCKED, DISABLED] }
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Same counter as `version` in core.user-*.v1 events.
+    AccountStatePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountState"
+        nextCursor:
+          type: [string, "null"]
+          format: uuid
+          description: null on the last page.

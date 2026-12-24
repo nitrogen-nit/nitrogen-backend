@@ -17,6 +17,7 @@ public final class NitrogenModules {
             "assessment",
             "examination",
             "practice",
+            "replica",
             "progress",
             "flashcard",
             "simulation",
@@ -32,13 +33,14 @@ public final class NitrogenModules {
      * của service này — kể cả dưới dạng {@code REFERENCES}.
      *
      * <p>{@code integration} không nằm trong bảng: nó đi kèm thư viện
-     * {@code nitrogen-platform} và có mặt trong database của mọi service.
+     * {@code nitrogen-platform} và có mặt trong database của mọi service. {@code replica} đến từ
+     * thư viện {@code nitrogen-account-replica}, mỗi service nhúng nó có một bản riêng.
      */
     public static final Map<String, List<String>> SERVICE_MODULES = Map.of(
             "learner", List.of("identity", "administration", "progress", "flashcard"),
-            "authoring", List.of("curriculum", "chemistry", "content", "assessment", "examination", "simulation"),
-            "delivery", List.of("practice"),
-            "notification", List.of("email"));
+            "authoring", List.of("curriculum", "chemistry", "content", "assessment", "examination", "simulation", "replica"),
+            "delivery", List.of("practice", "replica"),
+            "notification", List.of("email", "replica"));
 
     private NitrogenModules() {}
 

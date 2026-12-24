@@ -1,5 +1,6 @@
 package architecture.fixture.valid.alpha.web;
 
+import architecture.fixture.access.MemberEndpoint;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +18,7 @@ public class ValidAlphaController {
         this.service = service;
     }
 
+    @MemberEndpoint
     @GetMapping("/api/v1/valid-alpha/{id}")
     public ResponseEntity<ValidAlphaDto> findById(@PathVariable UUID id) {
         return ResponseEntity.ok(service.findById(id));

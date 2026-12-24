@@ -2,12 +2,22 @@ package vn.nitrogen.platform.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 
 class JwtDecoderConfigTest {
 
@@ -24,8 +34,8 @@ class JwtDecoderConfigTest {
                     "nitrogen.security.jwt.user-clients[0]=nitrogen-web");
 
     @Test
-    void localAllowsClaimResolverWhenExplicitlyEnabled() {
-        withProfiles("local")
+    void testAllowsClaimResolverWhenExplicitlyEnabled() {
+        withProfiles("test")
                 .withPropertyValues("nitrogen.security.jwt.allow-claim-account-resolver=true")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
@@ -40,26 +50,64 @@ class JwtDecoderConfigTest {
     }
 
     @Test
-    void localBlocksClaimResolverWhenFlagIsAbsent() {
-        assertClaimResolverBlocked(withProfiles("local"));
+    void testBlocksClaimResolverWhenFlagIsAbsent() {
+        assertClaimResolverBlocked(withProfiles("test"));
     }
 
     @Test
-    void localBlocksClaimResolverWhenFlagIsFalse() {
-        assertClaimResolverBlocked(withProfiles("local")
+    void testBlocksClaimResolverWhenFlagIsFalse() {
+        assertClaimResolverBlocked(withProfiles("test")
                 .withPropertyValues("nitrogen.security.jwt.allow-claim-account-resolver=false"));
     }
 
-    @Test
-    void prodBlocksClaimResolverEvenWhenFlagIsTrue() {
-        assertClaimResolverBlocked(withProfiles("prod")
+    @ParameterizedTest
+    @ValueSource(strings = {"local", "dev", "prod"})
+    void deployedProfilesBlockClaimResolverEvenWhenFlagIsTrue(String profile) {
+        assertClaimResolverBlocked(withProfiles(profile)
+                .withPropertyValues("nitrogen.security.jwt.allow-claim-account-resolver=true"));
+        assertClaimResolverBlocked(withProfiles("test", profile)
                 .withPropertyValues("nitrogen.security.jwt.allow-claim-account-resolver=true"));
     }
 
     @Test
-    void prodBlocksClaimResolverEvenWhenLocalIsAlsoActive() {
-        assertClaimResolverBlocked(withProfiles("local", "prod")
-                .withPropertyValues("nitrogen.security.jwt.allow-claim-account-resolver=true"));
+    void unknownAccountIsRejectedByDefault() {
+        withUnknownAccount().run(context -> {
+            var converter = context.getBean(NitrogenJwtAuthenticationConverter.class);
+            assertThatThrownBy(() -> converter.convert(userJwt()))
+                    .isInstanceOf(InvalidBearerTokenException.class);
+        });
+    }
+
+    @Test
+    void allowUnprovisionedUsersPropertyReachesConverter() {
+        withUnknownAccount()
+                .withPropertyValues("nitrogen.security.jwt.allow-unprovisioned-users=true")
+                .run(context -> {
+                    var converter = context.getBean(NitrogenJwtAuthenticationConverter.class);
+                    assertThat(converter.convert(userJwt()))
+                            .isInstanceOf(NitrogenUnprovisionedToken.class);
+                });
+    }
+
+    @Test
+    void hungJwksEndpointFailsWithinSeconds() throws Exception {
+        String token = "eyJhbGciOiJSUzI1NiIsImtpZCI6ImsifQ.e30.c2ln";   // {"alg":"RS256","kid":"k"}, body {}
+        // Nhận kết nối nhưng không bao giờ trả lời.
+        try (ServerSocket hung = new ServerSocket(0, 50, InetAddress.getLoopbackAddress())) {
+            runner.withPropertyValues("nitrogen.security.jwt.jwk-set-uri=http://"
+                            + hung.getInetAddress().getHostAddress() + ":" + hung.getLocalPort() + "/certs")
+                    .run(context -> {
+                        JwtDecoder decoder = context.getBean(JwtDecoder.class);
+                        assertTimeoutPreemptively(Duration.ofSeconds(10), () ->
+                                assertThatThrownBy(() -> decoder.decode(token))
+                                        .isInstanceOf(JwtException.class)
+                                        .isNotInstanceOf(BadJwtException.class));
+                    });
+        }
+    }
+
+    private ApplicationContextRunner withUnknownAccount() {
+        return runner.withBean(AccountResolver.class, () -> jwt -> new AccountResolver.Unknown());
     }
 
     private ApplicationContextRunner withProfiles(String... profiles) {

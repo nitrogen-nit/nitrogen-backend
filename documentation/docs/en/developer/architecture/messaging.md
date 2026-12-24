@@ -12,7 +12,7 @@ This page follows an event from the business transaction to the consumer: Rabbit
 
 ## Service boundary
 
-The integration/messaging code lives in `libs/nitrogen-platform`, but each service keeps `outbox_events` and `processed_messages` in its own database. The publisher reads only the outbox of the running service. The `web` profile enables the publisher and the `worker` profile enables listeners; local Compose starts only `web`, so no consumer worker runs on its own. The consumer example below shows how to write a listener.
+The integration/messaging code lives in `libs/nitrogen-platform`, but each service keeps `outbox_events` and `processed_messages` in its own database. The publisher reads only the outbox of the running service. The `web` profile enables the publisher and the `worker` profile enables listeners; local Compose starts `web` for every service and a worker for the three services with a consumer: `authoring-worker`, `delivery-worker`, `notification-worker`. The consumer example below shows how to write a listener.
 
 ## Overview
 
@@ -51,7 +51,7 @@ Declared centrally in `RabbitTopologyConfig`; the names live in `MessagingTopolo
 | Dead-letter exchange | `nitrogen.dead-letter.v1` | Topic, durable. |
 | Dead-letter queue | `nitrogen.events.dlq.v1` | Quorum. Bound to `#`. |
 
-Each consumer queue is declared by the feature that owns the consumer. An event that no queue is bound to is returned by the broker, and the publisher records it as a publish failure (see below).
+Each consumer queue is declared by the feature that owns the consumer. When several services consume an event, each consumer needs its own retry queue that dead-letters straight back to its queue (see `ReplicaTopologyConfig`): the shared retry queue republishes to the event exchange, so every service gets another copy each time one fails. An event that no queue is bound to is returned by the broker, and the publisher records it as a publish failure (see below).
 
 ## Message envelope
 

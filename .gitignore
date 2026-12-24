@@ -12,6 +12,7 @@
 
 # Package Files #
 *.jar
+!infra/keycloak/providers/nitrogen-keycloak-theme.jar
 *.war
 *.nar
 *.ear

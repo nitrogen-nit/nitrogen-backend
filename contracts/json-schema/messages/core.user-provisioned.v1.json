@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.nitrogen.vn/messages/core.user-provisioned.v1.json",
+  "title": "core.UserProvisioned payload",
+  "description": "Hồ sơ vừa được tạo từ Keycloak qua /api/v1/me. Routing key core.user.provisioned. Không mang email hay token.",
+  "type": "object",
+  "required": ["userId", "issuer", "subject", "status", "version", "provisionedAt"],
+  "additionalProperties": false,
+  "properties": {
+    "userId": { "type": "string", "format": "uuid" },
+    "issuer": { "type": "string", "minLength": 1 },
+    "subject": { "type": "string", "minLength": 1 },
+    "status": { "enum": ["ACTIVE", "PENDING", "LOCKED", "DISABLED"] },
+    "version": { "type": "integer", "minimum": 0 },
+    "provisionedAt": { "type": "string", "format": "date-time" }
+  }
+}

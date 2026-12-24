@@ -2,7 +2,7 @@
 layout: default
 permalink: /about/overview.html
 title: "Tổng quan Nitrogen"
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-25
 lang: vi
 ref: about/overview
 ---
@@ -13,9 +13,12 @@ Nitrogen là nền tảng học và luyện thi Hoá học THPT. Mã nguồn ser
 
 ## Phạm vi
 
-learner quản lý tài khoản/hồ sơ, audit/security event, tiến độ học và flashcard. authoring chứa các module chương trình, dữ liệu hoá học, nội dung, ngân hàng câu hỏi và định nghĩa đề thi. delivery quản lý lượt luyện tập và dữ liệu chấm. notification gửi email theo event của service khác.
+- Learner tạo hồ sơ từ tài khoản Keycloak và lưu nhật ký kiểm toán, sự kiện bảo mật.
+- Authoring lưu chương trình học và kiểm tra cấu trúc phân cấp khối lớp, chương, bài học và chủ đề.
+- Delivery cho phép người học tạo và đọc lượt luyện tập của mình.
+- Notification đọc event tài khoản để duy trì bản sao local. Chức năng gửi email theo event của backend chưa được triển khai.
 
-Các nhóm nghiệp vụ không đồng nghĩa mọi tính năng đã hoàn thành. Module identity trong learner có đăng ký/xác minh email; authoring và các module progress/flashcard của learner mới có schema, chưa có code nghiệp vụ. Trạng thái cụ thể nằm ở [mục lục tài liệu]({{ '/' | relative_url }}) và [kiến trúc hệ thống]({{ '/developer/architecture/overview.html' | relative_url }}).
+[Tài liệu quyền sở hữu module]({{ '/developer/architecture/module-ownership.html' | relative_url }}) liệt kê schema và bảng của từng service.
 
 ## Đọc tài liệu theo vai trò
 

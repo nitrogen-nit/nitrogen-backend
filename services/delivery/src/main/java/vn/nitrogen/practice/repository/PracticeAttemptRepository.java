@@ -18,6 +18,4 @@ public interface PracticeAttemptRepository extends JpaRepository<PracticeAttempt
     Optional<PracticeAttempt> findByUserIdAndIdempotencyKey(UUID userId, String idempotencyKey);
 
     List<PracticeAttempt> findTop20ByUserIdOrderByStartedAtDesc(UUID userId);
-
-    Optional<PracticeAttempt> findByIdAndUserId(UUID id, UUID userId);
 }

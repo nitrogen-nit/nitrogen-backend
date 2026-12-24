@@ -17,6 +17,11 @@ for service in "${NITROGEN_SERVICES[@]}"; do
   wait_for_container_health "${service}" 240
 done
 
+compose up -d "${NITROGEN_WORKER_SERVICES[@]/%/-worker}"
+for service in "${NITROGEN_WORKER_SERVICES[@]}"; do
+  wait_for_container_health "${service}-worker" 240
+done
+
 scripts/local-smoke.sh
 
 for service in "${NITROGEN_SERVICES[@]}"; do

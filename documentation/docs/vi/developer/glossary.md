@@ -45,7 +45,7 @@ Bảng thuật ngữ dùng chung cho mã nguồn, API và tài liệu Nitrogen. 
 | Facade | Class trong package `api` của module, implement `ModuleApi`. Chỉ module khác trong cùng service được gọi. |
 | Named interface | Package được module công bố cho module khác (`api`, `dto`, `events`), khai báo bằng `@NamedInterface`. |
 | Module reference | Cột UUID trỏ sang dữ liệu của module hoặc service khác mà không có khoá ngoại; đánh dấu bằng `@ModuleReference`. |
-| Shared library | Thư viện dưới `libs/`: `nitrogen-common`, `nitrogen-platform`, `nitrogen-test-support`. Service chỉ phụ thuộc vào thư viện, không phụ thuộc vào nhau. |
+| Shared library | Thư viện dưới `libs/`: `nitrogen-common`, `nitrogen-platform`, `nitrogen-account-replica`, `nitrogen-test-support`. Service chỉ phụ thuộc vào thư viện, không phụ thuộc vào nhau. |
 | Outbox | Bảng `integration.outbox_events`: event được ghi cùng transaction với dữ liệu nghiệp vụ, rồi publisher đẩy lên RabbitMQ. |
 | Lease | Khoảng thời gian một publisher giữ quyền gửi một bản ghi outbox, để hai publisher không gửi cùng một event. |
 | Processed message | Bản ghi trong `integration.processed_messages` để consumer bỏ qua message đã xử lý (consumer idempotent). |

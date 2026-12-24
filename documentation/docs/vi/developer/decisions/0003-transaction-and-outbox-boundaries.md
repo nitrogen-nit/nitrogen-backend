@@ -61,3 +61,10 @@ event bền vững trong cùng backend.
 - Test repository của module chặn khai báo transaction ở repository.
 - `NoExternalCallInTransactionTest` chặn gọi HTTP/RabbitMQ/S3/MinIO từ method hoặc class có transaction.
 - CI chạy các quy tắc này trong job `backend-architecture-test`.
+
+## Áp dụng trong quản trị tài khoản
+
+Thao tác quản trị phải chạy tuần tự trong lúc gọi Keycloak, nên dùng lease có thời hạn
+(`AdminLeaseRepository`) thay cho lock của transaction. `AdminUserService` gọi Keycloak khi không
+mở transaction nào, rồi mới mở transaction ngắn, xác nhận còn giữ lease và ghi dữ liệu cùng audit.
+Xem [luồng admin]({{ '/developer/services/identity.html' | relative_url }}#admin-accounts).

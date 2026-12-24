@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.nitrogen.platform.security.AuthenticatedUser;
+import vn.nitrogen.platform.security.access.AuthenticatedEndpoint;
 import vn.nitrogen.practice.dto.PracticeAttemptSummary;
 import vn.nitrogen.practice.dto.StartPracticeAttemptRequest;
 import vn.nitrogen.practice.service.PracticeAttemptService;
@@ -34,6 +35,7 @@ public class PracticeAttemptController {
         this.attempts = attempts;
     }
 
+    @AuthenticatedEndpoint
     @PostMapping
     public ResponseEntity<PracticeAttemptSummary> start(
             Authentication authentication,
@@ -43,16 +45,15 @@ public class PracticeAttemptController {
                 .body(summary);
     }
 
+    @AuthenticatedEndpoint
     @GetMapping("/{attemptId}")
     public PracticeAttemptSummary findById(
             Authentication authentication,
             @PathVariable UUID attemptId) {
-
-        UUID currentUserId = AuthenticatedUser.id(authentication);
-
-        return attempts.findById(attemptId, currentUserId);
+        return attempts.findById(attemptId, AuthenticatedUser.principal(authentication));
     }
 
+    @AuthenticatedEndpoint
     @GetMapping
     public List<PracticeAttemptSummary> findRecentByUser(
             Authentication authentication,

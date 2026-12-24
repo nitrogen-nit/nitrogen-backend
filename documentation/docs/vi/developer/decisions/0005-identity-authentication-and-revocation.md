@@ -20,7 +20,7 @@ Nitrogen gồm bốn service `learner`, `authoring`, `delivery`, `notification` 
 ### Xác thực
 - **Keycloak** là OIDC Provider: quản lý credential, session, reset password, MFA, phát access/refresh token. Spring Boot là OAuth2 Resource Server, không tự phát access token hoặc tự triển khai login/password grant.
 - **Web:** `nitrogen-web` là public client, dùng Authorization Code + **PKCE S256**; cấm implicit flow và Resource Owner Password Credentials. Redirect URI/web origin được allowlist theo môi trường.
-- **Service:** `delivery-service` là confidential client dùng **Client Credentials** và secret từ môi trường/secret storage, không commit secret. Scope theo nghiệp vụ, audience theo API đích.
+- **Service:** mỗi service gọi API nội bộ có client riêng (`authoring-service`, `delivery-service`, `notification-service`), là confidential client dùng **Client Credentials** và secret từ môi trường/secret storage, không commit secret. Scope theo nghiệp vụ, audience theo API đích.
 - **API:** xác thực stateless qua `Authorization: Bearer`; không dùng cookie/session để xác thực resource API. Nếu sử dụng BFF/cookie phải đánh giá CSRF.
 
 ### Contract JWT và validation
@@ -30,7 +30,7 @@ Nitrogen gồm bốn service `learner`, `authoring`, `delivery`, `notification` 
 | `iss` | URL realm nitrogen | như user | Phải đúng cấu hình issuer |
 | `sub` | Keycloak user ID | Service account ID | Bắt buộc, khác `users.id` |
 | `aud` | `nitrogen-api` | `nitrogen-learner-internal` | Chứa audience hợp lệ của API đích |
-| `azp` | `nitrogen-web` | `delivery-service` | Thuộc client allowlist |
+| `azp` | `nitrogen-web` | `<service>-service` | Thuộc client allowlist |
 | `nitrogen_principal_type` | `user` | `service` | Đúng loại client |
 | `typ` (payload) | `Bearer` | `Bearer` | Không dùng ID token gọi API |
 | `scope` | `openid profile email` khi yêu cầu | `accounts:read` khi yêu cầu | Ánh xạ thành `SCOPE_*` |
@@ -43,16 +43,16 @@ Nitrogen gồm bốn service `learner`, `authoring`, `delivery`, `notification` 
 
 ### Liên kết định danh và principal
 - Khóa danh tính là **(`iss`, `sub`)**; email không phải khóa danh tính, tuyệt đối không tự động liên kết legacy user chỉ vì trùng email.
-- Learner sở hữu `identity.oauth_accounts` và `identity.users.id`. Liên kết danh tính cần có issuer, unique constraint, xác minh quyền sở hữu trước khi liên kết legacy account và quy trình migration bảo toàn UUID cùng foreign key.
+- Learner sở hữu `identity.oauth_accounts` và `identity.users.id`. `oauth_accounts` ánh xạ identity ngoài tới UUID nghiệp vụ bằng khóa duy nhất theo issuer và subject. Bootstrap greenfield tạo link mới và trả conflict khi email đã thuộc tài khoản khác.
 - `AccountResolver.resolve(jwt)` chuyển (`iss`, `sub`) sang `NitrogenPrincipal(userId, issuer, subject, roles)`, trả `Active(userId)`, `Inactive`, `Unknown`, `Unavailable`. Dùng Keycloak `sub` trực tiếp làm `users.id` trong production bị cấm.
-- Learner resolver đọc DB; service khác dùng projection/tra cứu có nguồn tin cậy. `ClaimAccountResolver` chỉ cho **local/dev/test** nếu bật cấu hình; cấm staging/prod. Nếu không có resolver đáng tin cậy thì từ chối (fail closed).
-- `/api/v1/me` là điểm truy cập hồ sơ của người gọi; khi tạo hồ sơ mới, chỉ sử dụng danh tính có `email_verified=true`, đảm bảo unique (`iss`, `sub`) và ghi user/link/outbox trong cùng transaction.
+- Learner resolver đọc DB; service khác dùng projection/tra cứu có nguồn tin cậy. `ClaimAccountResolver` chỉ cho **test** nếu bật cấu hình; cấm ở mọi môi trường triển khai, kể cả local/dev. Nếu không có resolver đáng tin cậy thì từ chối (fail closed).
+- `/api/v1/me` là điểm truy cập hồ sơ của người gọi; khi tạo hồ sơ mới, chỉ sử dụng danh tính có `email_verified=true`, đảm bảo unique (`iss`, `sub`) và ghi user/link/audit/outbox trong cùng transaction.
 
 ### Phân quyền và thu hồi quyền
 - User principal có `PRINCIPAL_USER`, `ROLE_*`, `SCOPE_*`; service principal chỉ có `SCOPE_*`. `@InternalAccountReadEndpoint` yêu cầu **service principal + SCOPE_accounts:read**, user token kể cả ADMIN không được truy cập.
-- Annotation cho endpoint: `@PublicEndpoint`, `@AuthenticatedEndpoint`, `@TeacherEndpoint`, `@AdminEndpoint`, `@InternalAccountReadEndpoint`; ownership/reviewer kiểm tại service layer qua `AccessPolicy`.
+- Annotation cho endpoint: `@PublicEndpoint`, `@ProfileBootstrapEndpoint`, `@AuthenticatedEndpoint`, `@TeacherEndpoint`, `@AdminEndpoint`, `@InternalAccountReadEndpoint`; ownership/reviewer kiểm tại service layer qua `AccessPolicy`.
 - **Logout/revoke refresh token** ngăn làm mới token; access JWT đã phát hành **có thể hợp lệ tới `exp`**, không đảm bảo thu hồi tức thì.
-- **Khóa tài khoản:** Learner là nguồn trạng thái có thẩm quyền. Các service cập nhật projection qua outbox event, kiểm tra trạng thái qua `AccountResolver`. Projection/cache phải quy định độ trễ tối đa và invalidate khi nhận event; không tra được trạng thái thì fail closed, không cho qua.
+- **Khóa tài khoản.** Learner sở hữu trạng thái tài khoản. Authoring, delivery và notification cập nhật bản sao qua event tài khoản và tra lại learner nếu bản sao thiếu hoặc quá hạn. Giới hạn mặc định là bốn phút, tối đa năm phút. Khi tra cứu thất bại, service từ chối quyền truy cập dựa trên trạng thái quá hạn. `AdminUserService` đổi trạng thái trong learner. `KeycloakSyncJob` đồng bộ enabled/logout sau commit. Các mutation admin kiểm role actor hiện tại qua Keycloak.
 - Role trong JWT có thể cũ tới khi token hết hạn; thay đổi quyền nhạy cảm yêu cầu kiểm tra trạng thái/policy mới hoặc bổ sung cơ chế revocation riêng.
 
 ### HTTP error contract
@@ -61,7 +61,8 @@ Nitrogen gồm bốn service `learner`, `authoring`, `delivery`, `notification` 
 |---|---|---|
 | Không có Bearer token | 401 | Unauthorized |
 | JWT sai chữ ký, hết hạn, sai iss/aud/typ/azp/sub hoặc principal | 401 | `invalid_token` |
-| Account không tồn tại hoặc inactive | 401 | Thông điệp chung, không tiết lộ tài khoản |
+| Danh tính không hoạt động hoặc chưa liên kết ở service ngoài learner | 401 | Lỗi chung |
+| Token người dùng hợp lệ chưa có liên kết tại learner | Tùy endpoint | Cho phép `GET /api/v1/me` tạo hồ sơ khi email đã xác minh. Các endpoint yêu cầu hồ sơ trả 403. |
 | Thiếu scope/role hoặc không có ownership | 403 | `ACCESS_DENIED`; có thể dùng 404 để ẩn resource |
 | Không lấy được trạng thái tài khoản | 503 | Fail closed |
 | Endpoint không tồn tại | 404 | Không chuyển thành 500 |
@@ -84,7 +85,8 @@ sequenceDiagram
     A->>A: RS256/JWKS + iss/aud/exp/typ/azp
     A->>R: resolve(iss, sub)
     R-->>A: Active(users.id) / Inactive / Unknown / Unavailable
-    A-->>W: 2xx / 401 / 403 / 503
+    Note over A: Learner cho user Unknown vào GET /api/v1/me
+    A-->>W: Kết quả theo token, trạng thái và endpoint
 ```
 
 **Refresh và logout**
@@ -141,7 +143,7 @@ flowchart LR
 - Thành phần chịu trách nhiệm: `JwtDecoderConfig` (khởi tạo JWT decoder), `NitrogenJwtValidators` (kiểm claims), `NitrogenJwtAuthenticationConverter` (principal và authorities), `AccountResolver` (ánh xạ danh tính và trạng thái), annotation phân quyền (endpoint access).
 - Kiểm thử xác thực phải bao phủ user token, service token, token không hợp lệ, token hết hạn và scope không đủ; xác minh trạng thái tài khoản và chính sách quyền bằng integration tests.
 - Bảo vệ tính nhất quán của liên kết danh tính qua migration, ràng buộc unique, kiểm thử đồng thời và backfill; áp dụng transactional outbox và projection cho đồng bộ trạng thái.
-- Test liên quan: `OidcResourceServerTest`, `JwtDecoderConfigTest`, `NitrogenJwtAuthenticationConverterTest`, `AccessPolicyTest`; bổ sung integration tests mapping, concurrency, revocation theo từng task.
+- `OidcResourceServerTest`, `JwtDecoderConfigTest`, `NitrogenJwtAuthenticationConverterTest` và `AccessPolicyTest` kiểm tầng platform. `MeBootstrapWebIntegrationTest` có case concurrent provisioning và rollback. Các `AccountReplicaTest` kiểm đường read projection và fallback. Xem [chiến lược kiểm thử]({{ '/developer/testing-and-release.html' | relative_url }}).
 - Xem lại ADR khi thay đổi Identity Provider, dùng cookie BFF hoặc cần immediate access-token revocation.
 
 ## Tham chiếu

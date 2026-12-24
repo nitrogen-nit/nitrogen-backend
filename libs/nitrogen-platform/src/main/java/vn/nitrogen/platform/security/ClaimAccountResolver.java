@@ -4,7 +4,7 @@ import java.util.UUID;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 /**
- * {@link AccountResolver} chỉ dành cho local/dev/test: đọc UUID người dùng thẳng từ một
+ * {@link AccountResolver} chỉ dành cho test: đọc UUID người dùng thẳng từ một
  * claim của token (mặc định {@code sub}).
  *
  * <p>Không tra database nên không biết tài khoản có bị khoá hay không: chỉ trả
@@ -13,7 +13,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
  *
  * <p>Không phải bean. {@link JwtDecoderConfig} chỉ tạo nó khi service không khai báo
  * {@code AccountResolver}, {@code nitrogen.security.jwt.allow-claim-account-resolver=true}
- * và profile là local/dev/test, không phải staging/prod.
+ * và profile là test, không kèm local/dev/staging/prod.
  */
 public final class ClaimAccountResolver implements AccountResolver {
 

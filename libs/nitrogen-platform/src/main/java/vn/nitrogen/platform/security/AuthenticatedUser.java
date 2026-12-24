@@ -49,6 +49,10 @@ public final class AuthenticatedUser {
         if (authentication.getPrincipal() instanceof NitrogenPrincipal principal) {
             return principal.userId();
         }
+        // getName() của token này là sub của Keycloak, thường cũng là UUID: không được coi là user id.
+        if (authentication.getPrincipal() instanceof NitrogenUnprovisionedPrincipal) {
+            throw unauthenticated("The caller has no Nitrogen profile yet.");
+        }
         try {
             return UUID.fromString(authentication.getName());
         } catch (IllegalArgumentException ex) {

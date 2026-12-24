@@ -72,10 +72,15 @@ These have no default outside `local` and must be set for `dev` and `prod`.
 | `NITROGEN_JWT_ISSUER_URI` | Variable | `https://auth.example/realms/nitrogen` | GitHub Environment variable; Hetzner runtime env | Accepted `iss` claim. Required in dev/prod |
 | `NITROGEN_JWT_JWK_SET_URI` | Variable | `https://auth.example/realms/nitrogen/protocol/openid-connect/certs` | GitHub Environment variable; Hetzner runtime env | Public keys for signature checks. Required in dev/prod |
 | `NITROGEN_JWT_AUDIENCE` | Variable | `nitrogen-api` | GitHub Environment variable | Value the `aud` claim must contain. Defaults to `nitrogen-api` |
-| `NITROGEN_JWT_TOKEN_TYPE` | Variable | `Bearer` | — | Accepted `typ` claim; empty skips the check. Defaults to `Bearer` |
-| `NITROGEN_JWT_USER_ID_CLAIM` | Variable | `sub` | — | Claim holding the user id (UUID). Used only by `ClaimAccountResolver` (dev/test, when `allow-claim-account-resolver=true`) |
+| `NITROGEN_JWT_USER_ID_CLAIM` | Variable | `sub` | — | Claim holding the user id (UUID). Used only by `ClaimAccountResolver` (test profile only, when `allow-claim-account-resolver=true`) |
 | `NITROGEN_JWT_USER_CLIENTS` | Variable | `nitrogen-web` | GitHub Environment variable | Clients (`azp`) allowed to send user tokens, comma-separated. Defaults to `nitrogen-web` |
-| `NITROGEN_JWT_SERVICE_CLIENTS` | Variable | `delivery-service` | GitHub Environment variable | Clients (`azp`) allowed to call as a service, comma-separated. Defaults to `delivery-service` |
+| `NITROGEN_JWT_SERVICE_CLIENTS` | Variable | `delivery-service` | GitHub Environment variable | Clients (`azp`) allowed to call as a service, comma-separated. Defaults to `authoring-service`, `delivery-service`, `notification-service` |
+| `NITROGEN_LEARNER_BASE_URL` | Variable | `http://learner.internal:8081` | Authoring, delivery and notification runtime env | Learner internal API. Required in dev/prod |
+| `NITROGEN_LEARNER_TOKEN_URI` | Variable | `https://auth.example/realms/nitrogen/protocol/openid-connect/token` | Authoring, delivery and notification runtime env | Where the service requests its service token. Required in dev/prod |
+| `NITROGEN_LEARNER_CLIENT_SECRET` | Secret | — | One secret per service | Secret of the `<service>-service` client, different for each service. Required in dev/prod. Local: `NITROGEN_<SERVICE>_SERVICE_CLIENT_SECRET` in `.env.local` |
+| `NITROGEN_KEYCLOAK_ADMIN_REALM_URL` | Variable | `http://keycloak:8080/admin/realms/nitrogen` | Learner only | Keycloak Admin API of the realm. Required in dev/prod |
+| `NITROGEN_KEYCLOAK_ADMIN_TOKEN_URI` | Variable | `http://keycloak:8080/realms/nitrogen/protocol/openid-connect/token` | Learner only | Token endpoint for that API. Required in dev/prod |
+| `NITROGEN_KEYCLOAK_ADMIN_CLIENT_SECRET` | Secret | — | Learner only | Secret of the `learner-service` client. Required in dev/prod. Local: `NITROGEN_LEARNER_SERVICE_CLIENT_SECRET` in `.env.local` |
 | `NITROGEN_RABBIT_HOST` | Variable | `rabbitmq.internal` | GitHub Environment variable; AWS SSM `/nitrogen/dev/rabbit/host`; Hetzner runtime env | Spring AMQP |
 | `NITROGEN_RABBIT_PORT` | Variable | `5672` | GitHub Environment variable; AWS SSM `/nitrogen/dev/rabbit/port`; Hetzner runtime env | Spring AMQP |
 | `NITROGEN_RABBIT_USER` | Variable | `nitrogen_app` | GitHub Environment variable; AWS SSM `/nitrogen/dev/rabbit/user`; Hetzner runtime env | Spring AMQP |
@@ -107,6 +112,9 @@ enabled outside a laptop: its default is `http://localhost:4318/v1/traces`.
 | `NITROGEN_OUTBOX_MAX_RETRIES` | `8` | | | | Outbox publisher |
 | `NITROGEN_OUTBOX_RETRY_BASE_DELAY` | `PT5S` | | | | Outbox publisher |
 | `NITROGEN_OUTBOX_RETRY_MAX_DELAY` | `PT15M` | | | | Outbox publisher |
+| `NITROGEN_REPLICA_MAX_STALENESS` | `PT4M` | | | | Authoring, delivery and notification ask learner to refresh older entries. Set a positive duration up to `PT5M`. |
+| `NITROGEN_REPLICA_BACKFILL_ENABLED` | `true` | | | | Replica services (web) copy accounts from learner |
+| `NITROGEN_REPLICA_BACKFILL_INTERVAL` | `PT6H` | | | | Time between successful backfill runs |
 
 Outbox settings are described in [Messaging]({{ '/en/developer/architecture/messaging.html' | relative_url }}).
 
@@ -121,7 +129,7 @@ Outbox settings are described in [Messaging]({{ '/en/developer/architecture/mess
 | `NITROGEN_WEB_HOST` | `localhost` | Same as above |
 | `NITROGEN_RABBIT_MANAGEMENT_PORT` | `15672` | RabbitMQ Management UI host port |
 | `NITROGEN_KEYCLOAK_VERSION` | `26.5.6` | Keycloak image tag in `compose.local.yml` |
-| `NITROGEN_KEYCLOAK_OWNER_PASSWORD` | `NITROGEN_SERVICE_DB_PASSWORD`, then `nitrogen` | Password of the `keycloak_owner` role Keycloak uses to reach `keycloak_db` |
+| `NITROGEN_KEYCLOAK_OWNER_PASSWORD` | `NITROGEN_SERVICE_DB_PASSWORD`, then `nitrogen` | Password Keycloak sends for `keycloak_owner`. The Postgres container initializes the role with `NITROGEN_SERVICE_DB_PASSWORD`, so both values must match unless the role password has been changed in PostgreSQL. |
 | `NITROGEN_KEYCLOAK_ADMIN_USERNAME` | empty | Local Keycloak bootstrap admin user (`KC_BOOTSTRAP_ADMIN_USERNAME`) |
 | `NITROGEN_KEYCLOAK_ADMIN_PASSWORD` | empty | Local Keycloak bootstrap admin password |
 | `NITROGEN_HIBERNATE_SQL_LOG_LEVEL` | `WARN` | `org.hibernate.SQL` level under `local` |
@@ -130,7 +138,6 @@ Outbox settings are described in [Messaging]({{ '/en/developer/architecture/mess
 ## Local Workflow
 
 ```bash
-cp .env.local.example .env.local
 ./scripts/local-up.sh
 ./scripts/local-smoke.sh
 ./scripts/local-down.sh
@@ -138,15 +145,15 @@ cp .env.local.example .env.local
 
 | Script | What it does |
 |---|---|
-| `local-up.sh` | Creates `.env.local` from the example if missing, starts PostgreSQL 16 and RabbitMQ Management, builds and starts learner, authoring, delivery and notification, waits for health, then runs the smoke test |
-| `local-smoke.sh` | Checks PostgreSQL and RabbitMQ, backend liveness/readiness, `/actuator/info`, and that Flyway applied SQL migrations with no failures |
+| `local-up.sh` | Creates `.env.local` from the example if missing, starts PostgreSQL 18 and RabbitMQ Management, builds and starts learner, authoring, delivery and notification, starts the three account-event workers, then runs the smoke test when the containers are healthy |
+| `local-smoke.sh` | Checks PostgreSQL and RabbitMQ, backend liveness/readiness, `/actuator/info`, successful Flyway migrations, the replica tables, and active consumers for the account queues |
 | `local-down.sh` | Stops the Compose stack |
 | `local-reset.sh --yes` | Stops the stack and deletes the PostgreSQL and RabbitMQ volumes |
 | `run-web-dev.sh <service>` | Runs a selected service on the host: `./scripts/run-web-dev.sh delivery`; installs required reactor libraries first (profiles from `SPRING_PROFILES_ACTIVE`, default `web,local`) |
 | `open-browser-when-ready.sh [path]` | Waits for readiness, then opens the browser (default `/swagger-ui.html`, port 8081; set NITROGEN_WEB_PORT for another service) |
 
 PostgreSQL, RabbitMQ and backend ports are bound to `127.0.0.1` only.
-RabbitMQ Management is available at `http://localhost:15672` by default.
+RabbitMQ Management is available at `http://localhost:15672` by default. For Keycloak startup and replica client secrets, see [local setup]({{ '/en/developer/setup.html' | relative_url }}).
 
 ## IntelliJ Run Configuration
 

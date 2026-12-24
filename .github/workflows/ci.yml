@@ -305,7 +305,7 @@ jobs:
       - name: Build shared libraries and generate JaCoCo coverage
         run: >-
           ./mvnw $MAVEN_ARGS
-          -pl libs/nitrogen-common,libs/nitrogen-platform,libs/nitrogen-test-support
+          -pl libs/nitrogen-common,libs/nitrogen-platform,libs/nitrogen-account-replica,libs/nitrogen-test-support
           -am verify
       - name: Configure one SonarQube project for all shared libraries
         env:
@@ -317,7 +317,7 @@ jobs:
           : "${SONAR_PROJECT_KEY_LIBS:?Missing SONAR_PROJECT_KEY_LIBS}"
           : "${SONAR_TOKEN:?Missing SONAR_TOKEN}"
 
-          modules=(libs/nitrogen-common libs/nitrogen-platform libs/nitrogen-test-support)
+          modules=(libs/nitrogen-common libs/nitrogen-platform libs/nitrogen-account-replica libs/nitrogen-test-support)
           sources=()
           tests=()
           binaries=()

@@ -6,13 +6,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import vn.nitrogen.common.error.BusinessException;
 import vn.nitrogen.common.error.ErrorCode;
+import vn.nitrogen.platform.security.NitrogenPrincipal;
 import vn.nitrogen.practice.domain.AttemptKind;
 import vn.nitrogen.practice.domain.AttemptStatus;
 import vn.nitrogen.practice.domain.OriginType;
@@ -38,7 +39,7 @@ class PracticeAttemptServiceTest {
     @BeforeEach
     void setUp() {
         attempts = new StubPracticeAttemptRepository();
-        service = new PracticeAttemptService(attempts.proxy());
+        service = new PracticeAttemptService(attempts.proxy(), new PracticeAttemptAccessPolicy());
     }
 
     @Test
@@ -131,52 +132,29 @@ class PracticeAttemptServiceTest {
 
 
     @Test
-    void returnsAttemptByIdOrNotFound() {
-        UUID userId = UUID.randomUUID();
-        UUID anotherUserId = UUID.randomUUID();
-        UUID originId = UUID.randomUUID();
+    void onlyTheOwnerReadsAnAttempt() {
+        UUID ownerId = UUID.randomUUID();
+        PracticeAttempt existing = attempt(ownerId, UUID.randomUUID(), 4, null);
+        attempts.attemptsById.put(existing.getId(), existing);
 
-        PracticeAttempt existing = attempt(
-                userId,
-                originId,
-                4,
-                null
-        );
-
-        UUID missingId = UUID.nameUUIDFromBytes(
-                "missing".getBytes(StandardCharsets.UTF_8)
-        );
-
-        attempts.attemptsById.put(
-                existing.getId(),
-                existing
-        );
-
-        assertThat(
-                service.findById(existing.getId(), userId)
-                        .attemptNo()
-        ).isEqualTo(4);
-
-        assertThatThrownBy(
-                () -> service.findById(missingId, userId)
-        ).isInstanceOfSatisfying(
-                BusinessException.class,
-                ex -> assertThat(ex.getErrorCode())
-                        .isEqualTo(ErrorCode.ATTEMPT_NOT_FOUND)
-        );
-
-        assertThatThrownBy(
-                () -> service.findById(
-                        existing.getId(),
-                        anotherUserId
-                )
-        ).isInstanceOfSatisfying(
-                BusinessException.class,
-                ex -> assertThat(ex.getErrorCode())
-                        .isEqualTo(ErrorCode.ATTEMPT_NOT_FOUND)
-        );
+        assertThat(service.findById(existing.getId(), principal(ownerId, "STUDENT")).attemptNo()).isEqualTo(4);
+        for (String role : List.of("STUDENT", "TEACHER", "ADMIN")) {
+            assertNotFound(existing.getId(), principal(UUID.randomUUID(), role));
+        }
+        assertNotFound(UUID.randomUUID(), principal(ownerId, "STUDENT"));
     }
 
+    private void assertNotFound(UUID attemptId, NitrogenPrincipal principal) {
+        assertThatThrownBy(() -> service.findById(attemptId, principal))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> {
+                    assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.ATTEMPT_NOT_FOUND);
+                    assertThat(ex).hasMessage("Attempt was not found.");
+                });
+    }
+
+    private static NitrogenPrincipal principal(UUID userId, String role) {
+        return new NitrogenPrincipal(userId, "https://sso.example.test", "subject-" + userId, Set.of(role));
+    }
 
     @Test
     void boundsRecentAttemptLimit() {
@@ -233,17 +211,7 @@ class PracticeAttemptServiceTest {
                 case "findByUserIdAndIdempotencyKey" -> idempotentResponses.isEmpty()
                         ? Optional.empty()
                         : idempotentResponses.removeFirst();
-                case "findByIdAndUserId" -> {
-                    UUID attemptId = (UUID) args[0];
-                    UUID userId = (UUID) args[1];
-
-                    PracticeAttempt attempt = attemptsById.get(attemptId);
-
-                    yield attempt != null
-                            && attempt.getUserId().equals(userId)
-                            ? Optional.of(attempt)
-                            : Optional.empty();
-                }
+                case "findById" -> Optional.ofNullable(attemptsById.get((UUID) args[0]));
                 case "findTop20ByUserIdOrderByStartedAtDesc" -> recentAttempts;
                 case "saveAndFlush" -> save((PracticeAttempt) args[0]);
                 case "toString" -> "StubPracticeAttemptRepository";

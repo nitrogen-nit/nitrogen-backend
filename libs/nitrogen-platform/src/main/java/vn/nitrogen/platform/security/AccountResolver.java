@@ -23,7 +23,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
  *
  * <p>Mỗi service khai báo bean riêng: learner tra database, các service khác tra projection
  * tài khoản. Không có bean thì {@link JwtDecoderConfig} chọn
- * {@link ClaimAccountResolver} (chỉ local/dev/test, khi được bật) hoặc một resolver luôn
+ * {@link ClaimAccountResolver} (chỉ profile test, khi được bật) hoặc một resolver luôn
  * trả {@link Unavailable}.
  */
 @FunctionalInterface

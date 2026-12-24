@@ -17,6 +17,10 @@
 			<groupId>vn.nitrogen</groupId>
 			<artifactId>nitrogen-platform</artifactId>
 		</dependency>
+		<dependency>
+			<groupId>vn.nitrogen</groupId>
+			<artifactId>nitrogen-account-replica</artifactId>
+		</dependency>
 		<!-- ── test ── -->
 		<dependency>
 			<groupId>vn.nitrogen</groupId>
