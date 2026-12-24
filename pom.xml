@@ -37,6 +37,7 @@
 		<module>libs/nitrogen-common</module>
 		<module>libs/nitrogen-platform</module>
 		<module>libs/nitrogen-test-support</module>
+		<module>libs/nitrogen-account-replica</module>
 		<module>services/learner</module>
 		<module>services/authoring</module>
 		<module>services/delivery</module>
@@ -84,6 +85,11 @@
 			<dependency>
 				<groupId>vn.nitrogen</groupId>
 				<artifactId>nitrogen-test-support</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>vn.nitrogen</groupId>
+				<artifactId>nitrogen-account-replica</artifactId>
 				<version>${project.version}</version>
 			</dependency>
 

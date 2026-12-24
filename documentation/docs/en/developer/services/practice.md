@@ -9,7 +9,7 @@ ref: developer/services/practice
 
 # Practice: attempts and grading data
 
-The `practice` module is the only business module of `delivery` (port 8083, database `delivery_db`). It holds attempts, question snapshots, answers and grading history. API specification: `contracts/openapi/nitrogen-api.yaml`, tag `practice-attempts`.
+The `practice` module is the business module of `delivery` (port 8083, database `delivery_db`). It holds attempts, question snapshots, answers and grading history. API specification: `contracts/openapi/nitrogen-api.yaml`, tag `practice-attempts`.
 
 ## API
 
@@ -65,6 +65,10 @@ The database diagram per service is in [system design]({{ '/en/developer/archite
 | `attempt_topic_results` | Per-topic score of each grading run |
 
 Migration and versioning conventions are documented in [Local setup]({{ '/en/developer/setup.html' | relative_url }}#database-and-migrations).
+
+## Account replica (`replica` module)
+
+Delivery recognises the caller from `replica.known_users`; see [Account replica]({{ '/en/developer/security/authentication-and-authorization.html' | relative_url }}#account-replica).
 
 ## Tests
 

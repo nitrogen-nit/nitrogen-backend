@@ -54,7 +54,7 @@ Filter chỉ dùng lại correlation ID của client khi giá trị dài tối �
 và khớp `[A-Za-z0-9][A-Za-z0-9._:-]*`. Giá trị thiếu hoặc không hợp lệ được thay
 bằng UUID tự sinh. Giá trị MDC được xoá trong `finally`.
 
-`CorrelationIdFilter` chạy đầu tiên trong filter chain và ghi một dòng log cho
+`CorrelationIdFilter` đăng ký sớm với `@Order(Ordered.HIGHEST_PRECEDENCE + 10)` và ghi một dòng log cho
 mỗi request: `HTTP request completed method=... path=... status=... durationMs=...`.
 
 Audit log và security event lưu cùng correlation ID, nên có thể lần một request
@@ -62,7 +62,12 @@ từ log tới `administration.audit_logs` và `administration.security_events`.
 
 Khi truyền qua RabbitMQ, dùng trường `MessageEnvelope.correlationId` có sẵn.
 `CorrelationId.currentUuidOrNew()` dành cho producer cần correlation dạng UUID
-lấy từ ngữ cảnh HTTP request hiện tại.
+lấy từ ngữ cảnh HTTP request hiện tại. Nếu header hợp lệ theo regex nhưng không
+phải UUID, audit/HTTP log có thể giữ chuỗi gốc trong khi outbox hoặc HTTP lookup
+nội bộ sinh UUID mới. `LearnerAccountClient.lookup` truyền header correlation.
+`page` không thiết lập header này tường minh. Consumer lưu correlation UUID vào
+`processed_messages`. Có thể tra trạng thái replica theo service, queue và
+`source_version` khi cần đối soát một lần cập nhật.
 
 ## Metric
 
@@ -136,7 +141,6 @@ Chi tiết health mặc định là `when-authorized`, kể cả ở `dev`; `pro
 ## Lệnh local
 
 ```bash
-cp .env.local.example .env.local
 ./scripts/local-up.sh
 ./scripts/local-smoke.sh
 ./scripts/local-down.sh
@@ -157,9 +161,23 @@ dụng ghi log URL backend local sau khi embedded web server khởi động.
 
 ## CI
 
-Job `backend-observability-test` chạy `CorrelationIdFilterTest`,
-`MessageEnvelopeTest`, `ObservabilityEndpointIntegrationTest` (thư viện platform)
-và test `*ApplicationTests` của từng service.
+Trong `.github/workflows/ci.yml`, job `libs` chạy `verify` cho thư viện bị ảnh hưởng,
+bao gồm `CorrelationIdFilterTest`, `MessageEnvelopeTest` và
+`ObservabilityEndpointIntegrationTest` khi platform được verify. Matrix `service`
+chạy `verify` và bước test observability theo module service. Bước này cho phép
+bỏ qua tên test không có trong module đang chọn.
+
+### Đối soát request và event
+
+| Điểm quan sát | Nguồn và cách đọc |
+|---|---|
+| HTTP request | `CorrelationIdFilter`, `SecurityExceptionHandler` và `GlobalExceptionHandler`. Ghép HTTP status, errorCode, correlation ID và log method/path. |
+| Metric theo service | `ObservabilityConfig.commonTags` gắn application, environment, version. Scrape `/actuator/prometheus` từ cổng process tương ứng. |
+| Trace | `nitrogen-defaults.yml` cấu hình trace exporter và sampling. Tìm `traceId`/`spanId` trong log khi context tracing được cấp. |
+| Publish / consume | Đối chiếu `outbox_events` theo status, retry, timestamp và lỗi cuối; `processed_messages` theo consumer/message ID; RabbitMQ theo main/retry/DLQ. |
+| Độ mới account | Đọc `replica.known_users.verified_at` và log `Cannot verify account state with learner`. Readiness có thể vẫn UP khi lookup cần learner hoặc Keycloak bị lỗi. |
+
+Các nguồn này hỗ trợ chẩn đoán hiện tại. SLO end-to-end cho khóa tài khoản và alert theo lag chưa có bằng chứng được thiết lập trong repo backend.
 
 ## Xử lý sự cố
 

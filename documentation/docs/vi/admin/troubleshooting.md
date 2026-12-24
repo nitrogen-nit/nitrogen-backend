@@ -26,26 +26,17 @@ ref: admin/troubleshooting
 | Hibernate schema validation thất bại | Kiểm tra đúng database/profile và migration mới đã chạy; không chuyển sang `ddl-auto=update` để che lỗi. |
 | Testcontainers không tìm thấy Docker | Kiểm tra Docker daemon và context trong cùng môi trường terminal/IDE chạy test. |
 | JaCoCo không đạt sau khi chỉ chạy một nhóm test | Chạy `clean verify` với toàn bộ test; đọc report và bổ sung test cho nhánh logic thiếu. |
-| Sonar từ chối dữ liệu ngoài main, hoặc không xem được kết quả PR vào `dev` | Đúng với gói Free; `backend-sonar` chỉ chạy cho PR vào `main` và push `main`, còn coverage do `backend-coverage` kiểm tra. Xem mục bên dưới. |
+| Sonar từ chối dữ liệu ngoài main, hoặc không xem được kết quả PR vào `dev` | Xem điều kiện của job `sonar` và `sonar-libs` trong Backend CI. JaCoCo chạy ở bước `verify` của các module bị ảnh hưởng. |
 | Sonar báo `HTTP 403` khi tải JRE metadata | `SONAR_TOKEN` hết hạn hoặc bị thu hồi. Tạo token mới ở SonarQube Cloud → **My Account → Access tokens**, rồi cập nhật secret `SONAR_TOKEN` của repository. |
 
-## Giới hạn Sonar trên gói Free
+## Điều kiện chạy Sonar và coverage
 
-Gói Free của SonarQube Cloud chỉ phân tích nhánh chính và PR có đích là nhánh chính. CI xử lý giới hạn này bằng hai job trong `.github/workflows/ci.yml`:
+Workflow `.github/workflows/ci.yml` dùng `changes` để chọn module bị ảnh hưởng. Job `libs` và matrix `service` chạy Maven `verify` cùng ngưỡng JaCoCo. `sonar` và `sonar-libs` cần job kiểm thử tương ứng thành công và chỉ chạy ở push `main`, PR vào `main` từ cùng repo hoặc manual dispatch trên `main`. Job `ci-result` tổng hợp trạng thái workflow. Xem [kiểm thử và phát hành]({{ '/developer/testing-and-release.html' | relative_url }}).
 
-| Job | Chạy khi | Kiểm tra |
-|---|---|---|
-| `backend-coverage` | Mọi PR/push mà Backend CI chạy | `./mvnw verify`: toàn bộ test và ngưỡng JaCoCo |
-| `backend-sonar` | PR vào `main` từ chính repository, push lên `main`, chạy thủ công trên `main` | Phân tích Sonar và Quality Gate |
+## Lỗi xác thực và đồng bộ tài khoản
 
-Điều kiện của `backend-sonar`:
-
-```yaml
-if: >-
-  (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-  (github.event_name == 'pull_request' && github.base_ref == 'main' &&
-   github.event.pull_request.head.repo.full_name == github.repository) ||
-  (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-```
-
-Trong branch rules, đặt `backend-coverage` là required check cho cả `dev` và `main`; chỉ đặt `backend-sonar` là required check cho `main`. Nếu `dev` vẫn yêu cầu `backend-sonar`, PR vào `dev` sẽ chờ một check không bao giờ chạy.
+| Triệu chứng | Điểm kiểm tra |
+|---|---|
+| `401 UNAUTHENTICATED` sau khi login | Kiểm issuer/audience, expiry và `azp`. Đối với delivery, hoàn thành `GET /api/v1/me` trước để learner có link theo `(iss, sub)`. |
+| `503 SERVICE_UNAVAILABLE` ở API có bearer token | Kiểm log tải JWKS hoặc `Cannot verify account state with learner`. Xác nhận learner, Keycloak và secret của client gọi API nội bộ. |
+| Account replica trễ hoặc thiếu | Kiểm worker, `<service>.known-users.v1`, retry/DLQ, và `verified_at` trong database đúng service. Xem [account projection]({{ '/developer/architecture/messaging.html' | relative_url }}#account-projection). |

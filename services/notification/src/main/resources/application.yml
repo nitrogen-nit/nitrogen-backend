@@ -3,7 +3,9 @@
 
 spring:
   config:
-    import: classpath:nitrogen-defaults.yml
+    import:
+      - classpath:nitrogen-defaults.yml
+      - classpath:nitrogen-account-replica.yml
 
 nitrogen:
   service:
@@ -13,3 +15,5 @@ nitrogen:
     database: notification_db
     web-port: 8084
     worker-port: 9084
+    # Chỉ dùng ở local, khi mọi service đọc chung .env.local. Dev/prod đọc NITROGEN_LEARNER_CLIENT_SECRET.
+    learner-client-secret: ${NITROGEN_NOTIFICATION_SERVICE_CLIENT_SECRET:}

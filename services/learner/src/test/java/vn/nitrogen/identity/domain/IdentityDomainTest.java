@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -48,9 +49,20 @@ class IdentityDomainTest {
             assertThat(user.isEmailVerified()).isFalse();
             assertThat(user.getEmailVerifiedAt()).isNull();
             assertThat(user.getLastLoginAt()).isNull();
-            assertThat(user.getRoles()).isEmpty();
             assertThat(user.getRowVersion()).isZero();
             assertThat(user.getDisplayName()).isEqualTo("Learner");
+        }
+
+        @Test
+        void provisionedUserIsActiveVerifiedWithoutPassword() {
+            User user = User.provisioned("  Student@Example.TEST ", "Student", NOW);
+
+            assertThat(user.getEmail()).isEqualTo("student@example.test");
+            assertThat(user.getDisplayName()).isEqualTo("Student");
+            assertThat(user.getStatus()).isEqualTo(UserStatus.ACTIVE);
+            assertThat(user.isEmailVerified()).isTrue();
+            assertThat(user.getEmailVerifiedAt()).isEqualTo(NOW);
+            assertThat(user.getPasswordHash()).isNull();
         }
 
         @Test
@@ -133,24 +145,20 @@ class IdentityDomainTest {
         }
 
         @Test
-        void addRoleAccumulatesDistinctRoles() {
-            User user = newUser();
+        void unlockRestoresTheStateBeforeTheLock() {
+            User verified = User.provisioned("a@x.vn", "A", NOW);
+            User unverified = User.registerPending("b@x.vn", "B", "hash");
 
-            user.addRole("LEARNER");
-            user.addRole("ADMIN");
-            user.addRole("LEARNER");
+            for (User user : List.of(verified, unverified)) {
+                user.lock();
+                assertThat(user.getStatus()).isEqualTo(UserStatus.LOCKED);
+                assertThat(user.isBlocked()).isTrue();
+                user.unlock();
+                assertThat(user.isBlocked()).isFalse();
+            }
 
-            assertThat(user.getRoles()).containsExactlyInAnyOrder("LEARNER", "ADMIN");
-        }
-
-        @Test
-        void exposesRolesAsImmutableCopy() {
-            User user = newUser();
-            user.addRole("LEARNER");
-
-            assertThatThrownBy(() -> user.getRoles().add("ADMIN"))
-                    .isInstanceOf(UnsupportedOperationException.class);
-            assertThat(user.getRoles()).containsExactly("LEARNER");
+            assertThat(verified.getStatus()).isEqualTo(UserStatus.ACTIVE);
+            assertThat(unverified.getStatus()).isEqualTo(UserStatus.PENDING);
         }
 
         @Test

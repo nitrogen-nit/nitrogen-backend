@@ -54,6 +54,7 @@ Repository trở thành Maven multi-module:
 |---|---|
 | `libs/nitrogen-common` | `vn.nitrogen.common`: shared kernel |
 | `libs/nitrogen-platform` | `vn.nitrogen.platform` và `vn.nitrogen.integration` (outbox, processed messages), `nitrogen-defaults.yml`, migration của `integration` |
+| `libs/nitrogen-account-replica` | `vn.nitrogen.replica`: account projection trong authoring, delivery và notification |
 | `libs/nitrogen-test-support` | `nitrogen.testing.*`: Testcontainers base, test profile, quy tắc ArchUnit và Flyway |
 | `services/learner` | `identity`, `administration`, `progress`, `flashcard` |
 | `services/authoring` | `curriculum`, `chemistry`, `content`, `assessment`, `examination`, `simulation` |
@@ -65,7 +66,7 @@ Keycloak chạy như thành phần hạ tầng riêng, với database `keycloak_
 Quy tắc:
 
 1. **Mỗi service một database.** Database local: `learner_db`,
-   `authoring_db`, `delivery_db`. Mỗi database có
+   `authoring_db`, `delivery_db` và `notification_db`. Mỗi database có
    `flyway_history` riêng. Migration của service chỉ được tạo và tham chiếu schema
    của module thuộc service đó; schema `integration` được thư viện platform tạo
    trong mọi database.
@@ -78,20 +79,15 @@ Quy tắc:
    `identity` vì đây là cùng một bounded context. Service khác cần audit thì
    hoặc có bảng audit riêng, hoặc publish event để learner tiêu thụ; đó là một
    quyết định riêng.
-5. **Service không gọi learner để biết người gọi.** User id của request đã xác thực
-   đọc qua `AuthenticatedUser.id(...)` trong platform; `AccountResolver` ánh xạ
-   `(iss, sub)` của token thành `users.id` và trạng thái tài khoản. Module practice không còn hỏi identity
-   user có tồn tại hay không, `StartPracticeAttemptRequest` không còn trường
-   `userId`, `GET /api/v1/practice-attempts` liệt kê attempt của chính người gọi,
-   và khoá ngoại `fk_attempt_user` bị gỡ. `@ModuleReference("identity")` trên
-   `PracticeAttempt.userId` được giữ để ghi lại tham chiếu logic.
-6. **Cấu hình dùng chung.** `nitrogen-defaults.yml` trong thư viện platform chứa
-   những gì trước đây nằm trong `application*.yml`, gộp thành một file nhiều
-   document. `application.yml` của từng service import file này và chỉ khai báo
-   `nitrogen.service.{name,database,web-port,worker-port}`, riêng learner khai
-   báo thêm `nitrogen.security.public-post-endpoints`. Giá trị được import thắng
-   giá trị của file import, nên khác biệt giữa các service phải đi qua các
-   placeholder này.
+5. **Phân giải người gọi tại security boundary.** `AccountResolver` ánh xạ
+   `(iss, sub)` thành UUID nghiệp vụ và trạng thái. Learner tra database gốc. Các service
+   còn lại dùng bản sao, tra API learner khi bản sao thiếu hoặc quá hạn. Domain
+   `practice` đọc UUID qua `AuthenticatedUser`. `PracticeAttempt.userId` giữ
+   `@ModuleReference("identity")` để ghi lại tham chiếu logic.
+6. **Cấu hình dùng chung.** Mỗi `application.yml` import `nitrogen-defaults.yml`
+   và khai báo tên, database và cổng. Learner khai báo public POST, internal audience
+   và principal chưa có hồ sơ. Authoring, delivery, notification import thêm cấu hình
+   `nitrogen-account-replica.yml` cùng secret theo deployment.
 7. **Simulation definitions thuộc authoring.** Các chức năng thực thi mô phỏng có thể được tách theo boundary runtime sau một ADR riêng.
 
 Tên package không đổi, nên `vn.nitrogen.<module>` giữ nguyên và Spring Modulith
@@ -101,13 +97,13 @@ vẫn kiểm ranh giới module bên trong từng service.
 
 - Mỗi service một image: `ghcr.io/nitrogen-nit/nitrogen-backend/<service>`, build từ một
   `Dockerfile` với `--build-arg SERVICE=<service>`.
-- Compose local chạy một container cho mỗi service trên cổng 8081–8084, dùng một
+- Compose local chạy web container trên cổng 8081–8084 và worker account cho authoring, delivery, notification. Stack dùng một
   container PostgreSQL chứa database của từng service (`scripts/postgres-init`). Mỗi database
   có role `<service>_owner` (Flyway) và `<service>_app` (runtime, không DDL) riêng. Volume local
   có sẵn không tự chạy lại script khởi tạo database. Hãy giữ dữ liệu cần thiết rồi
   tạo và migrate database một cách tường minh; reset chỉ là lựa chọn khi dữ liệu
   local không cần giữ.
-- Khi tách dữ liệu từ database dùng chung sang các database riêng, migration phải giữ dữ liệu và thay khóa ngoại xuyên service bằng tham chiếu UUID logic. Không sửa migration Flyway đã áp dụng trên môi trường dùng chung; dùng migration mới và kiểm tra checksum.
+- Checkout greenfield được kiểm bằng Flyway từ database rỗng. Tham chiếu qua service dùng UUID logic. Migration Flyway đã áp dụng giữ nguyên checksum.
 - Keycloak phát token; mỗi service bật JWT resource server khi có
   `nitrogen.security.jwt.issuer-uri` và tự kiểm token bằng JWKS.
 - Ngưỡng coverage áp dụng theo từng Maven module.

@@ -1,0 +1,38 @@
+# Cấu hình module replica, dùng chung cho authoring, delivery và notification. Service nạp file
+# này qua `spring.config.import`, sau nitrogen-defaults.yml, và chỉ khai báo `nitrogen.service.*`.
+
+nitrogen:
+  replica:
+    # Trạng thái tài khoản chưa được xác nhận lại trong khoảng này thì hỏi learner trước khi cho
+    # qua. Giữ cam kết khoá ≤ 5 phút kể cả khi event bị trễ hoặc mất; không được vượt PT5M.
+    max-staleness: ${NITROGEN_REPLICA_MAX_STALENESS:PT4M}
+    backfill:
+      enabled: ${NITROGEN_REPLICA_BACKFILL_ENABLED:true}
+      interval: ${NITROGEN_REPLICA_BACKFILL_INTERVAL:PT6H}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+
+nitrogen:
+  learner:
+    base-url: ${NITROGEN_LEARNER_BASE_URL:http://localhost:8081}
+    token-uri: ${NITROGEN_LEARNER_TOKEN_URI:http://localhost:8180/realms/nitrogen/protocol/openid-connect/token}
+    client-id: ${NITROGEN_LEARNER_CLIENT_ID:${nitrogen.service.name}-service}
+    # Lấy từ Keycloak Admin Console. Để trống thì không gọi được learner: user chưa có bản sao nhận 503.
+    client-secret: ${NITROGEN_LEARNER_CLIENT_SECRET:${nitrogen.service.learner-client-secret:}}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev | prod
+
+nitrogen:
+  learner:
+    base-url: ${NITROGEN_LEARNER_BASE_URL}
+    token-uri: ${NITROGEN_LEARNER_TOKEN_URI}
+    client-id: ${NITROGEN_LEARNER_CLIENT_ID:${nitrogen.service.name}-service}
+    client-secret: ${NITROGEN_LEARNER_CLIENT_SECRET}

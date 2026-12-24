@@ -17,6 +17,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.CannotCreateTransactionException;
 import vn.nitrogen.identity.domain.OAuthAccount;
 import vn.nitrogen.identity.domain.User;
 import vn.nitrogen.identity.repository.OAuthAccountRepository;
@@ -83,6 +84,16 @@ class LearnerAccountResolverTest {
     void shouldReturnUnavailableWhenDatabaseFails() {
         when(repository.findWithUserByIssuerAndProviderSubject(ISSUER, SUBJECT))
                 .thenThrow(new DataAccessResourceFailureException("Database unavailable"));
+
+        AccountResolver.Resolution result = resolver.resolve(createJwt(ISSUER, SUBJECT));
+
+        assertThat(result).isInstanceOf(AccountResolver.Unavailable.class);
+    }
+
+    @Test
+    void connectionFailureIsUnavailable() {
+        when(repository.findWithUserByIssuerAndProviderSubject(ISSUER, SUBJECT))
+                .thenThrow(new CannotCreateTransactionException("db down"));
 
         AccountResolver.Resolution result = resolver.resolve(createJwt(ISSUER, SUBJECT));
 

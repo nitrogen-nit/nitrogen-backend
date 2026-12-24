@@ -23,7 +23,7 @@ Nitrogen consists of `learner`, `authoring`, `delivery` and `notification` (ADR 
 
 - **Keycloak** is the OIDC Provider for credentials, sessions, password resets, MFA and access/refresh tokens. Spring Boot services are OAuth2 Resource Servers; they must not issue access tokens or implement a new password login.
 - **Web:** public client `nitrogen-web` uses Authorization Code + **PKCE S256**. Implicit and Resource Owner Password Credentials grants are forbidden. Redirect URIs and allowed origins must be explicitly configured per environment.
-- **Service-to-service:** confidential `delivery-service` uses OAuth2 **Client Credentials**, narrow business scopes and target API audiences. Secrets belong in the environment or secret storage, never Git.
+- **Service-to-service:** each service calling an internal API has its own confidential client (`authoring-service`, `delivery-service`, `notification-service`) and uses OAuth2 **Client Credentials**, narrow business scopes and target API audiences. Secrets belong in the environment or secret storage, never Git.
 - APIs are stateless and accept `Authorization: Bearer` access tokens, not authentication cookies. Introducing a BFF/cookies requires a new CSRF/session review.
 
 ### JWT validation contract
@@ -33,7 +33,7 @@ Nitrogen consists of `learner`, `authoring`, `delivery` and `notification` (ADR 
 | `iss` | Keycloak realm URL | Same | Exact configured issuer |
 | `sub` | Keycloak user ID | Service account ID | Required; distinct from `users.id` |
 | `aud` | `nitrogen-api` | `nitrogen-learner-internal` | Audience of target API |
-| `azp` | `nitrogen-web` | `delivery-service` | Client allowlist |
+| `azp` | `nitrogen-web` | `<service>-service` | Client allowlist |
 | `nitrogen_principal_type` | `user` | `service` | Must match client type |
 | `typ` (payload) | `Bearer` | `Bearer` | An ID token cannot call APIs |
 | `scope` | Requested OIDC scopes | `accounts:read` when requested | `SCOPE_*` authorities |
@@ -49,7 +49,7 @@ Nitrogen consists of `learner`, `authoring`, `delivery` and `notification` (ADR 
 - External identity is the pair **(`iss`, `sub`)**, never email alone. Email may change or be unverified; matching emails do not authorize implicit legacy-account linking.
 - Learner owns `identity.oauth_accounts` and `identity.users.id`. Identity linking requires issuer-aware uniqueness, proof of account ownership before legacy linking, and migration that preserves existing UUIDs and foreign keys.
 - `AccountResolver.resolve(jwt)` maps the pair to `NitrogenPrincipal(userId, issuer, subject, roles)`, returning `Active(userId)`, `Inactive`, `Unknown`, or `Unavailable`. Keycloak `sub` must not be substituted for `users.id` in production.
-- Learner uses an authoritative DB resolver; other services need a trusted projection or explicitly designed lookup. `ClaimAccountResolver` is allowed only in **local/dev/test** behind a flag, never staging/prod. Missing authoritative resolution fails closed.
+- Learner uses an authoritative DB resolver; other services need a trusted projection or explicitly designed lookup. `ClaimAccountResolver` is allowed only in **test** behind a flag, never in a deployed environment, local/dev included. Missing authoritative resolution fails closed.
 - `/api/v1/me` accesses the caller's profile. New profile provisioning requires `email_verified=true`, uniqueness on (`iss`, `sub`), and atomic writes for users, identity links and outbox events.
 
 ### Authorization and revocation
@@ -57,7 +57,7 @@ Nitrogen consists of `learner`, `authoring`, `delivery` and `notification` (ADR 
 - User principals hold `PRINCIPAL_USER`, `ROLE_*`, `SCOPE_*`; service principals hold `SCOPE_*` only. `@InternalAccountReadEndpoint` requires a **service principal plus SCOPE_accounts:read**; even an ADMIN user token cannot call it.
 - Controller annotations express public, authenticated, teacher, admin or internal-service access. Ownership/reviewer policies are applied at the service layer using `AccessPolicy`.
 - **Logout/refresh revocation** prevents refresh; an already-issued JWT **may remain valid until `exp`**. No immediate access-token invalidation guarantee is made.
-- **Account suspension:** Learner owns authoritative account state. Outbox events and status projections inform other services' `AccountResolver` implementations. Define a maximum projection/cache staleness and invalidate on events. If reliable state is unavailable, fail closed.
+- **Account suspension.** Learner owns account state. Authoring, delivery and notification use a replica fed by account events, with a learner lookup when the entry is missing or older than the configured limit. The default is four minutes and the maximum is five. A lookup failure cannot authorize access based on stale state.
 - Role claims may stay stale until JWT expiry. Sensitive permission changes require current state/policy checks or an additional revocation mechanism.
 
 ### HTTP error contract
@@ -66,7 +66,8 @@ Nitrogen consists of `learner`, `authoring`, `delivery` and `notification` (ADR 
 |---|---|---|
 | Missing bearer token | 401 | Unauthenticated |
 | Invalid signature, expiry, issuer/audience/type/client/subject | 401 | `invalid_token` |
-| Unknown or inactive identity mapping | 401 | Generic message; no account enumeration |
+| Inactive identity, or an unlinked identity outside learner | 401 | Generic error |
+| Valid user token for an unlinked identity in learner | Depends on endpoint | Allow `GET /api/v1/me` to create the profile with verified email. Other endpoints that require a provisioned profile return 403. |
 | Missing scope/role/ownership | 403 | `ACCESS_DENIED`; ownership rules may return 404 to hide resources |
 | Authoritative account status unavailable | 503 | Fail closed |
 | Unmapped endpoint | 404 | Do not translate to 500 |

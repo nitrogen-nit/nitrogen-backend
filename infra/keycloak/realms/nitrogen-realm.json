@@ -2,17 +2,78 @@
   "realm": "nitrogen",
   "enabled": true,
   "displayName": "Nitrogen Realm Local",
+  "loginTheme": "nitrogen",
+  "emailTheme": "nitrogen-local",
   "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "registrationAllowed": true,
+  "verifyEmail": true,
+  "resetPasswordAllowed": true,
+  "passwordPolicy": "length(10) and notUsername and notEmail",
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 10,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 43200,
+  "eventsEnabled": true,
+  "eventsExpiration": 2592000,
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": false,
+  "browserFlow": "nitrogen browser",
+  "resetCredentialsFlow": "nitrogen reset credentials",
+  "smtpServer": {
+    "host": "mailpit",
+    "port": "1025",
+    "from": "no-reply@nitrogen.local",
+    "fromDisplayName": "Nitrogen",
+    "auth": "false",
+    "ssl": "false",
+    "starttls": "false"
+  },
+  "defaultRole": {
+    "name": "default-roles-nitrogen",
+    "composite": true,
+    "composites": { "realm": ["offline_access", "uma_authorization", "STUDENT"] }
+  },
   "revokeRefreshToken": true,
   "refreshTokenMaxReuse": 0,
   "roles": {
     "realm": [
+      { "name": "uma_authorization" },
       { "name": "STUDENT" },
-      { "name": "TEACHER" },
-      { "name": "ADMIN" }
+      { "name": "mfa-required", "description": "Must sign in with a one-time code" },
+      { "name": "TEACHER", "composite": true, "composites": { "realm": ["mfa-required"] } },
+      { "name": "ADMIN", "composite": true, "composites": { "realm": ["mfa-required"] } },
+      {
+        "name": "default-roles-nitrogen",
+        "composite": true,
+        "composites": { "realm": ["offline_access", "uma_authorization", "STUDENT"] }
+      }
     ]
   },
+  "users": [
+    {
+      "username": "service-account-learner-service",
+      "enabled": true,
+      "serviceAccountClientId": "learner-service",
+      "clientRoles": { "realm-management": ["view-users", "manage-users"] }
+    }
+  ],
   "clients": [
+    {
+      "clientId": "learner-service",
+      "description": "Learner calls the Admin API to lock accounts and assign roles",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
+    },
     {
       "clientId": "nitrogen-web",
       "enabled": true,
@@ -46,6 +107,59 @@
           "protocolMapper": "oidc-audience-mapper",
           "config": {
             "included.custom.audience": "nitrogen-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        { "name": "sub", "protocol": "openid-connect", "protocolMapper": "oidc-sub-mapper",
+          "config": { "access.token.claim": "true", "introspection.token.claim": "true" } },
+        { "name": "email", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": { "user.attribute": "email", "claim.name": "email", "jsonType.label": "String",
+            "access.token.claim": "true", "id.token.claim": "true", "userinfo.token.claim": "true" } },
+        { "name": "email verified", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": { "user.attribute": "emailVerified", "claim.name": "email_verified", "jsonType.label": "boolean",
+            "access.token.claim": "true", "id.token.claim": "true", "userinfo.token.claim": "true" } },
+        { "name": "username", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": { "user.attribute": "username", "claim.name": "preferred_username", "jsonType.label": "String",
+            "access.token.claim": "true", "id.token.claim": "true", "userinfo.token.claim": "true" } },
+        { "name": "full name", "protocol": "openid-connect", "protocolMapper": "oidc-full-name-mapper",
+          "config": { "access.token.claim": "true", "id.token.claim": "true", "userinfo.token.claim": "true" } },
+        { "name": "realm roles", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": { "claim.name": "realm_access.roles", "jsonType.label": "String", "multivalued": "true",
+            "access.token.claim": "true", "id.token.claim": "false" } }
+      ]
+    },
+    {
+      "clientId": "authoring-service",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "optionalClientScopes": ["accounts:read"],
+      "protocolMappers": [
+        {
+          "name": "nitrogen-service-principal",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper",
+          "config": {
+            "claim.name": "nitrogen_principal_type",
+            "claim.value": "service",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "learner-internal-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "nitrogen-learner-internal",
             "access.token.claim": "true",
             "id.token.claim": "false"
           }
@@ -88,7 +202,110 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "notification-service",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "optionalClientScopes": ["accounts:read"],
+      "protocolMappers": [
+        {
+          "name": "nitrogen-service-principal",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper",
+          "config": {
+            "claim.name": "nitrogen_principal_type",
+            "claim.value": "service",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "learner-internal-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "nitrogen-learner-internal",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
     }
+  ],
+  "authenticationFlows": [
+    {
+      "alias": "nitrogen browser",
+      "description": "Password, then a one-time code for roles that need it",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "auth-cookie", "authenticatorFlow": false, "requirement": "ALTERNATIVE", "priority": 10 },
+        { "authenticator": "identity-provider-redirector", "authenticatorFlow": false, "requirement": "ALTERNATIVE", "priority": 20 },
+        { "flowAlias": "nitrogen forms", "authenticatorFlow": true, "requirement": "ALTERNATIVE", "priority": 30 }
+      ]
+    },
+    {
+      "alias": "nitrogen forms",
+      "description": "Username, password and one-time code",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "auth-username-password-form", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 10 },
+        { "flowAlias": "nitrogen required otp", "authenticatorFlow": true, "requirement": "CONDITIONAL", "priority": 20 },
+        { "flowAlias": "nitrogen optional otp", "authenticatorFlow": true, "requirement": "CONDITIONAL", "priority": 30 }
+      ]
+    },
+    {
+      "alias": "nitrogen required otp",
+      "description": "TEACHER and ADMIN; sets up the code at first sign-in",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "conditional-user-role", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 10, "authenticatorConfig": "nitrogen mfa required" },
+        { "authenticator": "auth-otp-form", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 20 }
+      ]
+    },
+    {
+      "alias": "nitrogen optional otp",
+      "description": "Everyone else who turned the code on",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "conditional-user-role", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 10, "authenticatorConfig": "nitrogen mfa not required" },
+        { "authenticator": "conditional-user-configured", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 20 },
+        { "authenticator": "auth-otp-form", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 30 }
+      ]
+    },
+    {
+      "alias": "nitrogen reset credentials",
+      "description": "Resets the password only, never the one-time code",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "reset-credentials-choose-user", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 10 },
+        { "authenticator": "reset-credential-email", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 20, "authenticatorConfig": "nitrogen reset signs in again" },
+        { "authenticator": "reset-password", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 30 }
+      ]
+    }
+  ],
+  "authenticatorConfig": [
+    { "alias": "nitrogen mfa required", "config": { "condUserRole": "mfa-required", "negate": "false" } },
+    { "alias": "nitrogen mfa not required", "config": { "condUserRole": "mfa-required", "negate": "true" } },
+    { "alias": "nitrogen reset signs in again", "config": { "force-login": "true" } }
   ],
   "clientScopes": [
     {
@@ -97,6 +314,23 @@
       "attributes": {
         "include.in.token.scope": "true"
       }
+    },
+    { "name": "sub", "protocol": "openid-connect", "protocolMapper": "oidc-sub-mapper",
+      "config": { "access.token.claim": "true", "introspection.token.claim": "true" } },
+    { "name": "email", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-property-mapper",
+      "config": { "user.attribute": "email", "claim.name": "email", "jsonType.label": "String",
+        "access.token.claim": "true", "id.token.claim": "true", "userinfo.token.claim": "true" } },
+    { "name": "email verified", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-property-mapper",
+      "config": { "user.attribute": "emailVerified", "claim.name": "email_verified", "jsonType.label": "boolean",
+        "access.token.claim": "true", "id.token.claim": "true", "userinfo.token.claim": "true" } },
+    { "name": "username", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-property-mapper",
+      "config": { "user.attribute": "username", "claim.name": "preferred_username", "jsonType.label": "String",
+        "access.token.claim": "true", "id.token.claim": "true", "userinfo.token.claim": "true" } },
+    { "name": "full name", "protocol": "openid-connect", "protocolMapper": "oidc-full-name-mapper",
+      "config": { "access.token.claim": "true", "id.token.claim": "true", "userinfo.token.claim": "true" } },
+    { "name": "realm roles", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-realm-role-mapper",
+      "config": { "claim.name": "realm_access.roles", "jsonType.label": "String", "multivalued": "true",
+        "access.token.claim": "true", "id.token.claim": "false" }
     }
   ]
 }

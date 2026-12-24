@@ -22,3 +22,29 @@ nitrogen:
       # audience này; token người dùng vẫn dùng nitrogen.security.jwt.audience (nitrogen-api).
       # Chỉ có hiệu lực khi resource server bật (dev/prod có issuer-uri).
       service-audiences: nitrogen-learner-internal
+      allow-unprovisioned-users: true
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+
+nitrogen:
+  keycloak-admin:
+    realm-url: ${NITROGEN_KEYCLOAK_ADMIN_REALM_URL:http://localhost:8180/admin/realms/nitrogen}
+    token-uri: ${NITROGEN_KEYCLOAK_ADMIN_TOKEN_URI:http://localhost:8180/realms/nitrogen/protocol/openid-connect/token}
+    # Lấy từ Keycloak Admin Console. Để trống thì khoá vẫn có hiệu lực ở Nitrogen, chưa sang Keycloak.
+    client-secret: ${NITROGEN_KEYCLOAK_ADMIN_CLIENT_SECRET:${NITROGEN_LEARNER_SERVICE_CLIENT_SECRET:}}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev | prod
+
+nitrogen:
+  keycloak-admin:
+    realm-url: ${NITROGEN_KEYCLOAK_ADMIN_REALM_URL}
+    token-uri: ${NITROGEN_KEYCLOAK_ADMIN_TOKEN_URI}
+    client-secret: ${NITROGEN_KEYCLOAK_ADMIN_CLIENT_SECRET}

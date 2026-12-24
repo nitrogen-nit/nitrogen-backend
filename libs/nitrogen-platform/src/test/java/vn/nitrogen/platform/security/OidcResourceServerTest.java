@@ -40,10 +40,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -62,6 +66,7 @@ class OidcResourceServerTest {
     private static final String UNAVAILABLE_SUBJECT = "unavailable-subject";
     private static final UUID LINKED_USER_ID = UUID.fromString("7f0c8f8e-1c2d-4a51-9b0e-3a7d2b6c9e01");
     private static HttpServer jwks;
+    private static volatile boolean jwksAvailable = true;
     private static RSAKey signingKey;
     private static RSAKey otherKey;
     private AnnotationConfigWebApplicationContext context;
@@ -74,6 +79,11 @@ class OidcResourceServerTest {
         byte[] body = new JWKSet(signingKey.toPublicJWK()).toString().getBytes(StandardCharsets.UTF_8);
         jwks = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         jwks.createContext("/certs", exchange -> {
+            if (!jwksAvailable) {
+                exchange.sendResponseHeaders(503, -1);
+                exchange.close();
+                return;
+            }
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, body.length);
             try (var output = exchange.getResponseBody()) {
@@ -119,7 +129,34 @@ class OidcResourceServerTest {
 
     @Test
     void rejectsMissingCredentials() throws Exception {
-        mvc.perform(get("/protected-test")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/protected-test"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("WWW-Authenticate", startsWith("Bearer")))
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                .andExpect(jsonPath("$.errorCode").value("UNAUTHENTICATED"));
+    }
+
+    @Test
+    void invalidTokenKeepsBearerChallengeAndReturnsProblem() throws Exception {
+        mvc.perform(get("/protected-test").header("Authorization", "Bearer not-a-jwt"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("WWW-Authenticate", containsString("invalid_token")))
+                .andExpect(jsonPath("$.errorCode").value("UNAUTHENTICATED"))
+                .andExpect(jsonPath("$.detail").value("Authentication is required."));
+    }
+
+    @Test
+    void returns503WhenJwksCannotBeLoaded() throws Exception {
+        String bearer = token(ISSUER, AUDIENCE, Instant.now().plusSeconds(300), LINKED_SUBJECT, signingKey);
+        jwksAvailable = false;
+        try {
+            mvc.perform(get("/protected-test").header("Authorization", "Bearer " + bearer))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(header().doesNotExist("WWW-Authenticate"))
+                    .andExpect(jsonPath("$.errorCode").value("SERVICE_UNAVAILABLE"));
+        } finally {
+            jwksAvailable = true;
+        }
     }
 
     @Test
@@ -265,7 +302,9 @@ class OidcResourceServerTest {
                 UNAVAILABLE_SUBJECT,
                 signingKey);
 
-        request(bearer, 503);
+        mvc.perform(get("/protected-test").header("Authorization", "Bearer " + bearer))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.errorCode").value("SERVICE_UNAVAILABLE"));
     }
     @RestController
     static class ProtectedController {

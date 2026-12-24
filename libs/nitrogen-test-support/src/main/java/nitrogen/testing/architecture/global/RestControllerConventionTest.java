@@ -22,4 +22,10 @@ public abstract class RestControllerConventionTest extends AbstractArchitectureT
         ArchitectureRules.restControllerMethodsShouldNotExposeEntities(ROOT_PACKAGE)
                 .check(productionClasses);
     }
+
+    @Test
+    void endpointsShouldDeclareExactlyOneAccessAnnotation() {
+        ArchitectureRules.endpointsShouldDeclareExactlyOneAccessAnnotation(ROOT_PACKAGE + ".platform.security.access")
+                .check(productionClasses);
+    }
 }

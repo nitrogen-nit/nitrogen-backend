@@ -1,13 +1,11 @@
 package vn.nitrogen.platform.security;
 
-import jakarta.servlet.http.HttpServletResponse;
-import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
+import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -15,10 +13,10 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.AuthenticationEntryPointFailureHandler;
 
 import java.util.Arrays;
 
@@ -79,12 +77,12 @@ public class SecurityConfig {
             ObjectProvider<JwtDecoder> jwtDecoder,
             ObjectProvider<NitrogenJwtAuthenticationConverter> converter)
             throws Exception {
+        AuthenticationEntryPoint entryPoint = new ProblemAuthenticationEntryPoint();
         if (jwtDecoder.getIfAvailable() != null) {
-            AuthenticationEntryPoint resourceServerEntryPoint = getResourceServerEntryPoint();
-
             http.oauth2ResourceServer(resourceServer -> resourceServer
                     .jwt(jwt -> jwt.jwtAuthenticationConverter(converter.getObject()))
-                    .authenticationEntryPoint(resourceServerEntryPoint));
+                    .authenticationEntryPoint(entryPoint)
+                    .withObjectPostProcessor(reportDependencyFailuresTo(entryPoint)));
         }
         if (publicPostEndpoints.length > 0) {
             http.authorizeHttpRequests(auth -> auth
@@ -110,29 +108,26 @@ public class SecurityConfig {
                 // Security trả 403 cho anonymous, khiến client không phân biệt được
                 // "chưa đăng nhập" với "đăng nhập rồi nhưng không đủ quyền".
                 .exceptionHandling(handling -> handling
-                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                        .authenticationEntryPoint(entryPoint))
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .build();
     }
 
     /**
-     * Entry point của resource server: 503 không body khi không tra được trạng thái tài khoản
-     * ({@link AccountResolutionUnavailableException}); còn lại giao cho
-     * {@link BearerTokenAuthenticationEntryPoint} (401 kèm {@code WWW-Authenticate}).
+     * Không tải được JWKS thì Spring Security ném {@code AuthenticationServiceException}, và mặc
+     * định ném tiếp ra ngoài filter thành 500. Giao cho entry point để trả 503.
      */
-    private static @NonNull AuthenticationEntryPoint getResourceServerEntryPoint() {
-        var bearerEntryPoint = new BearerTokenAuthenticationEntryPoint();
-
-        AuthenticationEntryPoint resourceServerEntryPoint =
-                (request, response, failure) -> {
-                    if (failure instanceof AccountResolutionUnavailableException) {
-                        response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
-                        return;
-                    }
-
-                    bearerEntryPoint.commence(request, response, failure);
-                };
-        return resourceServerEntryPoint;
+    private static ObjectPostProcessor<BearerTokenAuthenticationFilter> reportDependencyFailuresTo(
+            AuthenticationEntryPoint entryPoint) {
+        return new ObjectPostProcessor<>() {
+            @Override
+            public <O extends BearerTokenAuthenticationFilter> O postProcess(O filter) {
+                var failureHandler = new AuthenticationEntryPointFailureHandler(entryPoint);
+                failureHandler.setRethrowAuthenticationServiceException(false);
+                filter.setAuthenticationFailureHandler(failureHandler);
+                return filter;
+            }
+        };
     }
 }

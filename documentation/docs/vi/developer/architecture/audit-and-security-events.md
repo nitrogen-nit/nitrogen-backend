@@ -15,7 +15,7 @@ Module `administration` sở hữu hai luồng ghi nhận dùng chung cho mọi 
 | | Audit log | Security event |
 |---|---|---|
 | Bảng | `administration.audit_logs` | `administration.security_events` |
-| Ghi nhận | Ai đã làm gì với đối tượng nào | Sự kiện bảo mật: đăng nhập, đăng ký, xác minh email, khoá tài khoản, truy cập trái phép, rate limit |
+| Ghi nhận | Ai đã làm gì với đối tượng nào | Runtime native registration và email verification. Enum còn dành mã cho đăng nhập, khóa tài khoản, truy cập trái phép và rate limit. |
 | Facade | `AuditApi` | `SecurityEventApi` |
 | Transaction | `MANDATORY` — phải nằm trong transaction của hành động được audit | `REQUIRES_NEW` — commit độc lập với transaction gọi |
 | Ai đọc | Chỉ module `administration` | Chỉ module `administration` |
@@ -68,6 +68,18 @@ Tập giá trị được khoá bằng CHECK constraint trong DB; thêm giá tr�
 Tra cứu: `SecurityEventApi.findByActor(actorId, from, to, limit)`, `findByCorrelationId(correlationId)`, `findByEventType(eventType, limit)`.
 
 Index: `(actor_id, occurred_at DESC)`, `(event_type, occurred_at DESC)`, `(correlation_id)`, `(ip_address, occurred_at DESC)`.
+
+## Nguồn ghi trong runtime
+
+| Tác vụ | Audit action / security event | Ranh giới ghi |
+|---|---|---|
+| Native registration | `USER_REGISTERED`, `REGISTRATION_SUCCESS` hoặc `REGISTRATION_DUPLICATE_EMAIL` | Audit cùng transaction tạo user. Security event sau commit hoặc sau khi nhánh duplicate được xác định. |
+| Native email verification | `USER_EMAIL_VERIFIED`, `EMAIL_VERIFICATION_SUCCESS` hoặc `EMAIL_VERIFICATION_FAILURE` | Audit cùng transaction consume token và xác minh user khi cần. Security event ghi riêng. |
+| JIT provisioning | `USER_PROVISIONED` | Cùng transaction user, OAuth link và outbox. |
+| Admin lock/unlock | `USER_LOCKED`, `USER_UNLOCKED` | Cùng transaction đổi status, outbox và yêu cầu đồng bộ Keycloak. |
+| Admin grant/revoke | `USER_ROLE_GRANTED`, `USER_ROLE_REVOKED` hoặc hậu tố `_UNCONFIRMED` | Role thay đổi ở Keycloak. Service commit audit `_UNCONFIRMED` trước khi trả 503 nếu không xác định được kết quả. |
+
+Các facade `AuditApi` và `SecurityEventApi` đi qua `AuditService`/`SecurityEventService` và repository trong cùng learner. Xem luồng [quản trị tài khoản]({{ '/developer/services/identity.html' | relative_url }}#admin-accounts). Keycloak realm bật event logging của IdP; những event này chưa được nhập vào bảng `administration.security_events` qua backend.
 
 ## Che dữ liệu nhạy cảm
 

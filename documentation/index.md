@@ -16,9 +16,11 @@ Tài liệu phát triển và vận hành cho cấu trúc Maven multi-module hi�
 | Hiểu cấu trúc service và thư viện | [Kiến trúc hệ thống]({{ '/developer/architecture/overview.html' | relative_url }}) |
 | Setup Docker, chạy một service hoặc debug bằng IntelliJ | [Setup local]({{ '/developer/setup.html' | relative_url }}) |
 | Nhận task, tạo nhánh, commit và mở PR | [Quy trình phát triển]({{ '/developer/development-process.html' | relative_url }}) |
-| Cấu hình xác thực và hiểu giới hạn hiện tại | [Authentication và authorization]({{ '/developer/security/authentication-and-authorization.html' | relative_url }}) |
+| Cấu hình xác thực và kiểm tra quyền truy cập endpoint | [Authentication và authorization]({{ '/developer/security/authentication-and-authorization.html' | relative_url }}) |
 | Chạy test, xem coverage và CI | [Kiểm thử và phát hành]({{ '/developer/testing-and-release.html' | relative_url }}) |
-| Tra dữ liệu của từng dịch vụ | [Service/module ownership]({{ '/developer/architecture/module-ownership.html' | relative_url }}) |
+| Tra thiết kế module và ER diagram từng database | [Service/module ownership]({{ '/developer/architecture/module-ownership.html' | relative_url }}) |
+| Theo dõi event và đồng bộ account | [Messaging và account projection]({{ '/developer/architecture/messaging.html' | relative_url }}) |
+| Tra REST, internal API và mã lỗi | [API catalog]({{ '/developer/guidelines/rest-api-conventions.html' | relative_url }}#api-contract-audit) |
 | Hiểu API và dữ liệu của một service | [Identity]({{ '/developer/services/identity.html' | relative_url }}), [Practice]({{ '/developer/services/practice.html' | relative_url }}) |
 | Tra nghĩa một thuật ngữ | [Thuật ngữ]({{ '/developer/glossary.html' | relative_url }}) |
 | Biết vì sao kiến trúc như hiện tại | [Quyết định kiến trúc]({{ '/developer/decisions/index.html' | relative_url }}) |

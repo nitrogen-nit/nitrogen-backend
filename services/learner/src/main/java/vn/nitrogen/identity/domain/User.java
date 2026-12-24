@@ -1,21 +1,15 @@
 package vn.nitrogen.identity.domain;
 
-import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
-import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.JoinColumn;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
-import java.util.HashSet;
 import java.util.Locale;
-import java.util.Set;
 import vn.nitrogen.common.domain.AbstractIdentifiableEntity;
 
 @Entity
@@ -57,15 +51,6 @@ public class User extends AbstractIdentifiableEntity {
     @Column(name = "last_login_at")
     private Instant lastLoginAt;
 
-    @ElementCollection(fetch = FetchType.LAZY)
-    @CollectionTable(
-            schema = "identity",
-            name = "user_roles",
-            joinColumns = @JoinColumn(name = "user_id")
-    )
-    @Column(name = "role", nullable = false, length = 64)
-    private Set<String> roles = new HashSet<>();
-
     protected User() {
     }
 
@@ -77,6 +62,14 @@ public class User extends AbstractIdentifiableEntity {
 
     public static User active(String email, String displayName) {
         return new User(email, displayName, UserStatus.ACTIVE);
+    }
+
+    /** User tạo từ Keycloak qua /me: email đã được Keycloak xác minh, không có mật khẩu ở Nitrogen. */
+    public static User provisioned(String email, String displayName, Instant emailVerifiedAt) {
+        User user = new User(email, displayName, UserStatus.ACTIVE);
+        user.emailVerified = true;
+        user.emailVerifiedAt = emailVerifiedAt;
+        return user;
     }
 
     /**
@@ -137,21 +130,26 @@ public class User extends AbstractIdentifiableEntity {
         return lastLoginAt;
     }
 
-    /** Bản sao bất biến — gọi {@link #addRole} để thêm role, đừng sửa set trả về. */
-    public Set<String> getRoles() {
-        return Set.copyOf(roles);
-    }
-
-    public void addRole(String role) {
-        roles.add(role);
-    }
-
     public boolean isActive() {
         return status == UserStatus.ACTIVE;
     }
 
     public void disable() {
         status = UserStatus.DISABLED;
+    }
+
+    public void lock() {
+        status = UserStatus.LOCKED;
+    }
+
+    /** Mở khoá không thay cho xác minh email: tài khoản chưa xác minh trở về {@code PENDING}. */
+    public void unlock() {
+        status = emailVerified ? UserStatus.ACTIVE : UserStatus.PENDING;
+    }
+
+    /** Bị quản trị viên chặn; khác với {@code PENDING} là chưa xác minh email. */
+    public boolean isBlocked() {
+        return status == UserStatus.LOCKED || status == UserStatus.DISABLED;
     }
 
     /** Đặt lại mật khẩu đã băm. Băm là việc của tầng service, không phải domain. */

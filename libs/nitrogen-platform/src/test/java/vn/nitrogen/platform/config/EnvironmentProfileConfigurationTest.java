@@ -213,14 +213,15 @@ class EnvironmentProfileConfigurationTest {
     }
 
     @Test
-    void localProfileHasNoJwtResourceServer() {
+    void localProfilePointsJwtAtLocalKeycloak() {
         contextRunner
                 .withPropertyValues(
                         "spring.profiles.active=web,local",
                         "nitrogen.service.name=learner",
                         "nitrogen.service.database=learner_db")
                 .run(context -> assertThat(context.getEnvironment()
-                        .containsProperty("nitrogen.security.jwt.issuer-uri")).isFalse());
+                        .getProperty("nitrogen.security.jwt.issuer-uri"))
+                        .isEqualTo("http://localhost:8180/realms/nitrogen"));
     }
 
     @Test

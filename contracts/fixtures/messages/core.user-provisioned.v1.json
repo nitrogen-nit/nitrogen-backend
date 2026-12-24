@@ -1,0 +1,18 @@
+{
+  "messageId": "0198f000-0000-7000-8000-0000000000a1",
+  "messageType": "core.UserProvisioned",
+  "schemaVersion": 1,
+  "correlationId": "0198f000-0000-7000-8000-0000000000c1",
+  "causationId": null,
+  "aggregateType": "User",
+  "aggregateId": "0198f000-0000-7000-8000-000000000001",
+  "occurredAt": "2026-12-24T00:00:00Z",
+  "payload": {
+    "userId": "0198f000-0000-7000-8000-000000000001",
+    "issuer": "https://auth.example.test/realms/nitrogen",
+    "subject": "5b1c9f0e-6a0b-4c55-9d0c-2f3f0f7f9a11",
+    "status": "ACTIVE",
+    "version": 0,
+    "provisionedAt": "2026-12-24T00:00:00Z"
+  }
+}

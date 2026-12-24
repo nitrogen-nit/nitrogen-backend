@@ -47,7 +47,9 @@ import java.util.UUID;
  *
  * <p>Kết quả của {@link AccountResolver}: {@code Inactive} và {@code Unknown} ⇒ 401
  * {@code invalid_token} với cùng thông điệp; {@code Unavailable} ⇒
- * {@link AccountResolutionUnavailableException} ⇒ 503.
+ * {@link AccountResolutionUnavailableException} ⇒ 503. Khi {@code allow-unprovisioned-users}
+ * bật, {@code Unknown} ⇒ {@link NitrogenUnprovisionedToken} chỉ có authority
+ * {@code PRINCIPAL_UNPROVISIONED}, không mang role hay scope nào của token.
  */
 public class NitrogenJwtAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
 
@@ -62,6 +64,7 @@ public class NitrogenJwtAuthenticationConverter implements Converter<Jwt, Abstra
     private final String userAudience;
     private final Set<String> serviceAudiences;
     private final JwtGrantedAuthoritiesConverter scopes = new JwtGrantedAuthoritiesConverter();
+    private final boolean allowUnprovisionedUsers;
 
     /**
      * @param accounts       tra tài khoản cho token người dùng
@@ -70,13 +73,16 @@ public class NitrogenJwtAuthenticationConverter implements Converter<Jwt, Abstra
      * @param userAudience   audience bắt buộc của token người dùng ({@code nitrogen-api})
      * @param serviceAudiences audience chấp nhận cho token service (API nội bộ của service
      *                       này); rỗng thì service không nhận token service nào
+     * @param allowUnprovisionedUsers cho token hợp lệ chưa có hồ sơ đi tiếp để gọi endpoint tạo hồ sơ
      */
     public NitrogenJwtAuthenticationConverter(
             AccountResolver accounts,
             Set<String> userClients,
             Set<String> serviceClients,
             String userAudience,
-            Set<String> serviceAudiences) {
+            Set<String> serviceAudiences,
+            boolean allowUnprovisionedUsers) {
+        this.allowUnprovisionedUsers = allowUnprovisionedUsers;
         this.accounts = accounts;
         this.userClients = Set.copyOf(userClients);
         this.serviceClients = Set.copyOf(serviceClients);
@@ -106,7 +112,14 @@ public class NitrogenJwtAuthenticationConverter implements Converter<Jwt, Abstra
         if ("user".equals(principalType)
                 && userClients.contains(clientId)
                 && hasAnyAudience(jwt, Set.of(userAudience))) {
-            UUID userId = switch (accounts.resolve(jwt)) {
+            AccountResolver.Resolution resolution = accounts.resolve(jwt);
+            if (resolution instanceof AccountResolver.Unknown && allowUnprovisionedUsers) {
+                var unprovisioned = new NitrogenUnprovisionedPrincipal(
+                        jwt.getClaimAsString(JwtClaimNames.ISS), jwt.getSubject());
+                return new NitrogenUnprovisionedToken(unprovisioned, jwt,
+                        List.of(new SimpleGrantedAuthority(NitrogenUnprovisionedToken.AUTHORITY)));
+            }
+            UUID userId = switch (resolution) {
                 case AccountResolver.Active active -> active.userId();
                 case AccountResolver.Inactive ignored ->
                         throw new InvalidBearerTokenException("Account is unavailable");
@@ -140,8 +153,8 @@ public class NitrogenJwtAuthenticationConverter implements Converter<Jwt, Abstra
         return authorities;
     }
 
-    /** Role Nitrogen trong token, viết hoa, không tiền tố, không lặp. Package-private để test gọi thẳng. */
-    static Set<String> roles(Jwt jwt) {
+    /** Role Nitrogen trong token, viết hoa, không tiền tố, không lặp. Keycloak là nguồn duy nhất của role. */
+    public static Set<String> roles(Jwt jwt) {
         Set<String> roles = new LinkedHashSet<>();
         Map<String, Object> realmAccess = jwt.getClaimAsMap(REALM_ACCESS_CLAIM);
         if (realmAccess != null && realmAccess.get(ROLES_CLAIM) instanceof Collection<?> values) {

@@ -2,6 +2,7 @@
 layout: default
 permalink: /en/about/overview.html
 title: "Nitrogen overview"
+last_reviewed: 2026-12-25
 lang: en
 ref: about/overview
 ---
@@ -12,9 +13,12 @@ Nitrogen is a learning and exam-preparation platform for Vietnamese high school 
 
 ## Scope
 
-learner manages accounts/profiles, audit/security events, learning progress and flashcards. authoring holds the curriculum, chemistry data, content, question bank and exam definition modules. delivery manages practice attempts and grading data. notification sends email in response to events from other services.
+- Learner creates profiles from Keycloak accounts and stores audit and security events.
+- Authoring stores curricula and validates the grade, chapter, lesson and topic hierarchy.
+- Delivery lets learners create and read their own practice attempts.
+- Notification consumes account events to maintain its local replica. Email delivery from backend events is still unimplemented.
 
-These business areas do not mean every feature is finished. The identity module in learner has registration and email verification; authoring and the progress/flashcard modules of learner have schema only, no business code yet. The detailed status is on the [documentation home]({{ '/en/' | relative_url }}) and in the [system architecture]({{ '/en/developer/architecture/overview.html' | relative_url }}).
+The [module ownership guide]({{ '/en/developer/architecture/module-ownership.html' | relative_url }}) lists the schemas and tables in each service.
 
 ## Reading by role
 

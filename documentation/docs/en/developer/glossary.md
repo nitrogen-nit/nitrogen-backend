@@ -45,7 +45,7 @@ Shared vocabulary for Nitrogen source code, APIs and documentation. Preserve enu
 | Facade | A class in a module's `api` package that implements `ModuleApi`. Only other modules in the same service may call it. |
 | Named interface | A package a module publishes to other modules (`api`, `dto`, `events`), declared with `@NamedInterface`. |
 | Module reference | A UUID column pointing at data of another module or service, without a foreign key; marked with `@ModuleReference`. |
-| Shared library | A library under `libs/`: `nitrogen-common`, `nitrogen-platform`, `nitrogen-test-support`. Services depend only on libraries, never on each other. |
+| Shared library | A library under `libs/`: `nitrogen-common`, `nitrogen-platform`, `nitrogen-account-replica`, `nitrogen-test-support`. Services depend only on libraries, never on each other. |
 | Outbox | Table `integration.outbox_events`: events are written in the same transaction as business data, then the publisher sends them to RabbitMQ. |
 | Lease | The period during which one publisher holds the right to send an outbox row, so two publishers never send the same event. |
 | Processed message | A row in `integration.processed_messages` that lets a consumer skip messages it already handled (idempotent consumer). |

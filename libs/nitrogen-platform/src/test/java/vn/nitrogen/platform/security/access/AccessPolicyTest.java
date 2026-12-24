@@ -1,5 +1,6 @@
 package vn.nitrogen.platform.security.access;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -19,6 +20,19 @@ class AccessPolicyTest {
         @Override
         protected UUID ownerOf(UUID resource) {
             return resource;
+        }
+    };
+
+    /** Reviewer là OTHER_ID; chủ cũng nằm trong danh sách để kiểm việc tự duyệt. */
+    private final AccessPolicy<UUID> reviewed = new AccessPolicy<>() {
+        @Override
+        protected UUID ownerOf(UUID resource) {
+            return resource;
+        }
+
+        @Override
+        protected Set<UUID> reviewersOf(UUID resource) {
+            return Set.of(OTHER_ID, resource);
         }
     };
 
@@ -49,6 +63,35 @@ class AccessPolicyTest {
         assertThatThrownBy(() -> policy.requireRead(student, OWNER_ID))
                 .isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> policy.requireModify(student, OWNER_ID))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void assignedReviewerCanReadAndReviewButNotModify() {
+        var reviewer = principal(OTHER_ID, "TEACHER");
+
+        assertThat(reviewed.canRead(reviewer, OWNER_ID)).isTrue();
+        assertThat(reviewed.canModify(reviewer, OWNER_ID)).isFalse();
+        assertThatCode(() -> reviewed.requireReview(reviewer, OWNER_ID)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void onlyAnAssignedTeacherOrAdminWhoIsNotTheOwnerCanReview() {
+        assertThat(reviewed.canReview(principal(OTHER_ID, "ADMIN"), OWNER_ID)).isTrue();
+
+        assertDenied(principal(UUID.randomUUID(), "TEACHER"));   // không được phân công
+        assertDenied(principal(UUID.randomUUID(), "ADMIN"));     // không được phân công
+        assertDenied(principal(OTHER_ID, "STUDENT"));            // đã mất role
+        assertDenied(principal(OWNER_ID, "TEACHER"));            // tự duyệt bài của mình
+    }
+
+    @Test
+    void nobodyCanReviewWhenTheResourceHasNoReviewers() {
+        assertThat(policy.canReview(principal(OTHER_ID, "ADMIN"), OWNER_ID)).isFalse();
+    }
+
+    private void assertDenied(NitrogenPrincipal principal) {
+        assertThatThrownBy(() -> reviewed.requireReview(principal, OWNER_ID))
                 .isInstanceOf(BusinessException.class);
     }
 

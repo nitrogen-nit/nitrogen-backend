@@ -33,7 +33,7 @@ import java.util.Set;
  *                    {@code audience}
  * @param allowClaimAccountResolver cho phép {@link JwtDecoderConfig} dùng
  *                    {@link ClaimAccountResolver} khi service không khai báo
- *                    {@link AccountResolver}; chỉ có hiệu lực ở profile local/dev/test
+ *                    {@link AccountResolver}; chỉ có hiệu lực ở profile test
  */
 @Validated
 @ConfigurationProperties("nitrogen.security.jwt")
@@ -46,7 +46,8 @@ public record NitrogenJwtProperties(
         Set<String> userClients,
         Set<String> serviceClients,
         Set<String> serviceAudiences,
-        @DefaultValue("false") boolean allowClaimAccountResolver) {
+        @DefaultValue("false") boolean allowClaimAccountResolver,
+        @DefaultValue("false") boolean allowUnprovisionedUsers) {
 
     public NitrogenJwtProperties {
         userClients = userClients == null ? Set.of() : Set.copyOf(userClients);

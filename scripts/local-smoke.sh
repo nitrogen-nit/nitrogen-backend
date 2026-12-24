@@ -57,6 +57,18 @@ flyway_has_sql_migrations() {
   [[ "${migration_count}" -gt 0 ]]
 }
 
+# Queue tài khoản của service có worker đang nghe.
+account_queue_consumed() {
+  compose exec -T rabbitmq rabbitmqctl -q list_queues name consumers \
+    | awk -v queue="$1.known-users.v1" '$1 == queue && $2 > 0 {found = 1} END {exit !found}'
+}
+
+known_users_exists() {
+  local result
+  result="$(postgres_query "$1" "SELECT to_regclass('replica.known_users') IS NOT NULL;" | tr -d '[:space:]')"
+  [[ "${result}" == "t" ]]
+}
+
 retry_until "PostgreSQL connection" 120 postgres_ready
 retry_until "RabbitMQ readiness" 120 rabbit_ready
 for service in "${NITROGEN_SERVICES[@]}"; do
@@ -69,4 +81,9 @@ for service in "${NITROGEN_SERVICES[@]}"; do
   retry_until "${service} Flyway successful migrations" 120 flyway_migrations_successful "${database}"
   retry_until "${service} Flyway SQL migrations" 120 flyway_has_sql_migrations "${database}"
   retry_until "${service} info endpoint" 120 http_ok "${base_url}/actuator/info"
+done
+
+for service in "${NITROGEN_WORKER_SERVICES[@]}"; do
+  retry_until "${service} account replica table" 60 known_users_exists "$(service_database "${service}")"
+  retry_until "${service} account event consumer" 120 account_queue_consumed "${service}"
 done

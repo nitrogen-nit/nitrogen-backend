@@ -28,11 +28,16 @@ repositories, services and REST surface. Other modules may call only `api`,
 | | | `assessment` | `assessment` | Schema only, no tables |
 | | | `examination` | `examination` | Schema only, no tables |
 | | | `simulation` | `simulation` | Schema only, no tables |
+| | | `replica` | `replica` | `known_users` |
 | `delivery` | `delivery_db` | `practice` | `practice` | `practice_attempts`, `attempt_items`, `exercise_responses`, `grading_runs`, `attempt_topic_results` |
+| | | `replica` | `replica` | `known_users` |
 | `notification` | `notification_db` | `email` | `email` | Schema only, no tables |
+| | | `replica` | `replica` | `known_users` |
 | every service | its own | `integration` | `integration` | `outbox_events`, `processed_messages` (one set per database) |
 
 The mapping lives in `NitrogenModules.SERVICE_MODULES` (`libs/nitrogen-test-support`).
+
+The `curriculum` module models `GRADE → CHAPTER → LESSON → TOPIC`. `CurriculumNodeService` validates parent types when adding or moving a node and keeps moves within the same curriculum and grade.
 
 ## Encapsulation inside a service
 
@@ -42,6 +47,7 @@ Each module owns its domain, repository, service and web packages. Only api, dto
 
 - Service migrations live under `services/<service>/src/main/resources/db/migration/<module>/`.
 - `integration` migrations live under `libs/nitrogen-platform/src/main/resources/db/migration/integration/` and run in every service database.
+- `replica` migrations live under `libs/nitrogen-account-replica/src/main/resources/db/migration/replica/` and run in the authoring, delivery and notification databases.
 - File name convention is `V<timestamp>__<module>_<description>.sql`.
 - Version numbers are unique across the whole repository.
 - A migration writes only to its owner schema.
@@ -53,6 +59,7 @@ Cross-service references must not use database foreign keys or joins; JPA object
 | Owner | Logical reference | How it is kept consistent |
 |---|---|---|
 | `practice.practice_attempts.user_id` | `identity.users(id)` | UUID read through `AuthenticatedUser`, mapped by `AccountResolver` from the token's `(iss, sub)`; no foreign key |
+| `replica.known_users.user_id` | `identity.users(id)` | `core.User*` events, plus lookup and backfill through learner's internal API; ordered by `source_version` |
 
 ## Module dependencies
 

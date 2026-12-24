@@ -42,6 +42,16 @@ class AuthenticatedUserTest {
     }
 
     @Test
+    void rejectsUnprovisionedUserEvenWhenSubjectIsUuid() {
+        var principal = new NitrogenUnprovisionedPrincipal("https://issuer.test", UUID.randomUUID().toString());
+        var token = new NitrogenUnprovisionedToken(principal, null, List.of());
+
+        assertThatThrownBy(() -> AuthenticatedUser.id(token))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.UNAUTHENTICATED));
+    }
+
+    @Test
     void rejectsSubjectThatIsNotUserId() {
         UsernamePasswordAuthenticationToken token =
                 UsernamePasswordAuthenticationToken.authenticated("not-a-uuid", null, List.of());

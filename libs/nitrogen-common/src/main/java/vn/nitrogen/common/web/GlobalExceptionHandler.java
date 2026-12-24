@@ -8,10 +8,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.ServletRequestBindingException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import vn.nitrogen.common.error.BusinessException;
 import vn.nitrogen.common.error.ErrorCode;
 
@@ -66,6 +70,32 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ProblemDetail handleUnreadableMessage(HttpMessageNotReadableException ex) {
         return validationProblem("Request body is invalid.");
+    }
+
+    /** Path variable, query hoặc header thiếu, sai kiểu, hoặc ngoài khoảng cho phép. */
+    @ExceptionHandler({
+            ServletRequestBindingException.class,
+            MethodArgumentTypeMismatchException.class,
+            HandlerMethodValidationException.class})
+    public ProblemDetail handleInvalidParameter(Exception ex) {
+        return validationProblem("Request parameter is missing or invalid.");
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ProblemDetail handleNoResource(NoResourceFoundException ex) {
+        return problem(ErrorCode.NOT_FOUND, "Resource not found.");
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ProblemDetail handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
+        return problem(ErrorCode.METHOD_NOT_ALLOWED, "HTTP method is not supported for this resource.");
+    }
+
+    private static ProblemDetail problem(ErrorCode code, String detail) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(code.status(), detail);
+        problem.setType(URI.create(PROBLEM_BASE + code.name().toLowerCase()));
+        problem.setProperty("errorCode", code.name());
+        return problem;
     }
 
     @ExceptionHandler(Exception.class)
