@@ -31,6 +31,9 @@ class KeycloakAdminClientRealmTest {
                     .withCopyFileToContainer(
                             MountableFile.forHostPath("../../infra/keycloak/realms/nitrogen-realm.json"),
                             "/opt/keycloak/data/import/nitrogen-realm.json")
+                    .withCopyFileToContainer(
+                            MountableFile.forHostPath("../../infra/keycloak/password-blacklists/common-passwords.txt"),
+                            "/opt/keycloak/data/password-blacklists/common-passwords.txt")
                     .withCommand("start-dev", "--import-realm")
                     .withExposedPorts(8080)
                     .waitingFor(Wait.forHttp("/realms/nitrogen").withStartupTimeout(Duration.ofMinutes(3)));
