@@ -231,4 +231,83 @@ Keycloak runs at [http://localhost:8180](http://localhost:8180), uses `keycloak_
 | `nitrogen-web` | Public, Authorization Code + PKCE | User tokens, `aud=nitrogen-api` |
 | `authoring-service`, `delivery-service`, `notification-service` | Confidential, client credentials | Service tokens, `aud=nitrogen-learner-internal`, scope `accounts:read` |
 
+## Login policy
+
+Keycloak validates passwords, temporarily locks accounts and records login events; services do not implement login. The configuration lives in `infra/keycloak/realms/nitrogen-realm.json`.
+
+### Passwords
+
+| Rule | Value |
+|---|---|
+| Length | 12–128 characters |
+| Must not equal | Username, email |
+| Denylist | `infra/keycloak/password-blacklists/common-passwords.txt`, case-insensitive |
+
+Uppercase letters, digits and special characters are not required. The policy applies only when a password is set or changed; existing passwords keep working until the next change.
+
+### Temporary lockout
+
+| Situation | Result |
+|---|---|
+| 5 failures | Locked for 5 minutes |
+| 10 failures | Locked for 10 minutes |
+| 15 or more failures | Locked for 15 minutes (maximum) |
+| 2 failures less than 1 second apart | Locked for 1 minute, even below 5 failures |
+| 12 hours without a new failure | Counter resets to 0 |
+
+A locked account cannot start a new session even with the correct password. A wrong password, an unknown account and a locked account all return the same message, so account state is not disclosed. This lockout does not change `identity.users.status`; `DISABLED` is a separate business-level lock.
+
+### Unlocking
+
+An account unlocks by itself when the lock expires. To unlock it earlier, open the Admin Console → realm `nitrogen` → **Users** → select the user → turn off **Temporarily locked**. Alternatively, use `kcadm`:
+
+```bash
+docker compose --env-file .env.local -f compose.local.yml exec -T keycloak sh -c \
+  '/opt/keycloak/bin/kcadm.sh config credentials --config /tmp/kcadm.config \
+     --server http://localhost:8080 --realm master \
+     --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"'
+
+docker compose --env-file .env.local -f compose.local.yml exec -T keycloak \
+  /opt/keycloak/bin/kcadm.sh get users -r nitrogen --config /tmp/kcadm.config \
+  -q username=<username> -q exact=true --fields id,username
+
+docker compose --env-file .env.local -f compose.local.yml exec -T keycloak \
+  /opt/keycloak/bin/kcadm.sh delete attack-detection/brute-force/users/<user-id> \
+  -r nitrogen --config /tmp/kcadm.config
+```
+
+### Login events
+
+Events are kept in the Keycloak database for 30 days and written to the container log:
+
+| Event | Log level |
+|---|---|
+| `LOGIN` | INFO, through `KC_SPI_EVENTS_LISTENER__JBOSS_LOGGING__SUCCESS_LEVEL=info` |
+| `LOGIN_ERROR` | WARN; a locked account has `error="user_temporarily_disabled"` |
+| `USER_DISABLED_BY_TEMPORARY_LOCKOUT` | INFO |
+
+Events contain no passwords. The `username` field records exactly what the user typed, so it can contain an email address; mask it before shipping logs to a central system.
+
+### Applying to a running realm
+
+Import does not overwrite an existing realm. Mount the `password-blacklists` directory and restart Keycloak **first**, because the policy must be able to read the file. Then review the differences before applying them:
+
+```bash
+docker compose --env-file .env.local -f compose.local.yml up -d keycloak
+
+export KEYCLOAK_ADMIN_USERNAME=... KEYCLOAK_ADMIN_PASSWORD=...
+scripts/keycloak-apply.py
+scripts/keycloak-apply.py --apply
+```
+
+`keycloak-apply.py` syncs every security setting in the realm file, not only the login policy, so read the differences carefully before adding `--apply`.
+
+### Verification
+
+```bash
+./scripts/verify-keycloak-login-policy.sh
+```
+
+The script runs against a throwaway Keycloak container, requires Docker and Python 3, and does not touch local data.
+
 See also [Identity]({{ '/en/developer/services/identity.html' | relative_url }}) and [REST conventions]({{ '/en/developer/guidelines/rest-api-conventions.html' | relative_url }}).

@@ -358,4 +358,83 @@ Keycloak chạy ở [http://localhost:8180](http://localhost:8180), dùng databa
 | `nitrogen-web` | Public, Authorization Code + PKCE | Token người dùng, `aud=nitrogen-api` |
 | `authoring-service`, `delivery-service`, `notification-service` | Confidential, client credentials | Token service, `aud=nitrogen-learner-internal`, scope `accounts:read` |
 
+## Chính sách đăng nhập
+
+Keycloak kiểm tra mật khẩu, khóa tạm tài khoản và ghi event đăng nhập; service không tự viết login. Cấu hình nằm trong `infra/keycloak/realms/nitrogen-realm.json`.
+
+### Mật khẩu
+
+| Luật | Giá trị |
+|---|---|
+| Độ dài | 12–128 ký tự |
+| Không được trùng | Username, email |
+| Danh sách cấm | `infra/keycloak/password-blacklists/common-passwords.txt`, không phân biệt hoa thường |
+
+Không bắt buộc chữ hoa, số hay ký tự đặc biệt. Policy chỉ áp dụng khi đặt hoặc đổi mật khẩu; mật khẩu cũ vẫn dùng được tới lần đổi tiếp theo.
+
+### Khóa tạm
+
+| Tình huống | Kết quả |
+|---|---|
+| Sai 5 lần | Khóa 5 phút |
+| Sai 10 lần | Khóa 10 phút |
+| Sai từ 15 lần | Khóa 15 phút (tối đa) |
+| Sai 2 lần cách nhau dưới 1 giây | Khóa 1 phút, dù chưa đủ 5 lần |
+| 12 giờ không có lần sai mới | Bộ đếm về 0 |
+
+Khi bị khóa, nhập đúng mật khẩu cũng không tạo được phiên mới. Sai mật khẩu, tài khoản không tồn tại và tài khoản bị khóa đều trả cùng một thông báo để không lộ trạng thái tài khoản. Khóa tạm này không thay đổi `identity.users.status`; `DISABLED` là khóa nghiệp vụ riêng.
+
+### Mở khóa
+
+Tài khoản tự mở khi hết thời gian khóa. Để mở sớm, vào Admin Console → realm `nitrogen` → **Users** → chọn user → tắt **Temporarily locked**. Hoặc dùng `kcadm`:
+
+```bash
+docker compose --env-file .env.local -f compose.local.yml exec -T keycloak sh -c \
+  '/opt/keycloak/bin/kcadm.sh config credentials --config /tmp/kcadm.config \
+     --server http://localhost:8080 --realm master \
+     --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"'
+
+docker compose --env-file .env.local -f compose.local.yml exec -T keycloak \
+  /opt/keycloak/bin/kcadm.sh get users -r nitrogen --config /tmp/kcadm.config \
+  -q username=<username> -q exact=true --fields id,username
+
+docker compose --env-file .env.local -f compose.local.yml exec -T keycloak \
+  /opt/keycloak/bin/kcadm.sh delete attack-detection/brute-force/users/<user-id> \
+  -r nitrogen --config /tmp/kcadm.config
+```
+
+### Event đăng nhập
+
+Event lưu trong database Keycloak 30 ngày và được ghi ra log container:
+
+| Event | Mức log |
+|---|---|
+| `LOGIN` | INFO, nhờ `KC_SPI_EVENTS_LISTENER__JBOSS_LOGGING__SUCCESS_LEVEL=info` |
+| `LOGIN_ERROR` | WARN; tài khoản đang khóa có `error="user_temporarily_disabled"` |
+| `USER_DISABLED_BY_TEMPORARY_LOCKOUT` | INFO |
+
+Event không chứa mật khẩu. Trường `username` ghi nguyên nội dung người dùng nhập nên có thể chứa email; cần che trường này trước khi chuyển log vào hệ thống tập trung.
+
+### Áp dụng cho realm đang chạy
+
+Import không ghi đè realm đã tồn tại. Mount thư mục `password-blacklists` và khởi động lại Keycloak **trước**, vì policy cần đọc được file. Sau đó xem khác biệt rồi mới áp dụng:
+
+```bash
+docker compose --env-file .env.local -f compose.local.yml up -d keycloak
+
+export KEYCLOAK_ADMIN_USERNAME=... KEYCLOAK_ADMIN_PASSWORD=...
+scripts/keycloak-apply.py
+scripts/keycloak-apply.py --apply
+```
+
+`keycloak-apply.py` đồng bộ mọi cấu hình bảo mật trong file realm, không chỉ chính sách đăng nhập, nên cần đọc kỹ phần khác biệt trước khi thêm `--apply`.
+
+### Kiểm chứng
+
+```bash
+./scripts/verify-keycloak-login-policy.sh
+```
+
+Script chạy trên container Keycloak tạm, cần Docker và Python 3, không đụng tới dữ liệu local.
+
 Xem thêm [Identity]({{ '/developer/services/identity.html' | relative_url }}) và [REST conventions]({{ '/developer/guidelines/rest-api-conventions.html' | relative_url }}).

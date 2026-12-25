@@ -45,8 +45,8 @@ for f in "${files[@]}"; do
     # Đầu vào chung của mọi service: build lại toàn bộ.
     pom.xml|mvnw|mvnw.cmd|.mvn/*|Dockerfile|.dockerignore|contracts/*|scripts/ci/*|\
     .github/workflows/ci.yml|.github/workflows/publish-image.yml) global=true ;;
-    # Realm được KeycloakTokenLifecycleTest của nitrogen-platform nạp.
-    infra/keycloak/realms/*) mods[libs/nitrogen-platform]=1 ;;
+    # Realm và danh sách mật khẩu cấm được KeycloakTokenLifecycleTest của nitrogen-platform nạp.
+    infra/keycloak/realms/*|infra/keycloak/password-blacklists/*) mods[libs/nitrogen-platform]=1 ;;
     # documentation/, README, plans/, postman/... không ảnh hưởng build.
     *) ;;
   esac
