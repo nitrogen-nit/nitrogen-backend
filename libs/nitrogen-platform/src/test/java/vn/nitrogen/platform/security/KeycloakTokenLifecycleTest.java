@@ -58,6 +58,9 @@ class KeycloakTokenLifecycleTest {
                     .withCopyFileToContainer(
                             MountableFile.forHostPath("../../infra/keycloak/realms/nitrogen-realm.json"),
                             "/opt/keycloak/data/import/nitrogen-realm.json")
+                    .withCopyFileToContainer(
+                            MountableFile.forHostPath("../../infra/keycloak/password-blacklists/common-passwords.txt"),
+                            "/opt/keycloak/data/password-blacklists/common-passwords.txt")
                     .withExposedPorts(8080)
                     .waitingFor(Wait.forHttp("/realms/nitrogen").forPort(8080)
                             .withStartupTimeout(Duration.ofMinutes(3)));

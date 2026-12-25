@@ -20,6 +20,7 @@ REALM_FILE = pathlib.Path(__file__).parent.parent / "infra/keycloak/realms/nitro
 SETTINGS = [
     "resetPasswordAllowed", "passwordPolicy", "bruteForceProtected", "permanentLockout", "failureFactor",
     "waitIncrementSeconds", "maxFailureWaitSeconds", "maxDeltaTimeSeconds", "eventsEnabled", "eventsExpiration",
+    "eventsListeners",
     "adminEventsEnabled", "adminEventsDetailsEnabled", "revokeRefreshToken", "refreshTokenMaxReuse",
     "accessTokenLifespan", "ssoSessionIdleTimeout", "ssoSessionMaxLifespan", "browserFlow", "resetCredentialsFlow",
 ]

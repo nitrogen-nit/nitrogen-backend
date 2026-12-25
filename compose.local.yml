@@ -280,6 +280,7 @@ services:
       KC_HOSTNAME: http://localhost:8180
       KC_BOOTSTRAP_ADMIN_USERNAME: ${NITROGEN_KEYCLOAK_ADMIN_USERNAME:-}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${NITROGEN_KEYCLOAK_ADMIN_PASSWORD:-}
+      KC_SPI_EVENTS_LISTENER__JBOSS_LOGGING__SUCCESS_LEVEL: info
     ports:
       - "127.0.0.1:8180:8080"
     volumes:
@@ -287,6 +288,7 @@ services:
       - ./infra/keycloak/themes/nitrogen-local:/opt/keycloak/themes/nitrogen-local:ro
       # JAR theme login, build từ nitrogen-web (npm run build:theme).
       - ./infra/keycloak/providers:/opt/keycloak/providers:ro
+      - ./infra/keycloak/password-blacklists:/opt/keycloak/data/password-blacklists:ro
     networks:
       - nitrogen-local
 
