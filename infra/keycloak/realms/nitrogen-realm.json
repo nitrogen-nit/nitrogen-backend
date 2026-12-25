@@ -84,8 +84,8 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
-      "redirectUris": ["http://localhost:5173/auth/callback"],
-      "webOrigins": ["http://localhost:5173"],
+      "redirectUris": ["http://localhost:5173/auth/callback", "https://nitrogen.io.vn/auth/callback"],
+      "webOrigins": ["http://localhost:5173", "https://nitrogen.io.vn"],
       "attributes": {
         "pkce.code.challenge.method": "S256"
       },
